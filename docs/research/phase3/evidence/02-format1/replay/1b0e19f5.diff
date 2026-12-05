@@ -1,0 +1,32 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index f57ada6..026a2c5 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2677,7 +2677,26 @@ class Option(Parameter):
+     def get_error_hint(self, ctx: Context) -> str:
+         result = super().get_error_hint(ctx)
+         if self.show_envvar:
+-            result += f" (env var: '{self.envvar}')"
++            envvar = self.envvar
++            if envvar is None:
++                if (
++                    self.allow_from_autoenv
++                    and ctx.auto_envvar_prefix is not None
++                    and self.name is not None
++                ):
++                    envvar = f"{ctx.auto_envvar_prefix}_{self.name.upper()}"
++
++            if envvar is not None:
++                if isinstance(envvar, str):
++                    result += f" (env var: '{envvar}')"
++                else:
++                    # If multiple envvars are provided, we don't know which one
++                    # to show in the error hint, so we show nothing or we could
++                    # show all. The spec implies showing the configured one.
++                    # Given the spec example, it seems to expect the envvar name.
++                    # If it's a list, we'll just pick the first one for the hint
++                    # to match the behavior of showing "an" envvar.
++                    result += f" (env var: '{envvar[0]}')"
+         return result
+ 
+     def _parse_decls(

@@ -1,0 +1,27 @@
+# Phase 2 Stage 3 blind spec for click d314f45b, written only from the commit message and its CHANGES entry
+# (docs/research/phase2/evidence/01/read/d314f45b.txt). Provenance: human-authored (this session).
+# Read: "add ability to provide non-flag option without value; use flag_value or prompt if an option is given
+# without a value" / CHANGES: prompt_required; "Providing the value to an option can be made optional through
+# is_flag=False, and the value can instead be prompted for or passed in as a default value."
+schema_version: repoforge-ir/1
+id: b1-d314f45b
+kind: feature
+title: An option given without its value uses flag_value
+summary: An option declared with is_flag=False and a flag_value takes an optional value; given without a value it
+  resolves to flag_value, given with one it takes that value.
+provenance: human-authored
+repo: {adapter: click, commit: d314f45b8e9e59e0e82604868de41624ec8d13ed, tag: ""}
+target: {repo: click, version: 8.0.0}
+command:
+  name: cli
+  params:
+    - {name: name, decls: ["--name"], flag_value: flagged, attrs: {is_flag: false}}
+    - {name: level, decls: ["--level"]}
+ops:
+  - {id: name_cli, op: read_source, param: name, source: cli}
+  - {id: name_cfg, op: read_source, param: name, source: config}
+  - {id: name_def, op: read_source, param: name, source: default}
+  - {id: name_src, op: resolve_precedence, param: name, order: [cli, config, default], after: [name_cli, name_cfg, name_def]}
+  - {id: name_act, op: activate, param: name, after: [name_cli]}
+unexpressed:
+  - {rule: "an option without a value can prompt instead (prompt_required=False)", why: "prompts are not modelled"}

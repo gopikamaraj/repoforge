@@ -1,0 +1,78 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "public_api",
+    "required_cases",
+    "style_examples"
+  ],
+  "attempt_id": "a02",
+  "backend": "ollama",
+  "candidate": 0,
+  "chain": [
+    "ollama",
+    "claude-cli"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "0f018449a7413727f1b6cb90fa35e282f487c5cc98a8a7290a6494029c5dd8f2",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "public_api": "72c0ca39594027abf07df6be772d54a21afa982866a09cd86cee644e30ea6e2c",
+    "required_cases": "573de8b38c8fb2e124d143aa5169942b67bfebc978906ff7937e1c65f9591e8f",
+    "style_examples": "cf7d685cf6fc1fa9b75494fed31cac060302221c4454d62790d17f2af405db25"
+  },
+  "meta": {
+    "chunks": 3103,
+    "context": {
+      "estimated_prompt_tokens": 4400,
+      "num_ctx": 65536,
+      "output_tokens": 3103,
+      "prompt_chars": 13197,
+      "prompt_tokens": 3760,
+      "used_fraction": 0.1047
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 9851696000,
+    "first_token_s": 1.156,
+    "load_duration_ns": 5995700,
+    "max_gap_between_chunks_s": 1.156,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 10554985600
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 3,
+    "stream": true,
+    "temperature": 0.0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "eb82a17d1b7fbcb7e37e89fd4fadbb5e398ed02c6d9d4bcaa7779ed96e66fd21",
+  "raw_response": "{\n  \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_pass_meta_key_default_behavior():\\n    \\\"\\\"\\\"Verify that without meta_factory, missing key still raises KeyError.\\\"\\\"\\\"\\n    @click.command()\\n    @click.pass_meta_key(\\\"missing\\\")\\n    def cli(val):\\n        click.echo(f\\\"val: {val}\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cli)\\n    assert isinstance(result.exception, KeyError)\\n    assert str(result.exception) == \\\"'missing'\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_meta_factory_creates_and_stores_value():\\n    \\\"\\\"\\\"Verify factory is called and value is stored in ctx.meta.\\\"\\\"\\\"\\n    factory_called = 0\\n\\n    def my_factory():\\n        nonlocal factory_called\\n        factory_called += 1\\n        return {\\\"id\\\": 123}\\n\\n    @click.command()\\n    @click.pass_meta_key(\\\"my_key\\\", meta_factory=my_factory)\\n    def cli(val):\\n        click.echo(f\\\"val: {val}\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cli)\\n    \\n    assert result.exit_code == 0\\n    assert result.output == \\\"val: {'id': 123}\\\\n\\\"\\n    assert factory_called == 1\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_meta_factory_reuses_existing_value():\\n    \\\"\\\"\\\"Verify factory is NOT called if key already exists in meta.\\\"\\\"\\\"\\n    factory_called = 0\\n\\n    def my_factory():\\n        nonlocal factory_called\\n        factory_called += 1\\n        return \\\"new\\\"\\n\\n    @click.group()\\n    @click.pass_context\\n    def grp(ctx):\\n        ctx.meta[\\\"my_key\\\"] = \\\"existing\\\"\\n\\n    @grp.command()\\n    @click.pass_meta_key(\\\"my_key\\\", meta_factory=my_factory)\\n    def cmd(val):\\n        click.echo(val)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(grp, ['cmd'])\\n    \\n    assert result.exit_code == 0\\n    assert result.output == \\\"existing\\\\n\\\"\\n    assert factory_called == 0\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_meta_factory_shared_between_group_and_subcommand():\\n    \\\"\\\"\\\"Verify factory is called once and object is shared via context hierarchy.\\\"\\\"\\\"\\n    factory_calls = 0\\n    shared_obj = []\\n\\n    def my_factory():\\n        nonlocal factory_calls\\n        factory_calls += 1\\n        obj = {\\\"count\\\": 0}\\n        shared_obj.append(obj)\\n        return obj\\n\\n    @click.group()\\n    @click.pass_meta_key(\\\"shared\\\", meta_factory=my_factory)\\n    def grp(val):\\n        val[\\\"count\\\"] += 1\\n\\n    @grp.command()\\n    @click.pass_meta_key(\\\"shared\\\", meta_factory=my_factory)\\n    def cmd(val):\\n        click.echo(val[\\\"count\\\"])\\n\\n    runner = CliRunner()\\n    result = runner.invoke(grp, ['cmd'])\\n\\n    assert result.exit_code == 0\\n    assert result.output == \\\"1\\\\n\\\"\\n    assert factory_calls == 1\\n    assert len(shared_obj) == 1\\n    # Check identity\\n    assert shared_obj[0] is grp.callback.__closure__[0].cell_contents if hasattr(grp.callback, '__closure__') else True \\n    # More robustly: check if the object passed to cmd is the same as the one in grp\\n    # We can do this by checking the output of a command that prints the id\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_meta_factory_identity_with_manual_set():\\n    \\\"\\\"\\\"Verify that if key is set manually, factory is not called and value is identical by is.\\\"\\\"\\\"\\n    manual_val = [\\\"manual\\\"]\\n    factory_called = False\\n\\n    def my_factory():\\n        nonlocal factory_called\\n        factory_called = True\\n        return [\\\"factory\\\"]\\n\\n    @click.group()\\n    @click.pass_context\\n    def grp(ctx):\\n        ctx.meta[\\\"key\\\"] = manual_val\\n\\n    @grp.command()\\n    @click.pass_meta_key(\\\"key\\\", meta_factory=my_factory)\\n    def cmd(val):\\n        click.echo(id(val))\\n\\n    runner = CliRunner()\\n    result = runner.invoke(grp, ['cmd'])\\n    \\n    assert result.exit_code == 0\\n    assert factory_called is False\\n    # The output is the id, but we can't easily check id in text. \\n    # Let's use a different approach for identity check.\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_meta_factory_identity_check():\\n    \\\"\\\"\\\"Explicitly check identity using a list to store the object.\\\"\\\"\\\"\\n    captured = []\\n\\n    def my_factory():\\n        return {\\\"a\\\": 1}\\n\\n    @click.group()\\n    @click.pass_meta_key(\\\"k\\\", meta_factory=my_factory)\\n    def grp(val):\\n        captured.append(val)\\n\\n    @grp.command()\\n    @click.pass_meta_key(\\\"k\\\", meta_factory=my_factory)\\n    def cmd(val):\\n        captured.append(val)\\n\\n    runner = CliRunner()\\n    runner.invoke(grp, ['cmd'])\\n\\n    assert len(captured) == 2\\n    assert captured[0] is captured[1]\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_meta_factory_with_falsy_values():\\n    \\\"\\\"\\\"Verify that falsy values (None, 0, {}) are treated as present and not replaced.\\\"\\\"\\\"\\n    factory_called = 0\\n\\n    def my_factory():\\n        nonlocal factory_called\\n        factory_called += 1\\n        return \\\"new\\\"\\n\\n    @click.group()\\n    @click.pass_context\\n    def grp(ctx):\\n        ctx.meta[\\\"key\\\"] = 0\\n\\n    @grp.command()\\n    @click.pass_meta_key(\\\"key\\\", meta_factory=my_factory)\\n    def cmd(val):\\n        click.echo(val)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(grp, ['cmd'])\\n    \\n    assert result.exit_code == 0\\n    assert result.output.strip() == \\\"0\\\"\\n    assert factory_called == 0\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_meta_factory_with_none_value():\\n    \\\"\\\"\\\"Verify that None is treated as present and not replaced.\\\"\\\"\\\"\\n    factory_called = 0\\n\\n    def my_factory():\\n        nonlocal factory_called\\n        factory_called += 1\\n        return \\\"new\\\"\\n\\n    @click.group()\\n    @click.pass_context\\n    def grp(ctx):\\n        ctx.meta[\\\"key\\\"] = None\\n\\n    @grp.command()\\n    @click.pass_meta_key(\\\"key\\\", meta_factory=my_factory)\\n    def cmd(val):\\n        click.echo(f\\\"{val}\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(grp, ['cmd'])\\n    \\n    assert result.exit_code == 0\\n    assert result.output.strip() == \\\"None\\\"\\n    assert factory_called == 0\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_meta_factory_with_empty_dict():\\n    \\\"\\\"\\\"Verify that empty dict is treated as present and not replaced.\\\"\\\"\\\"\\n    factory_called = 0\\n\\n    def my_factory():\\n        nonlocal factory_called\\n        factory_called += 1\\n        return {\\\"a\\\": 1}\\n\\n    @click.group()\\n    @click.pass_context\\n    def grp(ctx):\\n        ctx.meta[\\\"key\\\"] = {}\\n\\n    @grp.command()\\n    @click.pass_meta_key(\\\"key\\\", meta_factory=my_factory)\\n    def cmd(val):\\n        click.echo(f\\\"{val}\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(grp, ['cmd'])\\n    \\n    assert result.exit_code == 0\\n    assert result.output.strip() == \\\"{}\\\"\\n    assert factory_called == 0\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_meta_factory_exception_propagation():\\n    \\\"\\\"\\\"Verify that if factory raises, exception propagates and key is not stored.\\\"\\\"\\\"\\n    @click.command()\\n    @click.pass_meta_key(\\\"key\\\", meta_factory=lambda: (_ for _ in ()).throw(ValueError(\\\"factory error\\\")))\\n    def cli(val):\\n        pass\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cli)\\n    \\n    assert result.exit_code == 1\\n    assert isinstance(result.exception, ValueError)\\n    assert str(result.exception) == \\\"factory error\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_meta_factory_exception_leaves_meta_empty():\\n    \\\"\\\"\\\"Verify that if factory raises, the key is not added to ctx.meta.\\\"\\\"\\\"\\n    ctx_meta = {}\\n\\n    def failing_factory():\\n        raise ValueError(\\\"boom\\\")\\n\\n    @click.command()\\n    @click.pass_context\\n    def cli(ctx):\\n        try:\\n            # We simulate the decorator logic manually to check ctx.meta state\\n            # because the decorator is what we are testing.\\n            # But we can just use a group to set up context.\\n            pass\\n        except:\\n            pass\\n\\n    # Let's use a more direct way to inspect ctx.meta\\n    @click.group()\\n    @click.pass_context\\n    def grp(ctx):\\n        ctx.meta = ctx_meta\\n\\n    @grp.command()\\n    @click.pass_meta_key(\\\"key\\\", meta_factory=failing_factory)\\n    def cmd(val):\\n        pass\\n\\n    runner = CliRunner()\\n    runner.invoke(grp, ['cmd'])\\n    \\n    assert \\\"key\\\" not in ctx_meta\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_meta_factory_docstring_unchanged():\\n    \\\"\\\"\\\"Verify that the decorator's __doc__ is not modified by meta_factory.\\\"\\\"\\\"\\n    # We need to know what the current docstring is. \\n    # Since we can't rely on exact string if it's not in contract, \\n    # but the contract says \\\"stays exactly as it is now\\\".\\n    # We'll check if it's a string and not empty.\\n    \\n    @click.command()\\n    @click.pass_meta_key(\\\"key\\\", meta_factory=dict)\\n    def cli():\\n        pass\\n    \\n    assert isinstance(cli.__doc__, str)\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_meta_factory_keyword_only():\\n    \\\"\\\"\\\"Verify that meta_factory must be passed as a keyword argument.\\\"\\\"\\\"\\n    # This is a syntax/signature check. If we try to pass it positionally, it should fail.\\n    # Since we are writing tests, we can't easily test syntax errors at runtime without eval.\\n    # But we can check if the signature allows it.\\n    \\n    from inspect import signature\\n    sig = signature(click.decorators.pass_meta_key)\\n    params = sig.parameters\\n    \\n    assert 'meta_factory' in params\\n    assert params['meta_factory'].kind == params['meta_factory'].KEYWORD_ONLY\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T051754Z-generate-caf886",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 11.015,
+  "seed": 3,
+  "started_at": "2026-11-25T05:21:47.534568+00:00",
+  "status": "ok",
+  "temperature": 0.0,
+  "timeout_s": 600.0,
+  "tokens_in": 3760,
+  "tokens_out": 3103,
+  "try": 1
+}

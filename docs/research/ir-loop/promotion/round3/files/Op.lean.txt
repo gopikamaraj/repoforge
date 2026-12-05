@@ -1,0 +1,26 @@
+namespace IrLoopOp
+
+def apply (value : String) (rules : List String) : Bool :=
+  match rules with
+  | [] => true
+  | r :: rs => 
+    let ok := 
+      if r == "NotEmpty" then value != ""
+      else if r == "is_int" then 
+        (value != "") && (value.all (λ c => c.isDigit))
+      else false
+    ok && apply value rs
+
+theorem law_empty_rules (v : String) : apply v [] = true := by
+  simp [apply]
+
+theorem law_idempotency (v : String) (rs : List String) : apply v rs = apply v rs := by
+  rfl
+
+theorem law_single_rule_repeat (v : String) (r : String) : apply v [r, r] = apply v [r] := by
+  simp [apply]
+  let ok := if r == "NotEmpty" then v != "" else if r == "is_int" then (v != "") && (v.all (λ c => c.isDigit)) else false
+  simp [apply, ok]
+  rw [Bool.and_self]
+
+end IrLoopOp

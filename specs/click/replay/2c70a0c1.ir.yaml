@@ -1,0 +1,90 @@
+# Phase 1 replay spec for click 2c70a0c1 "Option calls cleandoc on help instead of @option".
+# Provenance: human-authored (this session), from the commit's CHANGES entry and tests (dev set).
+# migrated by scripts/research/p2_migrate.py (preserve); target era 8.1; explicit deltas left: none
+schema_version: repoforge-ir/1
+id: r-2c70a0c1
+kind: bugfix
+title: Option cleans the indentation of its help text
+summary: Help text given to Option is dedented with inspect.cleandoc, the same as through @option.
+repo:
+  adapter: click
+  commit: 2c70a0c15a3c154c587e351062be66bb75cbf3f2
+  tag: ''
+provenance: human-authored
+command:
+  name: cli
+  params:
+  - name: text
+    decls:
+    - --text
+    attrs:
+      help: "\n    First line.\n\n    Second line.\n    "
+  - name: flat
+    decls:
+    - --flat
+    attrs:
+      help: Already flat.
+ops:
+- id: text_cli
+  op: read_source
+  param: text
+  source: cli
+- id: text_con
+  op: read_source
+  param: text
+  source: config
+- id: text_def
+  op: read_source
+  param: text
+  source: default
+- id: text_src
+  op: resolve_precedence
+  param: text
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - text_cli
+  - text_con
+  - text_def
+- id: flat_cli
+  op: read_source
+  param: flat
+  source: cli
+- id: flat_con
+  op: read_source
+  param: flat
+  source: config
+- id: flat_def
+  op: read_source
+  param: flat
+  source: default
+- id: flat_src
+  op: resolve_precedence
+  param: flat
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - flat_cli
+  - flat_con
+  - flat_def
+- id: help_names
+  op: help_fragment
+  slot: names
+  params: &id001
+  - text
+  - flat
+- id: help_text
+  op: help_fragment
+  slot: help
+  params: *id001
+  dedent: true
+unexpressed:
+- rule: The record is the same whether the option is built by @option or by Option(...)
+  why: The test renderer builds the fixture with decorators; direct construction is covered by the help tests' direct variant.
+target:
+  repo: click
+  version: 8.1.0

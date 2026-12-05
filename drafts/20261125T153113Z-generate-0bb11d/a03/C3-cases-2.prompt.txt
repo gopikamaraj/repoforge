@@ -1,0 +1,148 @@
+[system]
+You write test cases (inputs and exact expected results) for ONE rule of a feature. Code turns them into tests.
+
+Write one case for each kind in <required_kinds> (normal, boundary, invalid, interaction), for rule <rule>:
+- type 'call': setup (Python statements, may be empty) + expr (ONE Python expression; statements such as `with`, `for` or assignments go in setup, which can store a result in a variable that expr then names) + expect.value (a Python literal: a string needs its quotes, e.g. "'abc'") OR expect.raises (exception type) + expect.match (a fragment of the message; required for the package's own exceptions, optional for a Python builtin such as UnicodeDecodeError whose message Python writes);
+- type 'cli' (only if the rule is about a command line): setup + command (Python code that defines a command named cli) + args (list of strings) + expect.exit_code + expect.output_contains.
+- 'interaction': a case where this rule and another rule of <rules> apply together.
+
+Use the package as `click.<name>` with names from <api_facts> or the new API in <api>; import nothing. Never patch or mock the names the task adds or changes: the case must run the real code. Every case must be self-contained (define what you use in setup). The expected result must follow from the rule text alone. Different cases must use different inputs. <example> shows the format for a different task; <style_examples> show how this library's own tests look.
+
+[user]
+<idea>
+{
+ "name": "choice-metavar",
+ "title": "Respect metavar in Choice.get_metavar",
+ "behaviour": "Choice.get_metavar will return param.metavar if it is not None, instead of always generating a choice-based metavar.",
+ "new_names": [],
+ "changed_names": [
+  "click.Choice.get_metavar"
+ ],
+ "anchors": [
+  "src/click/types.py::Choice.get_metavar"
+ ],
+ "rule_sketch": [
+  "If param.metavar is not None, Choice.get_metavar must return it exactly."
+ ],
+ "estimated_changed_lines": 2,
+ "tags": {
+  "task_type": "change",
+  "area": "types",
+  "rule_kind": "cross-command",
+  "api_surface": "changed-behaviour",
+  "rule_count": 1
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.Choice.get_metavar",
+  "kind": "method",
+  "signature": "def get_metavar(self, param: Parameter, ctx: Context) -> str | None",
+  "summary": "Returns the parameter's metavar if provided, otherwise generates a choice-based metavar."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "cross-command",
+  "given": "a `click.Choice` instance and a `click.Parameter` instance where `param.metavar` is `'CUSTOM'`",
+  "when": "`choice.get_metavar(param, ctx)` is called",
+  "then": "it returns `'CUSTOM'`"
+ }
+]
+</rules>
+
+<rule>
+{
+ "id": "R1",
+ "kind": "cross-command",
+ "given": "a `click.Choice` instance and a `click.Parameter` instance where `param.metavar` is `'CUSTOM'`",
+ "when": "`choice.get_metavar(param, ctx)` is called",
+ "then": "it returns `'CUSTOM'`"
+}
+</rule>
+
+<required_kinds>
+[
+ "normal",
+ "boundary"
+]
+</required_kinds>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.types`: BOOL, BoolParamType, Choice, CompositeParamType, DateTime, DateTimeInfoDict, FLOAT, File, FileInfoDict, FloatParamType, FloatRange, FuncParamType, INT, IntParamType, IntRange, OptionHelpExtra, ParamType, ParamTypeInfoDict, Path, PathInfoDict, STRING, StringParamType, Tuple, TupleInfoDict, UNPROCESSED, UUID, UUIDParameterType, UnprocessedParamType, convert_type.
+NOT importable from `click` top level: BoolParamType (use click.types.BoolParamType), CompositeParamType (use click.types.CompositeParamType), DateTimeInfoDict (use click.types.DateTimeInfoDict), FileInfoDict (use click.types.FileInfoDict), FloatParamType (use click.types.FloatParamType), FuncParamType (use click.types.FuncParamType), IntParamType (use click.types.IntParamType), OptionHelpExtra (use click.types.OptionHelpExtra), ParamTypeInfoDict (use click.types.ParamTypeInfoDict), PathInfoDict (use click.types.PathInfoDict), StringParamType (use click.types.StringParamType), TupleInfoDict (use click.types.TupleInfoDict), UUIDParameterType (use click.types.UUIDParameterType), UnprocessedParamType (use click.types.UnprocessedParamType), convert_type (use click.types.convert_type).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<style_examples>
+# from tests/test_types/test_Choice.py
+def test_choice_get_invalid_choice_message():
+    choice = click.Choice(["a", "b", "c"])
+    message = choice.get_invalid_choice_message("d", ctx=None)
+    assert message == "'d' is not one of 'a', 'b', 'c'."
+
+# from tests/test_types/test_FloatRange.py
+def test_float_range_no_clamp_open():
+    with pytest.raises(TypeError):
+        click.FloatRange(0, 1, max_open=True, clamp=True)
+
+    sneaky = click.FloatRange(0, 1, max_open=True)
+    sneaky.clamp = True
+
+    with pytest.raises(RuntimeError):
+        sneaky.convert("1.5", None, None)
+</style_examples>
+
+<example>
+{
+ "cases": [
+  {
+   "kind": "normal",
+   "type": "call",
+   "setup": "t = click.Range(0, 10, step=5)",
+   "expr": "t.convert('5', None, None)",
+   "expect": {
+    "value": "5"
+   },
+   "why": "a value on the grid is accepted"
+  },
+  {
+   "kind": "invalid",
+   "type": "call",
+   "setup": "t = click.Range(0, 10, step=5)",
+   "expr": "t.convert('7', None, None)",
+   "expect": {
+    "raises": "click.BadParameter",
+    "match": "not a multiple of 5"
+   },
+   "why": "a value off the grid is rejected"
+  },
+  {
+   "kind": "boundary",
+   "type": "cli",
+   "command": "@click.command()\n@click.option('--n', type=click.Range(0, 10, step=5))\ndef cli(n):\n    click.echo(n)",
+   "args": [
+    "--n",
+    "10"
+   ],
+   "expect": {
+    "exit_code": 0,
+    "output_contains": [
+     "10"
+    ]
+   },
+   "why": "the upper bound is on the grid"
+  }
+ ]
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

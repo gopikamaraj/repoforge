@@ -1,0 +1,68 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..c8177d7 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2528,6 +2528,34 @@ class Parameter(ABC):
+ 
+         :meta private:
+         """
++        if getattr(self, 'envvar_default', None):
++            value = opts.get(self.name, UNSET)
++            if value is not UNSET:
++                return value, ParameterSource.COMMANDLINE
++            value = ctx.lookup_default(self.name)
++            if value is not None or ctx._default_map_has(self.name):
++                return value, ParameterSource.DEFAULT_MAP
++            value = self.value_from_envvar(ctx)
++            if value is not None:
++                return value, ParameterSource.ENVIRONMENT
++            value = self.get_default(ctx)
++            if value is not UNSET:
++                return value, ParameterSource.DEFAULT
++            return UNSET, ParameterSource.DEFAULT
++        if getattr(self, 'envvar_default', None):
++            value = opts.get(self.name, UNSET)
++            if value is not UNSET:
++                return value, ParameterSource.COMMANDLINE
++            value = ctx.lookup_default(self.name)
++            if value is not None or ctx._default_map_has(self.name):
++                return value, ParameterSource.DEFAULT_MAP
++            value = self.value_from_envvar(ctx)
++            if value is not None:
++                return value, ParameterSource.ENVIRONMENT
++            value = self.get_default(ctx)
++            if value is not UNSET:
++                return value, ParameterSource.DEFAULT
++            return UNSET, ParameterSource.DEFAULT
+         # Collect from the parse the value passed by the user to the CLI.
+         value = opts.get(self.name, UNSET)
+         # If the value is set, it means it was sourced from the command line by the
+@@ -2999,8 +3027,11 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        envvar_default: bool = False,
+         **attrs: t.Any,
+     ) -> None:
++        if help:
++            help = inspect.cleandoc(help)
+         super().__init__(
+             param_decls,
+             type=type,
+@@ -3009,6 +3040,7 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        self.envvar_default: bool = envvar_default
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+@@ -3594,6 +3626,8 @@ class Option(Parameter):
+         # Absent environment variable or an empty string is interpreted as unset.
+         if rv is None:
+             return None
++        if getattr(self, 'envvar_default', None) and self.is_flag:
++            return self.flag_activation_value
+ 
+         # Non-boolean flags are more liberal in what they accept. But a flag being a
+         # flag, its envvar value still needs to be analyzed to determine if the flag is

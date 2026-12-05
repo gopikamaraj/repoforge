@@ -1,0 +1,98 @@
+[system]
+You write guard cases: existing behaviour of a Python library that must NOT change when <idea> is implemented.
+
+Write 2-3 cases, kind 'guard', that use only EXISTING public API (names in <api_facts>; never the new names in <api>), each pinning current behaviour of the names in <changed> without the new feature. Expected results must be exactly what the library returns today; prefer simple, certain behaviour. Same case format as <example>.
+
+[user]
+<idea>
+{
+ "name": "open-file-newline",
+ "title": "Add newline parameter to open_file",
+ "behaviour": "open_file now accepts a newline parameter, which is passed to the underlying file opener.",
+ "new_names": [
+  "click.open_file(newline=)"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/utils.py::open_file"
+ ],
+ "rule_sketch": [
+  "The newline parameter is passed to the underlying file opener.",
+  "A ValueError is raised if newline is not None and mode is a binary mode."
+ ],
+ "estimated_changed_lines": 10,
+ "tags": {
+  "task_type": "change",
+  "area": "termui",
+  "rule_kind": "parsing",
+  "api_surface": "new-parameter",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.open_file",
+  "kind": "parameter",
+  "signature": "def open_file(filename: str | os.PathLike[str], mode: str = \"r\", encoding: str | None = None, errors: str | None = \"strict\", lazy: bool = False, atomic: bool = False, newline: str | None = None) -> t.IO[t.Any]",
+  "summary": "newline: controls how newlines are handled when writing to the file"
+ }
+]
+</api>
+
+<changed>
+[
+ "click.open_file"
+]
+</changed>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.termui`: V, clear, confirm, echo_via_pager, edit, get_pager_file, getchar, hidden_prompt_func, launch, pause, progressbar, prompt, raw_terminal, secho, style, unstyle, visible_prompt_func.
+Importable from `click.utils`: R, echo, format_filename, get_app_dir, make_str, open_file.
+NOT importable from `click` top level: V (use click.termui.V), hidden_prompt_func (use click.termui.hidden_prompt_func), raw_terminal (use click.termui.raw_terminal), visible_prompt_func (use click.termui.visible_prompt_func), R (use click.utils.R), make_str (use click.utils.make_str).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<style_examples>
+# from tests/test_termui.py
+def test_editor_env_passed_through():
+    with patch("subprocess.Popen") as mock_popen:
+        mock_popen.return_value.wait.return_value = 0
+        Editor(editor="vi", env={"MY_VAR": "1"}).edit_files(["f.txt"])
+
+        env = mock_popen.call_args[1].get("env")
+        assert env is not None
+        assert env["MY_VAR"] == "1"
+
+# from tests/test_utils/test_echo.py
+def test_echo_custom_file():
+    f = StringIO()
+    click.echo("hello", file=f)
+    assert f.getvalue() == "hello\n"
+
+    b = BytesIO()
+    click.echo(b"", b)
+    assert b.getvalue() == b"\n"
+</style_examples>
+
+<example>
+{
+ "cases": [
+  {
+   "kind": "guard",
+   "type": "call",
+   "setup": "t = click.Range(0, 10)",
+   "expr": "t.convert('7', None, None)",
+   "expect": {
+    "value": "7"
+   },
+   "why": "without the new parameter Range behaves as before"
+  }
+ ]
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

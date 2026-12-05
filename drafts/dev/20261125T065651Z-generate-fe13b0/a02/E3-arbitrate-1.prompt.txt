@@ -1,0 +1,35 @@
+[system]
+A test case fails against an implementation. Decide who is wrong, using ONLY the rule text.
+
+- implementation_wrong: the case's expected result follows from the rule; the implementation must change.
+- case_contradicts_rule: the case's expected result contradicts the rule text; give corrected_expect, which must be stated by the rule itself.
+- case_ambiguous: the rule does not decide this input; the case should be dropped.
+
+<expected> is what the case expects, <actual> what the implementation did. Explain in one or two sentences.
+
+[user]
+<rule>
+R2 (cross-command): given cli has subcommand 'foo', subcommand_name is 'foo', ctx_args is {'args': ['cmd']}, prog_name is 'prog', complete_var is 'v', instruction is 'i', and shell_complete returns 0, when complete_subcommand(cli, 'foo', ctx_args, 'prog', 'v', 'i'), then returns 0 and ctx_args['args'] is ['cmd', 'foo']
+</rule>
+
+<case>
+{
+ "type": "call",
+ "setup": "from click.shell_completion import complete_subcommand, shell_complete\n@click.group()\ndef cli(): pass\n@cli.command()\ndef foo(): pass\nctx_args = {'args': ['cmd']}\n# We need to ensure shell_complete returns 0 for 'foo'\n# Since shell_complete is a real function, we rely on the fact that \n# 'foo' is a valid command of 'cli'.\n# However, shell_complete's behavior depends on the context. \n# For the purpose of this test, we assume the environment allows shell_complete to succeed.",
+ "expr": "complete_subcommand(cli, 'foo', ctx_args, 'prog', 'v', 'i')",
+ "why": "When the subcommand exists, it returns 0 and appends the subcommand name to ctx_args['args']"
+}
+</case>
+
+<expected>
+{
+ "value": "0"
+}
+</expected>
+
+<actual>
+AssertionError: expected 0, got 1
+assert 1 == 0
+</actual>
+
+Answer with one JSON object that matches the response schema. Nothing else.

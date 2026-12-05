@@ -1,0 +1,111 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.0.2, pluggy-1.6.0
+rootdir: /opt/click-tests
+configfile: pyproject.toml
+collected 6 items
+
+. FFFFFF                                                                 [100%]
+
+=================================== FAILURES ===================================
+_______________________________ test_r1_normal_1 _______________________________
+
+    @rule("R1", "normal", "R1-normal-1")
+    @own_streams
+    def test_r1_normal_1():
+        # Standard usage with a custom bullet character.
+        items = ['a', 'b']
+        actual = (click.format_help_list(items, bullet='*'))
+        expected = '* a\n* b'
+>       assert actual == expected, f"expected {expected!r}, got {actual!r}"
+E       AssertionError: expected '* a\n* b', got None
+E       assert None == '* a\n* b'
+
+/tests/test_feature.py:48: AssertionError
+______________________________ test_r1_boundary_1 ______________________________
+
+    @rule("R1", "boundary", "R1-boundary-1")
+    @own_streams
+    def test_r1_boundary_1():
+        # Single item list should not have a trailing newline if it's the only item (based on rule R1 logic).
+        items = ['a']
+        actual = (click.format_help_list(items, bullet='*'))
+        expected = '* a'
+>       assert actual == expected, f"expected {expected!r}, got {actual!r}"
+E       AssertionError: expected '* a', got None
+E       assert None == '* a'
+
+/tests/test_feature.py:58: AssertionError
+____________________________ test_r1_interaction_1 _____________________________
+
+    @rule("R1", "interaction", "R1-interaction-1")
+    @own_streams
+    def test_r1_interaction_1():
+        # Interaction between R1 (bulleting) and R2 (wrapping/indentation) to ensure subsequent lines are indented correctly.
+        items = ['a long item']
+        actual = (click.format_help_list(items, bullet='-', indent=2, width=10))
+        expected = '- a long\n-  item'
+>       assert actual == expected, f"expected {expected!r}, got {actual!r}"
+E       AssertionError: expected '- a long\n-  item', got None
+E       assert None == '- a long\n-  item'
+
+/tests/test_feature.py:68: AssertionError
+_______________________________ test_r2_normal_1 _______________________________
+
+    @rule("R2", "normal", "R2-normal-1")
+    @own_streams
+    def test_r2_normal_1():
+        # Verifies that a long item is wrapped and subsequent lines are indented by the specified amount after the bullet.
+        items = ['a long item']
+        bullet = '-'
+        indent = 2
+        width = 10
+        actual = (click.format_help_list(items, bullet=bullet, indent=indent, width=width))
+        expected = '- a long\n-  item'
+>       assert actual == expected, f"expected {expected!r}, got {actual!r}"
+E       AssertionError: expected '- a long\n-  item', got None
+E       assert None == '- a long\n-  item'
+
+/tests/test_feature.py:81: AssertionError
+______________________________ test_r2_boundary_1 ______________________________
+
+    @rule("R2", "boundary", "R2-boundary-1")
+    @own_streams
+    def test_r2_boundary_1():
+        # Verifies behavior when the item fits within the width without needing a wrap.
+        items = ['item']
+        bullet = '-'
+        indent = 2
+        width = 10
+        actual = (click.format_help_list(items, bullet=bullet, indent=indent, width=width))
+        expected = '- item'
+>       assert actual == expected, f"expected {expected!r}, got {actual!r}"
+E       AssertionError: expected '- item', got None
+E       assert None == '- item'
+
+/tests/test_feature.py:94: AssertionError
+____________________________ test_r2_interaction_1 _____________________________
+
+    @rule("R2", "interaction", "R2-interaction-1")
+    @own_streams
+    def test_r2_interaction_1():
+        # Interacts with R1 (bullet usage) and R2 (indentation/wrapping) by using a different bullet and a larger indent to ensure
+        items = ['line one line two']
+        bullet = '*'
+        indent = 3
+        width = 12
+        actual = (click.format_help_list(items, bullet=bullet, indent=indent, width=width))
+        expected = '* line one\n*   line two'
+>       assert actual == expected, f"expected {expected!r}, got {actual!r}"
+E       AssertionError: expected '* line one\n*   line two', got None
+E       assert None == '* line one\n*   line two'
+
+/tests/test_feature.py:107: AssertionError
+----------- generated xml file: /tmp/verify.J0MHBp/feature-junit.xml -----------
+=========================== short test summary info ============================
+FAILED ::test_r1_normal_1 - AssertionError: expected '* a\n* b', got None
+FAILED ::test_r1_boundary_1 - AssertionError: expected '* a', got None
+FAILED ::test_r1_interaction_1 - AssertionError: expected '- a long\n-  item'...
+FAILED ::test_r2_normal_1 - AssertionError: expected '- a long\n-  item', got...
+FAILED ::test_r2_boundary_1 - AssertionError: expected '- item', got None
+FAILED ::test_r2_interaction_1 - AssertionError: expected '* line one\n*   li...
+============================== 6 failed in 0.11s ===============================

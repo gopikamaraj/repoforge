@@ -1,0 +1,99 @@
+[system]
+You write the exact public API of a planned change to a Python library.
+
+For every new or changed public name of <idea>, give one item:
+- name: the importable dotted path (see <api_facts> for where existing names live);
+- kind: function, method, class, parameter (a new parameter of an existing function/method) or attribute;
+- signature: one Python line, 'def name(...) -> T' or 'class Name(Base)'. For a new parameter, give the FULL new signature of the existing function, copied from <anchors> with the new parameter added (with its default);
+- summary: one short sentence.
+
+<example> shows the format for a different task.
+
+[user]
+<idea>
+{
+ "name": "no-such-command-order",
+ "title": "Change order of error message and suggestions in NoSuchCommand",
+ "behaviour": "NoSuchCommand.format_message will return suggestions before the error message.",
+ "new_names": [],
+ "changed_names": [
+  "click.exceptions.NoSuchCommand.format_message"
+ ],
+ "anchors": [
+  "src/click/exceptions.py::NoSuchCommand"
+ ],
+ "rule_sketch": [
+  "NoSuchCommand.format_message returns possibilities before the message."
+ ],
+ "estimated_changed_lines": 2,
+ "tags": {
+  "task_type": "change",
+  "area": "error-reporting",
+  "rule_kind": "ordering",
+  "api_surface": "changed-behaviour",
+  "rule_count": 1
+ }
+}
+</idea>
+
+<anchors>
+### src/click/exceptions.py::NoSuchCommand
+```python
+class NoSuchCommand(UsageError):
+    """Raised if Click attempted to handle a command that does not exist.
+
+    .. versionadded:: 8.4.0
+    """
+
+    command_name: t.Final[str]
+    possibilities: t.Final[list[str] | None]
+
+    def __init__(
+        self,
+        command_name: str,
+        message: str | None = None,
+        possibilities: cabc.Iterable[str] | None = None,
+        ctx: Context | None = None,
+    ) -> None:
+        if message is None:
+            message = _("No such command {name!r}.").format(name=command_name)
+
+        super().__init__(message, ctx)
+        self.command_name = command_name
+
+        if possibilities:
+            from difflib import get_close_matches
+
+            possibilities_ = get_close_matches(command_name, possibilities)
+        else:
+            possibilities_ = None
+        self.possibilities = possibilities_
+
+    def format_message(self) -> str:
+        if not self.possibilities:
+            return self.message
+        return f"{self.message} {_format_possibilities(self.possibilities)}"
+```
+</anchors>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.exceptions`: Abort, BadArgumentUsage, BadOptionUsage, BadParameter, ClickException, Exit, FileError, MissingParameter, NoArgsIsHelpError, NoSuchCommand, NoSuchOption, UsageError.
+NOT importable from `click` top level: Exit (use click.exceptions.Exit), NoArgsIsHelpError (use click.exceptions.NoArgsIsHelpError).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "items": [
+  {
+   "name": "click.types.Range",
+   "kind": "parameter",
+   "signature": "def __init__(self, min: int | None = None, max: int | None = None, min_open: bool = False, max_open: bool = False, clamp: bool = False, step: int | None = None) -> None",
+   "summary": "step: only values min + k*step are accepted"
+  }
+ ]
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

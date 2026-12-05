@@ -1,0 +1,122 @@
+[system]
+You write the exact public API of a planned change to a Python library.
+
+For every new or changed public name of <idea>, give one item:
+- name: the importable dotted path (see <api_facts> for where existing names live);
+- kind: function, method, class, parameter (a new parameter of an existing function/method) or attribute;
+- signature: one Python line, 'def name(...) -> T' or 'class Name(Base)'. For a new parameter, give the FULL new signature of the existing function, copied from <anchors> with the new parameter added (with its default);
+- summary: one short sentence.
+
+<example> shows the format for a different task.
+
+[user]
+<idea>
+{
+ "name": "tuple-single-item",
+ "title": "Allow Tuple to accept a single value if it has one type",
+ "behaviour": "Tuple([type]) will accept a single non-sequence value instead of requiring a list/tuple of one item.",
+ "new_names": [],
+ "changed_names": [
+  "click.Tuple"
+ ],
+ "anchors": [
+  "src/click/types.py::Tuple"
+ ],
+ "rule_sketch": [
+  "If Tuple has one type, convert accepts a non-sequence value by treating it as a single-item list.",
+  "If Tuple has multiple types, convert still requires a sequence of the correct length."
+ ],
+ "estimated_changed_lines": 5,
+ "tags": {
+  "task_type": "change",
+  "area": "types",
+  "rule_kind": "cross-command",
+  "api_surface": "changed-behaviour",
+  "rule_count": 1
+ }
+}
+</idea>
+
+<anchors>
+### src/click/types.py::Tuple
+```python
+class Tuple(CompositeParamType[tuple[t.Any, ...]]):
+    """The default behavior of Click is to apply a type on a value directly.
+    This works well in most cases, except for when `nargs` is set to a fixed
+    count and different types should be used for different items.  In this
+    case the :class:`Tuple` type can be used.  This type can only be used
+    if `nargs` is set to a fixed number.
+
+    For more information see :ref:`tuple-type`.
+
+    This can be selected by using a Python tuple literal as a type.
+
+    :param types: a list of types that should be used for the tuple items.
+    """
+
+    def __init__(self, types: cabc.Sequence[type[t.Any] | ParamType[t.Any]]) -> None:
+        self.types: cabc.Sequence[ParamType[t.Any]] = [convert_type(ty) for ty in types]
+
+    def to_info_dict(self) -> TupleInfoDict:
+        return {
+            "types": [ty.to_info_dict() for ty in self.types],
+            **super().to_info_dict(),
+        }
+
+    @property
+    def name(self) -> str:  # type: ignore[override]
+        return f"<{' '.join(ty.name for ty in self.types)}>"
+
+    @property
+    def arity(self) -> int:  # type: ignore[override]
+        return len(self.types)
+
+    def convert(
+        self, value: t.Any, param: Parameter | None, ctx: Context | None
+    ) -> tuple[t.Any, ...]:
+        len_type = len(self.types)
+        len_value = len(value)
+
+        if len_value != len_type:
+            self.fail(
+                ngettext(
+                    "{len_type} values are required, but {len_value} was given.",
+                    "{len_type} values are required, but {len_value} were given.",
+                    len_value,
+                ).format(len_type=len_type, len_value=len_value),
+                param=param,
+                ctx=ctx,
+            )
+
+        return tuple(
+            ty(x, param, ctx) for ty, x in zip(self.types, value, strict=False)
+        )
+```
+</anchors>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.types`: BOOL, BoolParamType, Choice, CompositeParamType, DateTime, DateTimeInfoDict, FLOAT, File, FileInfoDict, FloatParamType, FloatRange, FuncParamType, INT, IntParamType, IntRange, OptionHelpExtra, ParamType, ParamTypeInfoDict, Path, PathInfoDict, STRING, StringParamType, Tuple, TupleInfoDict, UNPROCESSED, UUID, UUIDParameterType, UnprocessedParamType, convert_type.
+NOT importable from `click` top level: BoolParamType (use click.types.BoolParamType), CompositeParamType (use click.types.CompositeParamType), DateTimeInfoDict (use click.types.DateTimeInfoDict), FileInfoDict (use click.types.FileInfoDict), FloatParamType (use click.types.FloatParamType), FuncParamType (use click.types.FuncParamType), IntParamType (use click.types.IntParamType), OptionHelpExtra (use click.types.OptionHelpExtra), ParamTypeInfoDict (use click.types.ParamTypeInfoDict), PathInfoDict (use click.types.PathInfoDict), StringParamType (use click.types.StringParamType), TupleInfoDict (use click.types.TupleInfoDict), UUIDParameterType (use click.types.UUIDParameterType), UnprocessedParamType (use click.types.UnprocessedParamType), convert_type (use click.types.convert_type).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "items": [
+  {
+   "name": "click.types.Range",
+   "kind": "parameter",
+   "signature": "def __init__(self, min: int | None = None, max: int | None = None, min_open: bool = False, max_open: bool = False, clamp: bool = False, step: int | None = None) -> None",
+   "summary": "step: only values min + k*step are accepted"
+  }
+ ]
+}
+</example>
+
+<error>
+Your previous answer was rejected by automatic checks. Fix exactly these problems and answer again:
+- item 1: the signature defines 'convert' but name ends with 'Tuple'
+</error>
+
+Answer with one JSON object that matches the response schema. Nothing else.

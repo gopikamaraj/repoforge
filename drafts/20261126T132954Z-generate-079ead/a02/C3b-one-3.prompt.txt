@@ -1,0 +1,187 @@
+[system]
+Write ONE case of kind <kind> for <rule>, using <pattern>. <problem> says why it is needed: a case that already passed with the current code, a replacement for a case that had to be dropped, or a careless implementation that passes every existing case.
+
+The new case must differ from every case in <existing_cases> and must fail with the current code unless its kind is 'guard'. Same format as <example>: slots with a JSON value for every slot of <pattern>, and exactly one expected result that follows from the rule text alone.
+
+[user]
+<idea>
+{
+ "name": "get-completion-args-from-env",
+ "title": "Add get_completion_args_from_env to click.shell_completion",
+ "behaviour": "get_completion_args_from_env(env) returns (args, incomplete) based on COMP_WORDS and COMP_CWORD in the provided dictionary.",
+ "new_names": [
+  "click.shell_completion.get_completion_args_from_env"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/shell_completion.py::split_arg_string"
+ ],
+ "rule_sketch": [
+  "get_completion_args_from_env must parse env['COMP_WORDS'] using split_arg_string.",
+  "The returned args and incomplete values must be derived from the parsed words using the index int(env['COMP_CWORD'])."
+ ],
+ "estimated_changed_lines": 15,
+ "tags": {
+  "task_type": "feature",
+  "area": "shell-completion",
+  "rule_kind": "parsing",
+  "api_surface": "new-function",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.shell_completion.get_completion_args_from_env",
+  "kind": "function",
+  "signature": "def get_completion_args_from_env(env: dict) -> tuple[list[str], str]",
+  "summary": "Returns the current arguments and the incomplete word based on COMP_WORDS and COMP_CWORD in the environment."
+ }
+]
+</api>
+
+<rule>
+{
+ "id": "R2",
+ "kind": "parsing",
+ "given": "an environment dictionary `env = {'COMP_WORDS': \"mycmd 'quoted arg' partial\", 'COMP_CWORD': '2'}`",
+ "when": "calling `click.shell_completion.get_completion_args_from_env(env)`",
+ "then": "it returns `(['mycmd', 'quoted arg'], 'partial')`"
+}
+</rule>
+
+<pattern>
+{
+ "type": "call",
+ "setup": "env = {'COMP_WORDS': {words}, 'COMP_CWORD': {index}}",
+ "expr": "click.shell_completion.get_completion_args_from_env(env)",
+ "command": null,
+ "args": null,
+ "input_slot": null,
+ "slots": [
+  {
+   "name": "words",
+   "meaning": "the string representing COMP_WORDS, potentially containing quoted arguments"
+  },
+  {
+   "name": "index",
+   "meaning": "the string representing COMP_CWORD (the index of the current word)"
+  }
+ ]
+}
+</pattern>
+
+<kind>
+normal
+</kind>
+
+<problem>
+case R2-normal-1 had to be dropped (arbitration at D (b) rejected: the corrected value [['mycmd', 'quoted arg'], 'partial'] is not stated in the rule); write a different case of kind normal that pins the rule
+</problem>
+
+<existing_cases>
+[
+ {
+  "id": "R2-normal-1",
+  "rule": "R2",
+  "kind": "normal",
+  "visibility": "public",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "env = {'COMP_WORDS': \"mycmd 'quoted arg' partial\", 'COMP_CWORD': '2'}",
+  "expr": "click.shell_completion.get_completion_args_from_env(env)",
+  "expect": {
+   "value": "['mycmd', 'quoted arg', 'partial']"
+  },
+  "why": "Standard case with quoted arguments and a valid index.",
+  "slots": {
+   "index": "2",
+   "words": "mycmd 'quoted arg' partial"
+  }
+ },
+ {
+  "id": "R2-boundary-1",
+  "rule": "R2",
+  "kind": "boundary",
+  "visibility": "hidden",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "env = {'COMP_WORDS': \"mycmd 'quoted arg' \", 'COMP_CWORD': '2'}",
+  "expr": "click.shell_completion.get_completion_args_from_env(env)",
+  "expect": {
+   "value": "['mycmd', 'quoted arg']"
+  },
+  "why": "The index points to the very end of the string (empty incomplete word).",
+  "slots": {
+   "index": "2",
+   "words": "mycmd 'quoted arg' "
+  }
+ },
+ {
+  "id": "R2-invalid-1",
+  "rule": "R2",
+  "kind": "invalid",
+  "visibility": "hidden",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "env = {'COMP_WORDS': \"mycmd 'quoted arg'\", 'COMP_CWORD': 'not-an-int'}",
+  "expr": "click.shell_completion.get_completion_args_from_env(env)",
+  "expect": {
+   "raises": "ValueError",
+   "match": "invalid literal for int()"
+  },
+  "why": "COMP_CWORD must be a string representing an integer.",
+  "slots": {
+   "index": "not-an-int",
+   "words": "mycmd 'quoted arg'"
+  }
+ },
+ {
+  "id": "R2-interaction-1",
+  "rule": "R2",
+  "kind": "interaction",
+  "visibility": "hidden",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "env = {'COMP_WORDS': 'mycmd \\'quoted arg\\' \"\"', 'COMP_CWORD': '2'}",
+  "expr": "click.shell_completion.get_completion_args_from_env(env)",
+  "expect": {
+   "value": "['mycmd', 'quoted arg']"
+  },
+  "why": "Interacts with split_arg_string logic to handle empty quoted strings correctly.",
+  "slots": {
+   "index": "2",
+   "words": "mycmd 'quoted arg' \"\""
+  }
+ }
+]
+</existing_cases>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.shell_completion`: BashComplete, CompletionItem, FishComplete, PowerShellComplete, ShellComplete, ZshComplete, add_completion_class, get_completion_class, shell_complete, split_arg_string.
+NOT importable from `click` top level: BashComplete (use click.shell_completion.BashComplete), CompletionItem (use click.shell_completion.CompletionItem), FishComplete (use click.shell_completion.FishComplete), PowerShellComplete (use click.shell_completion.PowerShellComplete), ShellComplete (use click.shell_completion.ShellComplete), ZshComplete (use click.shell_completion.ZshComplete), add_completion_class (use click.shell_completion.add_completion_class), get_completion_class (use click.shell_completion.get_completion_class), shell_complete (use click.shell_completion.shell_complete), split_arg_string (use click.shell_completion.split_arg_string).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "case": {
+  "kind": "invalid",
+  "slots": {
+   "step": 5,
+   "value": "7"
+  },
+  "expected": {
+   "kind": "raises",
+   "exception": "click.BadParameter",
+   "message_fragment": "not a multiple of 5"
+  },
+  "why": "a value off the grid is rejected"
+ }
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

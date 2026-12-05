@@ -1,0 +1,32 @@
+{
+  "task_id": "shell-complete-parent-options",
+  "title": "Include parent command options in shell completion for subcommands",
+  "description": "Add an include_parent_options parameter to ShellComplete to suggest ancestor command options when completing within subcommands.",
+  "goal": "In multi-command CLIs, global options such as `--verbose`, `--config`, or `--debug` are typically defined on root or parent groups. By default, Click only offers completions for options defined on the active innermost command, omitting parent options when the user tabs inside a subcommand. Adding `include_parent_options=True` enables `ShellComplete` to walk up the context hierarchy and append matching ancestor options without duplicating flags already declared on the child command.\n\n```python\nfrom click.shell_completion import ShellComplete\n\n# Enable parent options completion for subcommands\ncomp = ShellComplete(cli, ctx_args={}, prog_name=\"mycli\", complete_var=\"_MYCLI_COMPLETE\", include_parent_options=True)\nitems = comp.get_completions([\"group\", \"run\"], \"--\")\n# items contains run's options followed by group and root options\n```",
+  "api_sketch": "```python\n# src/click/shell_completion.py\n\nclass ShellComplete:\n    include_parent_options: bool\n\n    def __init__(\n        self,\n        cli: Command,\n        ctx_args: cabc.MutableMapping[str, t.Any],\n        prog_name: str,\n        complete_var: str,\n        include_parent_options: bool = False,\n    ) -> None: ...\n\n    def get_completions(self, args: list[str], incomplete: str) -> list[CompletionItem[str]]: ...\n```",
+  "rules": [
+    {
+      "id": "R1",
+      "kind": "cross-command",
+      "text": "When a ShellComplete instance is initialized with include_parent_options=True, calling get_completions(args, incomplete) for a command nested under parent Group or MultiCommand contexts must return the command's own CompletionItem results followed by CompletionItem results for every Option defined on each ancestor context from the immediate parent up to the root command whose option flags match incomplete; any ancestor option whose value is already present among earlier collected completion items must be omitted, and non-option parameters (arguments or subcommands) of ancestor commands must not be included."
+    }
+  ],
+  "new_public_names": [
+    "click.shell_completion.ShellComplete(include_parent_options=)",
+    "click.shell_completion.ShellComplete.include_parent_options"
+  ],
+  "touch_points": [
+    "src/click/shell_completion.py::ShellComplete.__init__",
+    "src/click/shell_completion.py::ShellComplete.get_completions"
+  ],
+  "guard_note": "When include_parent_options is False, get_completions continues to return only completion items from the active command without options from parent contexts.",
+  "difficulty": "medium",
+  "expert_time_estimate_min": 30,
+  "junior_time_estimate_min": 60,
+  "keywords": [
+    "shell-completion",
+    "subcommands",
+    "options",
+    "completion-item"
+  ]
+}

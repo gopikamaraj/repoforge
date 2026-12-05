@@ -1,0 +1,41 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index 176a7ca..1c2e8c5 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1025,14 +1025,17 @@ class Command:
+                 echo(ctx.get_help(), color=ctx.color)
+                 ctx.exit()
+ 
+-        return Option(
++        if getattr(self, '_help_option', None) is None:
++            self._help_option = Option(
+             help_options,
+             is_flag=True,
+             is_eager=True,
+             expose_value=False,
+             callback=show_help,
+             help=_("Show this message and exit."),
+-        )
++)
++
++        return self._help_option
+ 
+     def make_parser(self, ctx: Context) -> _OptionParser:
+         """Creates the underlying option parser for this command."""
+diff --git a/src/click/decorators.py b/src/click/decorators.py
+index 901f831..33ac3f6 100644
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -562,4 +562,12 @@ def help_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]:
+     :param kwargs: Extra arguments are passed to :func:`option`.
+     """
+     kwargs.setdefault("cls", HelpOption)
++    if not param_decls:
++        param_decls = ("--help",)
++
++    kwargs.setdefault("is_flag", True)
++    kwargs.setdefault("expose_value", False)
++    kwargs.setdefault("is_eager", True)
++    kwargs.setdefault("help", _("Show this message and exit."))
++    kwargs.setdefault("callback", HelpOption.show_help)
+     return option(*param_decls, **kwargs)

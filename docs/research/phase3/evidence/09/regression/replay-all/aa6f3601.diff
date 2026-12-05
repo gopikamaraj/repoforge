@@ -1,0 +1,16 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index 6cdba37..41a8dd5 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2841,6 +2841,11 @@ class Option(Parameter):
+         self, ctx: Context, opts: t.Mapping[str, "Parameter"]
+     ) -> t.Tuple[t.Any, ParameterSource]:
+         value, source = super().consume_value(ctx, opts)
++        if self.multiple and value is not None and not isinstance(value, str) and any(
++            v is _flag_needs_value for v in value
++        ):
++            value = [self.flag_value if v is _flag_needs_value else v for v in value]
++            source = ParameterSource.COMMANDLINE
+ 
+         # The parser will emit a sentinel value if the option can be
+         # given as a flag without a value. This is different from None

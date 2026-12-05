@@ -1,0 +1,157 @@
+[system]
+Write ONE case of kind <kind> for <rule>, using <pattern>. <problem> says why it is needed: a case that already passed with the current code, a replacement for a case that had to be dropped, or a careless implementation that passes every existing case.
+
+The new case must differ from every case in <existing_cases> and must fail with the current code unless its kind is 'guard'. Same format as <example>: slots with a JSON value for every slot of <pattern>, and exactly one expected result that follows from the rule text alone.
+
+[user]
+<idea>
+{
+ "name": "optional-arg-nargs",
+ "title": "Require default for optional arguments with nargs != 1",
+ "behaviour": "Argument.__init__ raises TypeError if required=False and nargs is not 1 or None, unless a default is provided.",
+ "new_names": [],
+ "changed_names": [
+  "click.Argument"
+ ],
+ "anchors": [
+  "src/click/core.py::Argument"
+ ],
+ "rule_sketch": [
+  "If required is False and nargs is not None or 1, then default must be provided in attrs."
+ ],
+ "estimated_changed_lines": 5,
+ "tags": {
+  "task_type": "change",
+  "area": "core-context",
+  "rule_kind": "cross-parameter",
+  "api_surface": "changed-behaviour",
+  "rule_count": 1
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.Argument",
+  "kind": "class",
+  "signature": "class Argument(Parameter)",
+  "summary": "Arguments are positional parameters to a command; now requires a default if required is False and nargs is not 1 or None."
+ }
+]
+</api>
+
+<rule>
+{
+ "id": "*",
+ "kind": "guard",
+ "given": "existing behaviour of click.Argument",
+ "when": "it is used WITHOUT the new feature (no new names, parameters or values)",
+ "then": "the result is exactly what the library returns today"
+}
+</rule>
+
+<pattern>
+{
+ "type": "call",
+ "setup": "import click",
+ "expr": "click.Argument(name='arg', required={required}, nargs={nargs}, default={default})",
+ "command": null,
+ "args": null,
+ "input_slot": null,
+ "slots": [
+  {
+   "name": "required",
+   "meaning": "whether the argument is required"
+  },
+  {
+   "name": "nargs",
+   "meaning": "the number of arguments"
+  },
+  {
+   "name": "default",
+   "meaning": "the default value provided"
+  }
+ ]
+}
+</pattern>
+
+<kind>
+guard
+</kind>
+
+<problem>
+this guard fails with the current code (TypeError: Argument.__init__() missing 1 required positional argument: 'param_decls'); a guard must describe what the library does today
+</problem>
+
+<existing_cases>
+[
+ {
+  "id": "G-guard-1",
+  "rule": "*",
+  "kind": "guard",
+  "visibility": "hidden",
+  "origin": "pin-repair",
+  "type": "call",
+  "setup": "import click",
+  "expr": "click.Argument(name='arg', required=False, nargs=2, default=None)",
+  "expect": {
+   "raises": "TypeError",
+   "match": "missing 1 required positional argument: 'param_decls'"
+  },
+  "why": "The current implementation of Argument.__init__ requires 'param_decls' as a positional argument; a guard must reflect this existing behavior to avoid false positives when testing the new rule.",
+  "slots": {
+   "required": false,
+   "nargs": 2,
+   "default": null
+  }
+ },
+ {
+  "id": "G-guard-2",
+  "rule": "*",
+  "kind": "guard",
+  "visibility": "hidden",
+  "origin": "C3b-guards",
+  "type": "call",
+  "setup": "import click",
+  "expr": "click.Argument(name='arg', required=False, nargs=1, default=None)",
+  "expect": {
+   "value": "{'name': 'arg', 'required': False, 'nargs': 1, 'default': None}"
+  },
+  "why": "If nargs is 1, the new rule does not apply, so it behaves as before.",
+  "slots": {
+   "required": false,
+   "nargs": 1,
+   "default": null
+  }
+ }
+]
+</existing_cases>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.core`: Argument, Command, CommandCollection, Context, F, Group, Option, Parameter, ParameterSource, V, augment_usage_errors, batch, iter_params_for_processing.
+Importable from `click.globals`: get_current_context, pop_context, push_context, resolve_color_default.
+NOT importable from `click` top level: F (use click.core.F), V (use click.core.V), augment_usage_errors (use click.core.augment_usage_errors), batch (use click.core.batch), iter_params_for_processing (use click.core.iter_params_for_processing), pop_context (use click.globals.pop_context), push_context (use click.globals.push_context), resolve_color_default (use click.globals.resolve_color_default).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "case": {
+  "kind": "invalid",
+  "slots": {
+   "step": 5,
+   "value": "7"
+  },
+  "expected": {
+   "kind": "raises",
+   "exception": "click.BadParameter",
+   "message_fragment": "not a multiple of 5"
+  },
+  "why": "a value off the grid is rejected"
+ }
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

@@ -1,0 +1,80 @@
+{
+  "allowed_inputs": [
+    "anchors",
+    "api_facts",
+    "brief",
+    "error",
+    "example",
+    "existing_tasks"
+  ],
+  "attempt_id": "a10",
+  "backend": "ollama",
+  "candidate": 1,
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "anchors": "bc50f3fdbb0089cffd8869b796532ec95a13c7a2ca26d75cf76531c9b5689d2e",
+    "api_facts": "a0d87880ce236d995dfd7ef97bcb383b8c3f41faddeec879a99aa6f6d6162c96",
+    "brief": "3911d05c51009b1025222adf092648ab4a51b9864610518ef7ef9c2be837f3f2",
+    "error": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "example": "7b6fb5f06152a0080ff4b4c80f93af2de6839c905bde2ad963e676e20ccf3b75",
+    "existing_tasks": "143e54c5490f16925a3e33d56a6f310a266eda6f1b7461c0adfdff3c25500fac"
+  },
+  "meta": {
+    "chunks": 2128,
+    "context": {
+      "estimated_prompt_tokens": 4477,
+      "num_ctx": 65536,
+      "output_tokens": 2451,
+      "prompt_chars": 13428,
+      "prompt_tokens": 3673,
+      "used_fraction": 0.0934
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 8084658000,
+    "first_token_s": 8.437,
+    "load_duration_ns": 6517400,
+    "max_gap_between_chunks_s": 0.969,
+    "server": "primary",
+    "thinking": "*   Goal: Propose ONE small new task for `click`.\n    *   Area: `shell-completion`.\n    *   Task type: `feature` (add one new public function/method).\n    *   Constraints: `new-function`, `shell-completion`, `rule_count: 1`, `rule_kind: boundary`.\n    *   Existing API in `shell_completion.py`: `add_completion_class`, `get_completion_class`, `ShellComplete`, `CompletionItem`, `BashComplete`, `FishComplete`, `PowerShellComplete`, `ZshComplete`, `shell_complete`, `split_arg_string`.\n\n    *   `ShellComplete` is the base class.\n    *   `get_completion_class` looks up a class by name.\n    *   `add_completion_class` registers a class.\n    *   `shell_complete` is likely the entry point for completion logic (not shown in anchors but in `api_facts`).\n    *   `CompletionItem` is the result of completion.\n\n    *   Idea 1: A way to list all registered shell completion classes.\n        *   `click.shell_completion.list_completion_classes()`\n        *   This would return a list of registered shell names.\n    *   Idea 2: A way to get the current shell name (e.g., by checking environment variables).\n        *   `click.shell_completion.get_current_shell()`\n    *   Idea 3: A method to check if a specific shell is supported/registered.\n        *   `click.shell_completion.is_shell_supported(shell_name)`\n\n    *   Idea 1 (`list_completion_classes`) seems useful and fits the \"new function\" requirement.\n    *   Idea 2 (`get_current_shell`) is a bit vague (which env var?).\n    *   Idea 3 (`is_shell_supported`) is very simple.\n\n    Let's go with Idea 1: `list_completion_classes()`.\n    Wait, the brief says \"Exactly 1 numbered rule(s) R1..R1. At least one rule has kind 'boundary'\".\n    A \"boundary\" rule usually defines limits (e.g., \"returns only registered shells\", \"returns empty list if none registered\").\n\n    *   `name`: `list-completion-classes`\n    *   `title`: `Add list_completion_classes to shell completion`\n    *   `behaviour`: `click.shell_completion.list_completion_classes() returns a list of all registered shell names.`\n    *   `new_names`: `['click.shell_completion.list_completion_classes()']`\n    *   `changed_names`: `[]`\n    *   `anchors`: `['src/click/shell_completion.py::add_completion_class']` (where `_available_shells` is defined/used)\n    *   `rule_sketch`: `[\"list_completion_classes returns an empty list if no classes are registered.\"]` (This is a boundary condition).\n    *   `estimated_changed_lines`: 5\n    *   `tags`: `{\"task_type\": \"feature\", \"area\": \"shell-completion\", \"rule_kind\": \"boundary\", \"api_surface\": \"new-function\", \"rule_count\": 1}`\n\n    *   `_available_shells` is used in `add_completion_class` and `get_completion_class`.\n    *   `list_completion_classes()` would just return `list(_available_shells.keys())`.\n\n    *   Task is new: Yes.\n    *   Fits `brief`: Yes.\n    *   `api_surface`: `new-function`.\n    *   `area`: `shell-completion`.\n    *   `rule_count`: 1.\n    *   `rule_kind`: `boundary`.\n    *   `new_names` format: `click.shell_completion.list_completion_classes()`.\n    *   Estimated lines: < 80.\n    *   No new dependencies.\n\n    Wait, check `api_facts` for `list_completion_classes`. It's not there, so it's a valid new name.\n    Check `anchors`. `add_completion_class` is the anchor where the registration happens.\n\n    Let's refine `rule_sketch`.\n    \"The function returns a list of strings containing all currently registered shell names.\"\n    \"If no shells are registered, it returns an empty list.\" (Boundary)\n\n    Let's try to make it more \"boundary\" related.\n    A boundary rule for `list_completion_classes()`:\n    \"The function must return an empty list if no classes have been registered via `add_completion_class`.\"\n\n    Wait, is `list_completion_classes` the best name? `get_registered_shells`? `list_available_shells`?\n    The existing function is `get_completion_class(shell: str)`.\n    `list_completion_classes()` seems consistent.\n\n    *   `name`: `list-completion-classes`\n    *   `title`: `Add list_completion_classes for shell completion`\n    *   `behaviour`: `click.shell_completion.list_completion_classes() returns a list of all registered shell names.`\n    *   `new_names`: `['click.shell_completion.list_completion_classes()']`\n    *   `changed_names`: `[]`\n    *   `anchors`: `['src/click/shell_completion.py::add_completion_class']`\n    *   `rule_sketch`: `['list_completion_classes returns an empty list when no shells are registered.']`\n    *   `estimated_changed_lines`: 5\n    *   `tags`: `{\"task_type\": \"feature\", \"area\": \"shell-completion\", \"rule_kind\": \"boundary\", \"api_surface\": \"new-function\", \"rule_count\": 1}`\n\n    Wait, the anchor for `add_completion_class` shows:\n    ```python\n    def add_completion_class(\n        cls: type[_ShellCompleteT], name: str | None = None\n    ) -> type[_ShellCompleteT]:\n        ...\n        _available_shells[name] = cls\n        return cls\n    ```\n    So `_available_shells` is the registry. My new function will access it.\n\n    One more check: Is `list_completion_classes` actually useful?\n    In a shell completion context, if a developer wants to know which shells are available to support, they can list them. It's small and fits the constraints perfectly.\n\n    `rule_sketch`: \"The function returns an empty list if no shells are registered.\"\n    This is a boundary condition (the empty set).\n\n    Final check on `new_names`: `click.shell_completion.list_completion_classes()`. Correct.\n    `estimated_changed_lines`: 5. Correct.\n    `tags`: matches `<brief>`. Correct.\n\n    Wait, is there any other way to implement this?\n    Maybe `get_registered_shells()`?\n    `list_completion_classes` is fine.\n\n    Let's double check the `rule_kind: boundary`.\n    A boundary rule defines the limits of a function's input/output or behavior at the edges. An empty list is the boundary of a collection.\n\n    Wait, I should check if `_available_shells` is accessible or if I should just add the function to `src/click/shell_completion.py`.\n    The task is to add the function to the library.\n\n    ```python\n    def list_completion_classes() -> list[str]:\n        \"\"\"Return a list of all registered shell names.\"\"\"\n        return list(_available_shells.keys())\n    ```\n    This is very simple.\n\n    One detail: `new_names` should use the format `click.mod.func(param=)`.\n    So `click.shell_completion.list_completion_classes()`.\n\n    Let's verify the `anchors` again.\n    `src/click/shell_completion.py::add_completion_class` is a good anchor for where the registration happens.\n\n    Wait, I see `_available_shells` is not explicitly defined in the anchors, but it's used in `add_completion_class`. That's fine.\n\n    Final JSON structure:\n    ```json\n    {\n     \"name\": \"list-completion-classes\",\n     \"title\": \"Add list_completion_classes to shell completion\",\n     \"behaviour\": \"click.shell_completion.list_completion_classes() returns a list of all registered shell names.\",\n     \"new_names\": [\"click.shell_completion.list_completion_classes()\"],\n     \"changed_names\": [],\n     \"anchors\": [\"src/click/shell_completion.py::add_completion_class\"],\n     \"rule_sketch\": [\"list_completion_classes returns an empty list if no shells are registered.\"],\n     \"estimated_changed_lines\": 5,\n     \"tags\": {\n      \"task_type\": \"feature\",\n      \"area\": \"shell-completion\",\n      \"rule_kind\": \"boundary\",\n      \"api_surface\": \"new-function\",\n      \"rule_count\": 1\n     }\n    }\n    ```\n\n    One last check: Does `_available_shells` exist in the code? The anchor for `add_completion_class` uses it. So yes.\n\n    Is `list_completion_classes` a name that exists in `api_facts`? No.\n    Is it a name that exists in `existing_tasks`? No.\n    Is it a new function? Yes.\n    Is it in `shell-completion`? Yes.\n    Does it have 1 rule? Yes.\n    Is the rule a boundary rule? Yes.\n    Is the estimated change < 80 lines? Yes.",
+    "thinking_chars": 7825,
+    "total_duration_ns": 8259065200
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 2,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 6,
+    "stream": true,
+    "temperature": 0.7,
+    "think": true
+  },
+  "output_schema_sha256": "9eee17ce52a7160bbf67b4a4b94ffd91d68e90ce4e5ec6090806f7126328cb60",
+  "paid": false,
+  "prompt_file": "B-idea-2.prompt.txt",
+  "prompt_sha256": "044e9a715ed0bf8f92c24d26183d004aa08e47182bba8c772556f1d48ca7ed17",
+  "raw_response": "{\n \"name\": \"list-completion-classes\",\n \"title\": \"Add list_completion_classes to shell completion\",\n \"behaviour\": \"click.shell_completion.list_completion_classes() returns a list of all registered shell names.\",\n \"new_names\": [\n  \"click.shell_completion.list_completion_classes()\"\n ],\n \"changed_names\": [],\n \"anchors\": [\n  \"src/click/shell_completion.py::add_completion_class\"\n ],\n \"rule_sketch\": [\n  \"list_completion_classes returns an empty list if no shells are registered.\"\n ],\n \"estimated_changed_lines\": 5,\n \"tags\": {\n  \"task_type\": \"feature\",\n  \"area\": \"shell-completion\",\n  \"rule_kind\": \"boundary\",\n  \"api_surface\": \"new-function\",\n  \"rule_count\": 1\n }\n}",
+  "role": "B-idea",
+  "run_id": "20261126T132954Z-generate-079ead",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 9.016,
+  "seed": 5,
+  "started_at": "2026-11-26T16:00:19.123778+00:00",
+  "status": "ok",
+  "temperature": 0.7,
+  "timeout_s": 600.0,
+  "tokens_in": 3673,
+  "tokens_out": 2451,
+  "try": 1
+}

@@ -1,0 +1,66 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "feedback",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a04",
+  "backend": "ollama",
+  "chain": [
+    "ollama",
+    "gemini"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "dc9f1e9424e5b99991fdf7c1832bb38920d70e22e6c30641e6e6ea34a9949ebb",
+    "feedback": "1921caf17584824612e03746a82b7e9767cf84864eda4514f24c2454e1700904",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "5cccae9f9599101a71c7da37dfbf0a609b694fecfc0568d7e1c7bfddf5a35f6a"
+  },
+  "meta": {
+    "chunks": 1100,
+    "done_reason": "stop",
+    "eval_duration_ns": 3275470000,
+    "first_token_s": 0.594,
+    "load_duration_ns": 4821000,
+    "max_gap_between_chunks_s": 0.594,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 3516040800
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 2,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 1,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-2.prompt.txt",
+  "prompt_sha256": "632df17b20c9efe45ecd4e9e680c6f5196c14b36f4a792359b06af8d35599c6a",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\nimport io\\nfrom contextlib import redirect_stdout\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_secho_default_behavior():\\n    \\\"\\\"\\\"Ensure existing secho behavior remains unchanged (no strip_ansi by default).\\\"\\\"\\\"\\n    f = io.StringIO()\\n    with redirect_stdout(f):\\n        click.secho(\\\"hello\\\", fg=\\\"red\\\")\\n    output = f.getvalue()\\n    # Check that red ANSI is present (standard click red is \\\\x1b[31m)\\n    assert \\\"\\\\x1b[31m\\\" in output\\n    assert \\\"hello\\\" in output\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_secho_strip_ansi_removes_existing_color():\\n    \\\"\\\"\\\"R1: strip_ansi=True removes existing ANSI codes from the message.\\\"\\\"\\\"\\n    # Create a message with red ANSI\\n    red_msg = \\\"\\\\x1b[31mhello\\\\x1b[0m\\\"\\n    f = io.StringIO()\\n    with redirect_stdout(f):\\n        # Apply bold, but strip the existing red\\n        click.secho(red_msg, bold=True, strip_ansi=True)\\n    output = f.getvalue()\\n    \\n    assert \\\"hello\\\" in output\\n    assert \\\"\\\\x1b[1m\\\" in output  # Bold should be present\\n    assert \\\"\\\\x1b[31m\\\" not in output  # Red should be stripped\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_secho_strip_ansi_no_ansi_in_input():\\n    \\\"\\\"\\\"R1: strip_ansi=True works even if no ANSI is present in the input.\\\"\\\"\\\"\\n    f = io.StringIO()\\n    with redirect_stdout(f):\\n        click.secho(\\\"plain\\\", fg=\\\"blue\\\", strip_ansi=True)\\n    output = f.getvalue()\\n    assert \\\"blue\\\" in output or \\\"\\\\x1b[34m\\\" in output\\n    assert \\\"plain\\\" in output\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_secho_strip_ansi_with_bytes():\\n    \\\"\\\"\\\"R1: strip_ansi=True works with bytes-like objects.\\\"\\\"\\\"\\n    red_msg_bytes = b\\\"\\\\x1b[31mhello\\\\x1b[0m\\\"\\n    f = io.StringIO()\\n    with redirect_stdout(f):\\n        click.secho(red_msg_bytes, fg=\\\"green\\\", strip_ansi=True)\\n    output = f.getvalue()\\n    assert \\\"hello\\\" in output\\n    assert \\\"\\\\x1b[32m\\\" in output  # Green applied\\n    assert \\\"\\\\x1b[31m\\\" not in output  # Red stripped\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_secho_strip_ansi_raises_typeerror_on_int():\\n    \\\"\\\"\\\"R2: strip_ansi=True with non-string/bytes raises TypeError.\\\"\\\"\\\"\\n    with pytest.raises(TypeError) as excinfo:\\n        click.secho(123, strip_ansi=True)\\n    assert str(excinfo.value) == \\\"The strip_ansi parameter requires a string or bytes-like message\\\"\\n\\n@rule(\\\"R2\\\", \\\"invalid\\\")\\ndef test_secho_strip_ansi_raises_typeerror_on_none():\\n    \\\"\\\"\\\"R2: strip_ansi=True with None raises TypeError.\\\"\\\"\\\"\\n    with pytest.raises(TypeError) as excinfo:\\n        click.secho(None, strip_ansi=True)\\n    assert str(excinfo.value) == \\\"The strip_ansi parameter requires a string or bytes-like message\\\"\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_secho_strip_ansi_raises_typeerror_on_list():\\n    \\\"\\\"\\\"R2: strip_ansi=True with a list raises TypeError.\\\"\\\"\\\"\\n    with pytest.raises(TypeError) as excinfo:\\n        click.secho([\\\"hello\\\"], strip_ansi=True)\\n    assert str(excinfo.value) == \\\"The strip_ansi parameter requires a string or bytes-like message\\\"\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T014250Z-generate-0d5916",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 3.86,
+  "seed": 1,
+  "started_at": "2026-11-25T01:45:15.013444+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1442,
+  "tokens_out": 1100,
+  "try": 1
+}

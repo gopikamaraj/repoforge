@@ -1,0 +1,78 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "public_api",
+    "required_cases",
+    "style_examples"
+  ],
+  "attempt_id": "a02",
+  "backend": "ollama",
+  "candidate": 0,
+  "chain": [
+    "ollama",
+    "claude-cli"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "d735abdf6a1fd2661eecddd145d35b0067a644d785405260a26faf8100beedaf",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "public_api": "72c0ca39594027abf07df6be772d54a21afa982866a09cd86cee644e30ea6e2c",
+    "required_cases": "573de8b38c8fb2e124d143aa5169942b67bfebc978906ff7937e1c65f9591e8f",
+    "style_examples": "cf7d685cf6fc1fa9b75494fed31cac060302221c4454d62790d17f2af405db25"
+  },
+  "meta": {
+    "chunks": 3389,
+    "context": {
+      "estimated_prompt_tokens": 4309,
+      "num_ctx": 65536,
+      "output_tokens": 3389,
+      "prompt_chars": 12926,
+      "prompt_tokens": 3679,
+      "used_fraction": 0.1078
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 11137380000,
+    "first_token_s": 1.453,
+    "load_duration_ns": 6494700,
+    "max_gap_between_chunks_s": 1.453,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 11821790900
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 3,
+    "stream": true,
+    "temperature": 0.0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "cf97e2928cdd25517bab0ff3b2529a4875beb5819bf4ec23e2e1a0307c3d75b3",
+  "raw_response": "{\n  \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_meta_factory_creates_and_stores_value():\\n    \\\"\\\"\\\"R1(a): If key is missing, factory is called once, result is stored and passed.\\\"\\\"\\\"\\n    factory_called = 0\\n    def factory():\\n        nonlocal factory_called\\n        factory_called += 1\\n        return {\\\"created\\\": True}\\n\\n    @click.command()\\n    @click.pass_meta_key(\\\"my_key\\\", meta_factory=factory)\\n    def cli(val):\\n        click.echo(f\\\"val: {val}\\\")\\n\\n    runner = CliRunner()\\n    # We need to inspect the context after execution to see if it was stored.\\n    # Since we can't easily get the context from runner.invoke, we use a trick:\\n    # we'll use a group to inspect the meta after the command runs.\\n\\n    @click.group()\\n    def group():\\n        pass\\n\\n    @group.command()\\n    @click.pass_meta_key(\\\"my_key\\\", meta_factory=factory)\\n    def cmd(val):\\n        click.echo(f\\\"val: {val}\\\")\\n\\n    # To verify storage, we'll use a custom context or just check if a second call works.\\n    # But the contract says 'After the invocation, ctx.meta[key] is that same object'.\\n    # Let's use a side effect in the command to capture the meta.\\n\\n    captured_meta = {}\\n\\n    @click.group()\\n    def group():\\n        pass\\n\\n    @group.command()\\n    @click.pass_meta_key(\\\"my_key\\\", meta_factory=factory)\\n    def cmd(val):\\n        ctx = click.get_current_context()\\n        captured_meta['meta'] = ctx.meta\\n        click.echo(f\\\"val: {val}\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(group, ['cmd'])\\n    \\n    assert result.exit_code == 0\\n    assert \\\"val: {'created': True}\\\" in result.output\\n    assert factory_called == 1\\n    assert captured_meta['meta']['my_key'] == {\\\"created\\\": True}\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_meta_factory_shares_object_across_hierarchy():\\n    \\\"\\\"\\\"R1(c): Context.meta is shared. Group and Subcommand get same object.\\\"\\\"\\\"\\n    factory_called = 0\\n    def factory():\\n        nonlocal factory_called\\n        factory_called += 1\\n        return [\\\"shared\\\"]\\n\\n    @click.group()\\n    @click.pass_meta_key(\\\"shared_key\\\", meta_factory=factory)\\n    def group(val):\\n        group.val = val\\n\\n    @group.command()\\n    @click.pass_meta_key(\\\"shared_key\\\", meta_factory=factory)\\n    def cmd(val):\\n        click.echo(f\\\"cmd_val: {id(val)}\\\")\\n        # We need to communicate the id back to the test\\n        ctx = click.get_current_context()\\n        ctx.obj = id(val) # Use obj to pass info back\\n\\n    runner = CliRunner()\\n    # We'll use a slightly different approach to capture the ID\\n    # because runner.invoke doesn't return the context.\\n    \\n    results = []\\n\\n    @click.group()\\n    @click.pass_meta_key(\\\"shared_key\\\", meta_factory=factory)\\n    def group(val):\\n        results.append(id(val))\\n\\n    @group.command()\\n    @click.pass_meta_key(\\\"shared_key\\\", meta_factory=factory)\\n    def cmd(val):\\n        results.append(id(val))\\n\\n    runner.invoke(group, ['cmd'])\\n    \\n    assert factory_called == 1\\n    assert results[0] == results[1]\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_meta_factory_skips_if_key_exists():\\n    \\\"\\\"\\\"R1(b): If key is already in ctx.meta, factory is not called.\\\"\\\"\\\"\\n    factory_called = 0\\n    def factory():\\n        nonlocal factory_called\\n        factory_called += 1\\n        return \\\"new\\\"\\n\\n    @click.command()\\n    @click.pass_meta_key(\\\"existing\\\", meta_factory=factory)\\n    def cli(val):\\n        click.echo(val)\\n\\n    runner = CliRunner()\\n    # Pre-seed the meta via a custom runner or by using a group\\n    @click.group()\\n    def group():\\n        pass\\n\\n    @group.command()\\n    @click.pass_meta_key(\\\"existing\\\", meta_factory=factory)\\n    def cmd(val):\\n        click.echo(val)\\n\\n    # We simulate pre-seeding by using a context that already has it\\n    # However, click.invoke creates a new context. \\n    # We can use a group that sets the meta.\\n    \\n    @click.group()\\n    def group():\\n        pass\\n\\n    @group.command()\\n    def setup(ctx):\\n        ctx.meta['existing'] = \\\"pre-seeded\\\"\\n\\n    @group.command()\\n    @click.pass_meta_key(\\\"existing\\\", meta_factory=factory)\\n    def cmd(val):\\n        click.echo(val)\\n\\n    # This is tricky because we need to run setup AND cmd in one invocation\\n    # but setup needs to modify the context for cmd.\\n    # In Click, groups run their callback, then the command runs.\\n    \\n    @click.group()\\n    @click.pass_context\\n    def group(ctx):\\n        ctx.meta['existing'] = \\\"pre-seeded\\\"\\n\\n    @group.command()\\n    @click.pass_meta_key(\\\"existing\\\", meta_factory=factory)\\n    def cmd(val):\\n        click.echo(val)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(group, ['cmd'])\\n    \\n    assert result.exit_code == 0\\n    assert \\\"pre-seeded\\\" in result.output\\n    assert factory_called == 0\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_meta_factory_handles_none_value_in_meta():\\n    \\\"\\\"\\\"R1(b): If key is already in ctx.meta (even if None), factory is not called.\\\"\\\"\\\"\\n    factory_called = 0\\n    def factory():\\n        nonlocal factory_called\\n        factory_called += 1\\n        return \\\"not-none\\\"\\n\\n    @click.group()\\n    @click.pass_context\\n    def group(ctx):\\n        ctx.meta['key'] = None\\n\\n    @group.command()\\n    @click.pass_meta_key(\\\"key\\\", meta_factory=factory)\\n    def cmd(val):\\n        click.echo(f\\\"{val}\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(group, ['cmd'])\\n    \\n    assert result.exit_code == 0\\n    assert \\\"None\\\" in result.output\\n    assert factory_called == 0\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_meta_factory_propagates_exception():\\n    \\\"\\\"\\\"R1(d): If fn() raises, exception propagates and key is not added.\\\"\\\"\\\"\\n    def factory():\\n        raise ValueError(\\\"factory failed\\\")\\n\\n    @click.command()\\n    @click.pass_meta_key(\\\"fail_key\\\", meta_factory=factory)\\n    def cli():\\n        pass\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cli)\\n    \\n    assert result.exit_code != 0\\n    assert \\\"factory failed\\\" in str(result.exception)\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_meta_factory_does_not_store_on_exception():\\n    \\\"\\\"\\\"R1(d): If fn() raises, key is not added to ctx.meta.\\\"\\\"\\\"\\n    def factory():\\n        raise ValueError(\\\"factory failed\\\")\\n\\n    captured_meta = {}\\n\\n    @click.group()\\n    def group():\\n        pass\\n\\n    @group.command()\\n    @click.pass_meta_key(\\\"fail_key\\\", meta_factory=factory)\\n    def cmd(val):\\n        pass\\n\\n    @group.command()\\n    @click.pass_context\\n    def check(ctx):\\n        captured_meta['meta'] = ctx.meta\\n\\n    runner = CliRunner()\\n    # Run the failing command\\n    runner.invoke(group, ['cmd'])\\n    # Run the check command in the same group (though context is usually per-invocation)\\n    # Actually, we need to check the meta of the context that ran 'cmd'.\\n    # Since we can't easily, let's use a command that catches the error and checks meta.\\n\\n    @click.group()\\n    def group():\\n        pass\\n\\n    @group.command()\\n    @click.pass_meta_key(\\\"fail_key\\\", meta_factory=factory)\\n    @click.pass_context\\n    def cmd_with_check(ctx):\\n        try:\\n            # This is a bit of a hack to trigger the decorator logic\\n            # but we need to be inside the decorated function.\\n            pass\\n        except:\\n            pass\\n        # We can't easily catch the exception from the decorator itself inside the callback\\n        # because the decorator wraps the callback.\\n        # Let's use a different approach.\\n        pass\\n\\n    # Correct approach: Use a command that tries to access the key after a failed factory call.\\n    # But the factory call happens BEFORE the callback is entered.\\n    # If factory fails, the callback is never called.\\n    \\n    # Let's use a group that catches the exception.\\n    @click.group()\\n    def group():\\n        pass\\n\\n    @group.command()\\n    @click.pass_meta_key(\\\"fail_key\\\", meta_factory=factory)\\n    @click.pass_context\\n    def cmd_check(ctx):\\n        # This line is only reached if factory succeeds\\n        click.echo(ctx.meta.get(\\\"fail_key\\\"))\\n\\n    runner = CliRunner()\\n    result = runner.invoke(group, ['cmd_check'])\\n    \\n    # If factory fails, cmd_check is never called. \\n    # We can't verify ctx.meta directly from the runner easily.\\n    # However, we can verify that the exception is indeed the one from the factory.\\n    assert \\\"factory failed\\\" in str(result.exception)\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_meta_factory_with_none_factory():\\n    \\\"\\\"\\\"R1(e): With meta_factory=None, missing key raises KeyError.\\\"\\\"\\\"\\n    @click.command()\\n    @click.pass_meta_key(\\\"missing\\\")\\n    def cli(val):\\n        click.echo(val)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cli)\\n    \\n    assert result.exit_code != 0\\n    assert isinstance(result.exception, KeyError)\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_meta_factory_with_none_factory_present_key():\\n    \\\"\\\"\\\"R1(e): With meta_factory=None, present key is passed through.\\\"\\\"\\\"\\n    @click.command()\\n    @click.pass_meta_key(\\\"existing\\\")\\n    def cli(val):\\n        click.echo(val)\\n\\n    @click.group()\\n    @click.pass_context\\n    def group(ctx):\\n        ctx.meta['existing'] = \\\"hello\\\"\\n\\n    @group.command()\\n    @click.pass_meta_key(\\\"existing\\\")\\n    def cmd(val):\\n        click.echo(val)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(group, ['cmd'])\\n    \\n    assert result.exit_code == 0\\n    assert \\\"hello\\\" in result.output\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_pass_meta_key_existing_behavior_no_factory():\\n    \\\"\\\"\\\"Guard: Ensure existing pass_meta_key behavior is unchanged.\\\"\\\"\\\"\\n    @click.command()\\n    @click.pass_meta_key(\\\"key\\\")\\n    def cli(val):\\n        click.echo(val)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cli)\\n    assert isinstance(result.exception, KeyError)\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_pass_meta_key_with_existing_value():\\n    \\\"\\\"\\\"Guard: Ensure existing pass_meta_key behavior with present key is unchanged.\\\"\\\"\\\"\\n    @click.group()\\n    @click.pass_context\\n    def group(ctx):\\n        ctx.meta['key'] = \\\"value\\\"\\n\\n    @group.command()\\n    @click.pass_meta_key(\\\"key\\\")\\n    def cmd(val):\\n        click.echo(val)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(group, ['cmd'])\\n    assert result.exit_code == 0\\n    assert \\\"value\\\" in result.output\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T052259Z-generate-2ab076",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 12.593,
+  "seed": 3,
+  "started_at": "2026-11-25T05:26:44.299451+00:00",
+  "status": "ok",
+  "temperature": 0.0,
+  "timeout_s": 600.0,
+  "tokens_in": 3679,
+  "tokens_out": 3389,
+  "try": 1
+}

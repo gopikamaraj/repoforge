@@ -1,0 +1,63 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a01",
+  "backend": "ollama",
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "1d2e37eed48d43d224823867bfb4611dcd53ab953ab369e6f3e36b34e056afbb",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "0ad3cf3fa7522ed085c4bf3f82dcb7abb1081cd9b8375191db9ef34df4962274"
+  },
+  "meta": {
+    "chunks": 1358,
+    "done_reason": "stop",
+    "eval_duration_ns": 4361576000,
+    "first_token_s": 0.609,
+    "load_duration_ns": 5981000,
+    "max_gap_between_chunks_s": 0.609,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 4563711200
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 0,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "ef7a89e562db8bf592146070bd9695b052f327e525b7d155e1b4829e019342c9",
+  "raw_response": "{\n \"test_source\": \"import click\\nimport pytest\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_ensure_state_fails_when_provider_returns_false():\\n    @click.command()\\n    @click.ensure_state(lambda ctx: False)\\n    def cmd():\\n        click.echo(\\\"should not run\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code == 1\\n    assert \\\"State requirement not met\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_ensure_state_fails_when_provider_returns_none_or_falsy():\\n    # Testing that only explicit True allows execution, and anything else (like None) triggers R1\\n    @click.command()\\n    @click.ensure_state(lambda ctx: None)\\n    def cmd():\\n        click.echo(\\\"should not run\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code == 1\\n    assert \\\"State requirement not met\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_ensure_state_succeeds_when_provider_returns_true():\\n    @click.command()\\n    @click.ensure_state(lambda ctx: True)\\n    def cmd():\\n        click.echo(\\\"success\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code == 0\\n    assert \\\"success\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_ensure_state_succeeds_with_complex_truthy_provider():\\n    @click.command()\\n    @click.ensure_state(lambda ctx: [1, 2, 3])\\n    def cmd():\\n        click.echo(\\\"success\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code == 0\\n    assert \\\"success\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_ensure_state_prevents_execution_with_context_access():\\n    def provider(ctx):\\n        return ctx.obj.get(\\\"allowed\\\", False)\\n\\n    @click.command()\\n    @click.pass_context\\n    @click.ensure_state(provider)\\n    def cmd(ctx):\\n        click.echo(\\\"allowed\\\")\\n\\n    runner = CliRunner()\\n    \\n    # Case: Context object exists but state is False\\n    result_fail = runner.invoke(cmd, obj={\\\"allowed\\\": False})\\n    assert result_fail.exit_code == 1\\n    assert \\\"State requirement not met\\\" in result_fail.output\\n\\n    # Case: Context object exists and state is True\\n    result_pass = runner.invoke(cmd, obj={\\\"allowed\\\": True})\\n    assert result_pass.exit_code == 0\\n    assert \\\"allowed\\\" in result_pass.output\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_ensure_state_returns_callback_value():\\n    # R2 states: the return value of the callback must be returned by the command execution.\\n    # Note: In Click, command callbacks usually return None as they use echo, \\n    # but we test the contract's requirement for the return value.\\n    \\n    @click.command()\\n    @click.ensure_state(lambda ctx: True)\\n    def cmd():\\n        return \\\"return_value\\\"\\n\\n    # Since CliRunner.invoke() doesn't return the command's return value directly \\n    # (it returns a Result object), we test the underlying function call if possible \\n    # or rely on the fact that the command executes normally.\\n    # However, the contract says \\\"the return value ... must be returned by the command execution\\\".\\n    # In a standard click invocation, the return value is swallowed by the runner.\\n    # We will test the callback directly to ensure the decorator preserves it.\\n    \\n    decorated_cmd = cmd\\n    # We simulate the context creation to call the command directly\\n    ctx = click.Context(decorated_cmd)\\n    val = decorated_cmd.callback(ctx)\\n    assert val == \\\"return_value\\\"\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_ensure_state_with_multiple_decorators():\\n    @click.command()\\n    @click.pass_context\\n    @click.ensure_state(lambda ctx: ctx.obj.get(\\\"ready\\\", False))\\n    @click.argument(\\\"name\\\")\\n    def cmd(ctx, name):\\n        click.echo(f\\\"Hello {name}\\\")\\n\\n    runner = CliRunner()\\n    \\n    # Fail case\\n    res1 = runner.invoke(cmd, ['World'], obj={\\\"ready\\\": False})\\n    assert res1.exit_code == 1\\n    assert \\\"State requirement not met\\\" in res1.output\\n\\n    # Pass case\\n    res2 = runner.invoke(cmd, ['World'], obj={\\\"ready\\\": True})\\n    assert res2.exit_code == 0\\n    assert \\\"Hello World\\\" in res2.output\"\n}",
+  "role": "tests",
+  "run_id": "20261125T012955Z-generate-236668",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 4.969,
+  "seed": 0,
+  "started_at": "2026-11-25T01:30:00.909384+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1226,
+  "tokens_out": 1358,
+  "try": 1
+}

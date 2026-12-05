@@ -1,0 +1,34 @@
+[system]
+A test case fails against an implementation. Decide who is wrong, using ONLY the rule text.
+
+- implementation_wrong: the case's expected result follows from the rule; the implementation must change.
+- case_contradicts_rule: the case's expected result contradicts the rule text; give corrected_expect, which must be stated by the rule itself.
+- case_ambiguous: the rule does not decide this input; the case should be dropped.
+
+<expected> is what the case expects, <actual> what the implementation did. Explain in one or two sentences.
+
+[user]
+<rule>
+R2 (error-format): given result with result.stdout='B\nA' and result.stderr='', when assert_output_sequence(result, ['A', 'B'], ['stdout', 'stdout']), then it raises AssertionError with a message containing 'order'
+</rule>
+
+<case>
+{
+ "type": "call",
+ "setup": "from click.testing import Result\nresult = Result(stdout='A\\nB\\n', stderr='C\\n', exit_code=0)\npatterns = ['A', 'C', 'B']\nstreams = ['stdout', 'stderr', 'stdout']",
+ "expr": "click.testing.assert_output_sequence(result, patterns, streams)",
+ "why": "The patterns appear in the correct order in the combined output ('A', 'C', 'B') and are present in their respective streams."
+}
+</case>
+
+<expected>
+{
+ "value": "None"
+}
+</expected>
+
+<actual>
+TypeError: Result.__init__() got an unexpected keyword argument 'stdout'
+</actual>
+
+Answer with one JSON object that matches the response schema. Nothing else.

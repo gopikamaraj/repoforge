@@ -1,0 +1,41 @@
+# Candidate click-repair-r2-02 (freeform); counted = false. Do not edit: regenerate.
+schema_version: repoforge-ir/1
+api:
+- {doc: Restrict the option value to one of these strings., kind: new_parameter, name: enum_values, owner: Option,
+  signature: 'Option(..., enum_values=[''A'', ''B''])', value_type: 'list[str]'}
+command:
+  params:
+  - api_args:
+      enum_values: [DEBUG, INFO, WARN, ERROR]
+    decls: [--log-level]
+    kind: option
+    name: log_level
+    type: str
+id: custom-enum-restriction
+kind: feature
+ops:
+- {id: ll_cli, op: read_source, param: log_level, source: cli}
+- {id: ll_cfg, op: read_source, param: log_level, source: config}
+- {id: ll_def, op: read_source, param: log_level, source: default}
+- after: [ll_cli, ll_cfg, ll_def]
+  id: ll_res
+  op: resolve_precedence
+  order: [cli, config, default]
+  param: log_level
+- after: [ll_res]
+  id: ll_val
+  on_error: ll_err
+  op: validate
+  param: log_level
+  predicate:
+    kind: one_of
+    values: [DEBUG, INFO, WARN, ERROR]
+- error_class: bad_parameter
+  fields: {choices: choices.repr, value: raw.repr}
+  id: ll_err
+  op: format_error
+  template: 'Invalid value {value}. Must be one of: {choices}.'
+summary: Restricts an option's value to a predefined set of strings using the one_of predicate.
+title: Restrict Values to Custom Enums
+provenance: search
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}

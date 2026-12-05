@@ -1,0 +1,80 @@
+# Golden spec: Step 2's conflicts-with task (contracts/click/conflicts-with) written as an IR feature.
+# Provenance: human-authored (this Claude Code session, Phase 0), from the contract's instruction.md only.
+schema_version: repoforge-ir/1
+id: conflicts-with
+kind: feature
+title: Add mutually exclusive options to click (conflicts_with)
+summary: >-
+  Options can declare other options of the same command they must not be combined with. Two conflicting
+  options are a usage error only when both were supplied explicitly (command line or environment).
+provenance: human-authored
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: "8.5.1"}
+
+api:
+  - kind: new_parameter
+    owner: Option
+    name: conflicts_with
+    signature: "click.Option(..., conflicts_with=None)"
+    value_type: names
+    default: null
+    info_dict: true
+    binds: conflict.params
+    doc: >-
+      Names of other options of the same command (the Python identifiers stored in ctx.params) that cannot be
+      supplied together with this one. A single string is one name; None or an empty sequence means no conflicts.
+
+command:
+  name: cli
+  params:
+    - {name: json_, decls: ["--json"], kind: flag, type: bool, envvar: APP_JSON, api_args: {conflicts_with: ["yaml"]}}
+    - {name: yaml, decls: ["--yaml"], kind: flag, type: bool, envvar: APP_YAML}
+    - {name: output, decls: ["-o", "--output"], kind: option, type: str, envvar: APP_OUTPUT,
+       api_args: {conflicts_with: ["yaml"]}}
+
+ops:
+  # where each value comes from, and which source wins (click's standard order)
+  - {id: json_cli, op: read_source, param: json_, source: cli}
+  - {id: json_env, op: read_source, param: json_, source: env}
+  - {id: json_cfg, op: read_source, param: json_, source: config}
+  - {id: json_def, op: read_source, param: json_, source: default}
+  - {id: json_src, op: resolve_precedence, param: json_, order: [cli, env, config, default],
+     after: [json_cli, json_env, json_cfg, json_def]}
+  - {id: yaml_cli, op: read_source, param: yaml, source: cli}
+  - {id: yaml_env, op: read_source, param: yaml, source: env}
+  - {id: yaml_cfg, op: read_source, param: yaml, source: config}
+  - {id: yaml_def, op: read_source, param: yaml, source: default}
+  - {id: yaml_src, op: resolve_precedence, param: yaml, order: [cli, env, config, default],
+     after: [yaml_cli, yaml_env, yaml_cfg, yaml_def]}
+  - {id: out_cli, op: read_source, param: output, source: cli}
+  - {id: out_env, op: read_source, param: output, source: env}
+  - {id: out_cfg, op: read_source, param: output, source: config}
+  - {id: out_def, op: read_source, param: output, source: default}
+  - {id: out_src, op: resolve_precedence, param: output, order: [cli, env, config, default],
+     after: [out_cli, out_env, out_cfg, out_def]}
+  # the rules: explicit (cli/env) values only, symmetric, pairwise (not transitive)
+  - {id: json_vs_yaml, op: conflict, params: [json_, yaml], symmetric: true, explicit_sources: [cli, env],
+     after: [json_src, yaml_src], on_error: conflict_msg}
+  - {id: yaml_vs_output, op: conflict, params: [output, yaml], symmetric: true, explicit_sources: [cli, env],
+     after: [out_src, yaml_src], on_error: conflict_msg,
+     note: "declared on output (the later option); reported in declaration order: yaml first"}
+  - {id: conflict_msg, op: format_error, error_class: usage,
+     template: "Option {first} cannot be used together with option {second}.",
+     fields: {first: first.opts, second: second.opts}}
+
+unexpressed:
+  - rule: "Rule 8: a name in conflicts_with that is not another option of the command raises TypeError when the command parses, even if neither option is used"
+    why: "Declaration-time programming errors are not invocation behaviour; no operation checks the fixture's own declarations."
+  - rule: "Rule 6: eager options (--help, --version) still take effect when conflicting options are also given"
+    why: "No operation models eager parameters or early exit."
+  - rule: "Rule 7: no conflict error under ctx.resilient_parsing"
+    why: "Parsing modes are outside the invocation model (argv, env, config, defaults)."
+  - rule: "Rule 5 (part): each command checks only its own options; a group option and a subcommand option never conflict"
+    why: "The fixture is a single command; there is no operation or fixture shape for command nesting."
+  - rule: "Rule 5 (part): the callback does not run on a conflict"
+    why: "Implied by any error outcome; not a separate operation (expressed implicitly)."
+  - rule: "Public API: a single string is one name; None/empty means no conflicts"
+    why: "Argument normalisation of the new keyword is API shape, not an operation. Recorded in api[].doc only."
+  - rule: "Rule 9: to_info_dict() includes conflicts_with only when declared"
+    why: "Introspection is API metadata (api[].info_dict), not an operation."
+  - rule: "PROMPT values never count as explicit"
+    why: "read_source has no 'prompt' source; the catalogue's sources are cli/env/config/default."

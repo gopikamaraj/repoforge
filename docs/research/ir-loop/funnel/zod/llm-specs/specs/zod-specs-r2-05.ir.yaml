@@ -1,0 +1,39 @@
+# Research candidate zod-specs-r2-05 (llm-specs); counted = false. Do not edit: regenerate from the decision log.
+schema_version: repoforge-ir/1
+api:
+- {doc: A list of permitted type strings., kind: new_parameter, name: allowed_types, owner: Option, signature: 'Option(...,
+    allowed_types=[''json'', ''yaml'', ''xml''])', value_type: 'list[string]'}
+command:
+  params:
+  - api_args:
+      allowed_types: [json, yaml, xml]
+    decls: [--format]
+    kind: option
+    name: format
+    type: string
+id: object-type-validation
+kind: feature
+ops:
+- {id: f_cli, op: read_source, param: format, source: cli}
+- after: [f_cli]
+  id: f_src
+  op: resolve_precedence
+  order: [cli]
+  param: format
+- after: [f_src]
+  id: f_val
+  on_error: f_err
+  op: validate
+  param: format
+  predicate:
+    kind: one_of
+    values: [json, yaml, xml]
+- error_class: bad_parameter
+  fields: {choices: choices, value: raw.repr}
+  id: f_err
+  op: format_error
+  template: 'Invalid format {value}. Allowed types are: {choices}.'
+summary: Ensures the input matches one of the allowed type identifiers.
+title: Validate object types
+provenance: search
+repo: {adapter: zod, commit: b500a2ee95134f81d74da7911d7378dd2853d042, tag: ''}

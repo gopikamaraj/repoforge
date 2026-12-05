@@ -1,0 +1,39 @@
+# Research candidate zod-specs-r2-08 (llm-specs); counted = false. Do not edit: regenerate from the decision log.
+schema_version: repoforge-ir/1
+api:
+- {doc: 'If True, prevents automatic type coercion of the input.', kind: new_parameter, name: strict_type, owner: Option,
+  signature: 'Option(..., strict_type=True)', value_type: bool}
+command:
+  params:
+  - api_args: {strict_type: true}
+    decls: [--port]
+    kind: option
+    name: port
+    type: int
+id: strict-type-mode
+kind: feature
+ops:
+- {id: p_cli, op: read_source, param: port, source: cli}
+- after: [p_cli]
+  id: p_src
+  op: resolve_precedence
+  order: [cli]
+  param: port
+- after: [p_src]
+  grammar:
+    kind: number_with_units
+    units:
+    - ['1', 1]
+  id: p_parse
+  on_error: p_err
+  op: parse
+  param: port
+- error_class: bad_parameter
+  fields: {param: param.opts}
+  id: p_err
+  op: format_error
+  template: Parameter {param} must be a strict integer.
+summary: Enforces strict type checking on the raw input before parsing.
+title: Restrict json schema input type mode
+provenance: search
+repo: {adapter: zod, commit: b500a2ee95134f81d74da7911d7378dd2853d042, tag: ''}

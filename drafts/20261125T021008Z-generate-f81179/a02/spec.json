@@ -1,0 +1,33 @@
+{
+  "task_id": "resolve-completions",
+  "title": "Add resolve_completions helper for programmatic shell completion querying",
+  "description": "Add a public resolve_completions function in click.shell_completion to programmatically inspect completion items from command lines or argument lists.",
+  "goal": "Testing and debugging shell completions in Click currently requires manually configuring environment variables or instantiating private context resolution helpers. `resolve_completions` provides a clean public API to query completions for any `click.Command` or `click.Group` either by passing an unparsed command-line string or pre-split arguments.\n\n```python\nfrom click.shell_completion import resolve_completions\n\nitems = resolve_completions(cli, command_line=\"git commit -m \")\n# or with structured args and incomplete token:\nitems = resolve_completions(cli, args=[\"commit\"], incomplete=\"--a\")\n```",
+  "api_sketch": "```python\n# src/click/shell_completion.py\n\ndef resolve_completions(\n    cli: Command,\n    args: list[str] | None = None,\n    incomplete: str | None = None,\n    *,\n    command_line: str | None = None,\n    prog_name: str | None = None,\n) -> list[CompletionItem[str]]:\n    \"\"\"Query shell completion items for a command.\n\n    Either `command_line` or `args` must be specified, but not both.\n    \"\"\"\n```",
+  "rules": [
+    {
+      "id": "R1",
+      "kind": "cross-parameter",
+      "text": "`resolve_completions` queries completion items for `cli` using either `command_line` or `args`: if `command_line is not None` and either `args is not None` or `incomplete is not None`, it must raise `ValueError(\"Cannot provide 'args' or 'incomplete' when 'command_line' is specified.\")`; if both `command_line is None` and `args is None`, it must raise `ValueError(\"Must provide either 'command_line' or 'args'.\")`; when `command_line` is provided, if `command_line` is empty or ends with whitespace (`bool(command_line) and command_line[-1].isspace()`), `args` is set to `split_arg_string(command_line)` and `incomplete` is set to `\"\"`, otherwise `args` is set to `split_arg_string(command_line)[:-1]` and `incomplete` is set to `split_arg_string(command_line)[-1]`; when `args` is provided, `incomplete` defaults to `\"\"` if `None`; for valid inputs, `resolve_completions` returns the list of `CompletionItem` produced by calling `ShellComplete(cli=cli, ctx_args={}, prog_name=prog_name or cli.name or \"cli\", complete_var=\"\").get_completions(args, incomplete)`."
+    }
+  ],
+  "new_public_names": [
+    "click.shell_completion.resolve_completions"
+  ],
+  "touch_points": [
+    "src/click/shell_completion.py",
+    "src/click/shell_completion.py::ShellComplete",
+    "src/click/shell_completion.py::split_arg_string"
+  ],
+  "guard_note": "Existing shell completion classes and the shell_complete entry point must continue resolving completions and handling completion environments unchanged.",
+  "difficulty": "easy",
+  "expert_time_estimate_min": 30,
+  "junior_time_estimate_min": 60,
+  "keywords": [
+    "shell-completion",
+    "completions",
+    "cross-parameter",
+    "testing",
+    "cli"
+  ]
+}

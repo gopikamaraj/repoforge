@@ -1,0 +1,160 @@
+[system]
+You choose inputs and exact expected results for ONE rule. Code renders the tests from <pattern>.
+
+Write one case for each kind in <required_kinds>. Each case has:
+- slots: a JSON value for EVERY slot of <pattern> (strings in JSON quotes, numbers, lists, objects, true, false, null). For a value JSON cannot express (a Python object), write {"py": "<one Python expression>"}.
+- expected: exactly one of
+  {"kind": "returns", "value": <the JSON value the expression returns>}
+  {"kind": "returns_bytes", "text": "<the returned bytes as text>"}
+  {"kind": "raises", "exception": "ValueError", "message_fragment": "<part of the message>"} (the fragment is required for the package's own exceptions and for TypeError/AttributeError, which the current code also raises for unknown names)
+  {"kind": "cli", "exit_code": 0, "output_fragment": "<part of the output>"} (cli patterns only)
+
+The expected result must follow from the rule text alone. 'boundary' is the edge of what the rule allows; 'invalid' is input the rule rejects, and it must fail because of the NEW behaviour; 'interaction' is a case where this rule and another rule in <rules> apply together. Different cases need different inputs. <example> shows the format for a different task.
+
+[user]
+<idea>
+{
+ "name": "help-option-exit-code",
+ "title": "Add exit_code to help_option",
+ "behaviour": "help_option(exit_code=n) allows specifying the exit code when help is printed.",
+ "new_names": [
+  "click.help_option(exit_code=)"
+ ],
+ "changed_names": [
+  "click.help_option"
+ ],
+ "anchors": [
+  "src/click/decorators.py::help_option"
+ ],
+ "rule_sketch": [
+  "When help is requested, the help text is printed to stdout.",
+  "When help is requested, the process exits with exit_code."
+ ],
+ "estimated_changed_lines": 6,
+ "tags": {
+  "task_type": "change",
+  "area": "decorators",
+  "rule_kind": "output-format",
+  "api_surface": "new-parameter",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.help_option",
+  "kind": "function",
+  "signature": "def help_option(*param_decls: str, exit_code: int = 0, **kwargs: t.Any) -> t.Callable[[FC], FC]",
+  "summary": "Pre-configured --help option which prints the help page and exits with a specified exit code."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "output-format",
+  "given": "a command decorated with `click.help_option()`",
+  "when": "invoked with the help option",
+  "then": "the help text is printed to stdout and the process exits with code `0`"
+ },
+ {
+  "id": "R2",
+  "kind": "output-format",
+  "given": "a command decorated with `click.help_option(exit_code=42)`",
+  "when": "invoked with the help option",
+  "then": "the help text is printed to stdout and the process exits with code `42`"
+ }
+]
+</rules>
+
+<rule>
+{
+ "id": "R1",
+ "kind": "output-format",
+ "given": "a command decorated with `click.help_option()`",
+ "when": "invoked with the help option",
+ "then": "the help text is printed to stdout and the process exits with code `0`"
+}
+</rule>
+
+<pattern>
+{
+ "type": "call",
+ "setup": "import io\nfrom click.testing import CliRunner\n\n@click.command()\n@click.help_option()\ndef cli():\n    click.echo(\"hello\")\n\nrunner = CliRunner()",
+ "expr": "runner.invoke(cli, ['--help']).exit_code",
+ "command": null,
+ "args": null,
+ "input_slot": null,
+ "slots": []
+}
+</pattern>
+
+<required_kinds>
+[
+ "normal",
+ "boundary",
+ "interaction"
+]
+</required_kinds>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.decorators`: CmdType, FC, GrpType, R, T, argument, command, confirmation_option, custom_version_option, group, help_option, make_pass_decorator, option, pass_context, pass_meta_key, pass_obj, password_option, version_option.
+NOT importable from `click` top level: CmdType (use click.decorators.CmdType), FC (use click.decorators.FC), GrpType (use click.decorators.GrpType), R (use click.decorators.R), T (use click.decorators.T), pass_meta_key (use click.decorators.pass_meta_key).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "cases": [
+  {
+   "kind": "normal",
+   "slots": {
+    "step": 5,
+    "value": "5"
+   },
+   "expected": {
+    "kind": "returns",
+    "value": 5
+   },
+   "why": "a value on the grid is accepted"
+  },
+  {
+   "kind": "invalid",
+   "slots": {
+    "step": 5,
+    "value": "7"
+   },
+   "expected": {
+    "kind": "raises",
+    "exception": "click.BadParameter",
+    "message_fragment": "not a multiple of 5"
+   },
+   "why": "a value off the grid is rejected"
+  },
+  {
+   "kind": "boundary",
+   "slots": {
+    "step": 5,
+    "value": "10"
+   },
+   "expected": {
+    "kind": "returns",
+    "value": 10
+   },
+   "why": "the upper bound is on the grid"
+  }
+ ]
+}
+</example>
+
+<error>
+Your previous answer was rejected by automatic checks. Fix exactly these problems and answer again:
+- cover every required kind for R1: missing ['boundary', 'interaction']
+</error>
+
+Answer with one JSON object that matches the response schema. Nothing else.

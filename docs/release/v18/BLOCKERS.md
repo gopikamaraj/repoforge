@@ -1,0 +1,4 @@
+# v1.8 integration: blockers
+
+- **V18-B1 (owner's decision; predates v1.8). Run archives name the account.** All 123 `evidence/validation/<task>/v16/**.tar.gz` (added in v1.6) hold absolute home paths with the Windows account name, in `config.json`, `result.json`, `lock.json` and `harbor-console.txt`. They are in the `v1.6` to `v1.8` trees, so in the public snapshots and the ZIP. v1.8 must leave `evidence/` byte-identical, so nothing was removed; `DISCLOSURE.md` now says so. Removing them later does not remove them from commits already published.
+- **V18-B2. The public repository could not be read.** There is no `github` remote; `origin` is the development repository (its `main` is the Step 1 merge, d7de7c29), and the release record says the public repository is another one. What its `main` holds was not checked; run `git ls-remote <public>` before pushing (FINAL_REPORT section 9, V18-D12).

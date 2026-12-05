@@ -1,0 +1,172 @@
+# Phase 1 Stage 7: new task spec (human-authored by this session). Pin click 8.5.1.
+schema_version: repoforge-ir/1
+id: envvar-default
+kind: feature
+title: A flag's environment variable can act as its default
+summary: 'Option gains envvar_default=. For a flag with envvar_default=True the environment variable supplies the
+  default: the command line and the default map win over it, any non-empty value activates the flag, and the help
+  record ends with ''default from <ENVVAR>''.'
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+provenance: human-authored
+api:
+- kind: new_parameter
+  owner: Option
+  name: envvar_default
+  value_type: bool
+  signature: click.Option(..., envvar_default=False)
+  doc: When True on a flag, its environment variable supplies the default (below the command line and the default
+    map) and activates the flag by presence.
+command:
+  name: cli
+  params:
+  - name: color
+    decls:
+    - --color
+    kind: flag
+    flag_value: always
+    envvar: APP_COLOR
+    attrs:
+      help: Colour output.
+    api_args:
+      envvar_default: true
+  - name: pager
+    decls:
+    - --pager
+    kind: flag
+    envvar: APP_PAGER
+    api_args:
+      envvar_default: true
+  - name: fast
+    decls:
+    - --fast
+    kind: flag
+    envvar: APP_FAST
+    attrs:
+      help: Go fast.
+ops:
+- id: color_cli
+  op: read_source
+  param: color
+  source: cli
+- id: color_env
+  op: read_source
+  param: color
+  source: env
+- id: color_con
+  op: read_source
+  param: color
+  source: config
+- id: color_def
+  op: read_source
+  param: color
+  source: default
+- id: color_src
+  op: resolve_precedence
+  param: color
+  order:
+  - cli
+  - config
+  - env
+  - default
+  after:
+  - color_cli
+  - color_con
+  - color_env
+  - color_def
+- id: color_act
+  op: activate
+  param: color
+  env: flag_value_if_set
+  after:
+  - color_cli
+- id: pager_cli
+  op: read_source
+  param: pager
+  source: cli
+- id: pager_env
+  op: read_source
+  param: pager
+  source: env
+- id: pager_con
+  op: read_source
+  param: pager
+  source: config
+- id: pager_def
+  op: read_source
+  param: pager
+  source: default
+- id: pager_src
+  op: resolve_precedence
+  param: pager
+  order:
+  - cli
+  - config
+  - env
+  - default
+  after:
+  - pager_cli
+  - pager_con
+  - pager_env
+  - pager_def
+- id: pager_act
+  op: activate
+  param: pager
+  env: flag_value_if_set
+  after:
+  - pager_cli
+- id: fast_cli
+  op: read_source
+  param: fast
+  source: cli
+- id: fast_env
+  op: read_source
+  param: fast
+  source: env
+- id: fast_con
+  op: read_source
+  param: fast
+  source: config
+- id: fast_def
+  op: read_source
+  param: fast
+  source: default
+- id: fast_src
+  op: resolve_precedence
+  param: fast
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - fast_cli
+  - fast_env
+  - fast_con
+  - fast_def
+- id: help_names
+  op: help_fragment
+  slot: names
+  params: &id001
+  - color
+  - pager
+  - fast
+- id: help_text
+  op: help_fragment
+  slot: help
+  params: *id001
+- id: help_env_default
+  op: help_fragment
+  slot: extra
+  key: attr
+  attr: envvar
+  template: default from {value}
+  params:
+  - color
+  - pager
+  - fast
+  when:
+  - attr: envvar_default
+unexpressed: []

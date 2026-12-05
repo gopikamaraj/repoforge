@@ -1,0 +1,34 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..2d035af 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2698,6 +2698,19 @@ class Parameter(ABC):
+                     )
+ 
+         return value
++        # Validate min_values for arguments
++        if isinstance(self, Argument) and self.nargs == -1 and self.min_values is not None:
++            
++            # If we have a tuple/list of values, check the count
++            if isinstance(value, (tuple, list)) and value is not UNSET:
++                if len(value) < self.min_values:
++                    from click.exceptions import BadParameter
++                    raise BadParameter(
++                        f"needs at least {self.min_values} values, got {len(value)}.",
++                        param=self,
++                        param_hint=f"[{self.name}]..."
++                    )
++
+ 
+     def resolve_envvar_value(self, ctx: Context) -> str | None:
+         """Returns the value found in the environment variable(s) attached to this
+@@ -3733,6 +3746,9 @@ class Argument(Parameter):
+         super().__init__(param_decls, required=required, help=help, **attrs)
+ 
+     @property
++        # Handle min_values for arguments with nargs=-1
++        self.min_values = attrs.pop("min_values", None)
++
+     def human_readable_name(self) -> str:
+         if self.metavar is not None:
+             return self.metavar

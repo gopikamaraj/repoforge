@@ -1,0 +1,36 @@
+{
+  "task_id": "pass-ctx-attr",
+  "title": "Add pass_ctx_attr decorator to click.decorators",
+  "description": "Add a new public decorator `pass_ctx_attr` to `click.decorators` that passes a specific attribute from the current `Context` object as the first argument to the decorated callback. This complements `@",
+  "goal": "Add a new public decorator `pass_ctx_attr` to `click.decorators` that passes a specific attribute from the current `Context` object as the first argument to the decorated callback. This complements `pass_obj` and `pass_meta_key` by allowing direct access to any Context attribute (e.g., `ctx.info_name`, `ctx.parent`, `ctx.command`) without requiring the full context object.",
+  "api_sketch": "def pass_ctx_attr(attr_name: str, *, doc_description: str | None = None) -> t.Callable[[t.Callable[te.Concatenate[t.Any, P], R]], t.Callable[P, R]]:\n    \"\"\"Create a decorator that passes an attribute from the current Context as the first argument.\n\n    :param attr_name: The name of the attribute to retrieve from the Context.\n    :param doc_description: Optional description for the parameter in help output.\n    \"\"\"\n    def decorator(f: t.Callable[te.Concatenate[t.Any, P], R]) -> t.Callable[P, R]:\n        @functools.wraps(f)\n        def new_func(*args: t.Any, **kwargs: t.Any) -> R:\n            ctx = get_current_context()\n            return f(getattr(ctx, attr_name), *args, **kwargs)\n        return new_func\n    return decorator",
+  "rules": [
+    {
+      "id": "R1",
+      "kind": "state",
+      "text": "When `pass_ctx_attr('info_name')` decorates a callback, the callback receives `ctx.info_name` as its first argument. For a command named 'mycmd', the callback must receive the string 'mycmd' as the first positional argument."
+    },
+    {
+      "id": "R2",
+      "kind": "state",
+      "text": "When `pass_ctx_attr('parent')` decorates a callback inside a group, the callback receives the parent `Context` object as its first argument. If the command is top-level (no parent), the callback receives `None` as the first argument."
+    }
+  ],
+  "new_public_names": [
+    "click.decorators.pass_ctx_attr"
+  ],
+  "touch_points": [
+    "src/click/decorators.py",
+    "src/click/__init__.py"
+  ],
+  "guard_note": "Existing decorators `pass_context`, `pass_obj`, and `pass_meta_key` must continue to work unchanged with their current signatures and behavior.",
+  "difficulty": "medium",
+  "expert_time_estimate_min": 45,
+  "junior_time_estimate_min": 90,
+  "keywords": [
+    "decorators",
+    "context",
+    "pass_ctx_attr",
+    "click"
+  ]
+}

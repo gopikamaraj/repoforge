@@ -1,0 +1,38 @@
+{
+  "task_id": "truncate-text",
+  "title": "Add click.truncate_text to truncate strings while preserving ANSI styles",
+  "description": "Add a truncate_text function to click.termui for truncating strings to a visible width while handling ANSI escape sequences safely.",
+  "goal": "CLI applications often need to truncate text to fit terminal columns or fixed-width layouts. When text contains ANSI color or styling codes (e.g. from `click.style`), standard string slicing cuts through raw escape sequences, causing visual misalignment, corrupted characters, or color leaks where terminal styling remains unreset. `click.truncate_text` truncates a string to a desired visible character width without counting ANSI escape codes against the limit, while keeping preceding style sequences intact and resetting unclosed styles.\n\n```python\nimport click\n\nstyled = click.style(\"processing database records\", fg=\"green\")\n# Truncates to visible width 15 and ensures styling resets cleanly\nshort = click.truncate_text(styled, width=15, suffix=\"...\")\nclick.echo(short)\n```",
+  "api_sketch": "```python\n# src/click/termui.py (also exported in src/click/__init__.py)\n\ndef truncate_text(text: str, width: int, suffix: str = \"...\") -> str:\n    \"\"\"Truncate a string to a visible width while preserving ANSI styles.\"\"\"\n```",
+  "rules": [
+    {
+      "id": "R1",
+      "kind": "boundary",
+      "text": "If `width` is strictly less than `len(suffix)`, `truncate_text` raises a `ValueError` with the exact message `f\"width ({width}) must be greater than or equal to suffix length ({len(suffix)})\"`. If the visible length of `text` (evaluated as `len(click.unstyle(text))`) is less than or equal to `width`, `truncate_text` returns `text` unchanged. Otherwise, `truncate_text` truncates `text` so that exactly `width - len(suffix)` visible characters are retained immediately before `suffix`."
+    },
+    {
+      "id": "R2",
+      "kind": "compatibility",
+      "text": "ANSI escape sequences (matching click's `_ansi_re`) have zero visible width and do not count towards `width`. All ANSI escape sequences occurring prior to the cut point are preserved in their original relative positions; if an ANSI styling sequence (`\\x1b[...m` other than `\\x1b[0m` and `\\x1b[m`) is active (unclosed) at the cut point, `truncate_text` appends `\"\\x1b[0m\"` immediately after `suffix`."
+    }
+  ],
+  "new_public_names": [
+    "click.truncate_text",
+    "click.termui.truncate_text"
+  ],
+  "touch_points": [
+    "src/click/termui.py",
+    "src/click/__init__.py"
+  ],
+  "guard_note": "Existing styling functions click.style and click.unstyle continue to format and strip ANSI sequences unchanged.",
+  "difficulty": "easy",
+  "expert_time_estimate_min": 30,
+  "junior_time_estimate_min": 60,
+  "keywords": [
+    "termui",
+    "truncate",
+    "ansi",
+    "style",
+    "formatting"
+  ]
+}

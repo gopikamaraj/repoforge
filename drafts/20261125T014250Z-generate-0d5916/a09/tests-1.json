@@ -1,0 +1,64 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a09",
+  "backend": "ollama",
+  "chain": [
+    "ollama",
+    "gemini"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "f716de25be3acb23d7ec2428971d61f94ad1fcdd6bd727a3aebb221cbeb21a0a",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "76915e1bc046c1d61998d9dea3d604386fcbc53ecad3cb2e4e485bc95204f85a"
+  },
+  "meta": {
+    "chunks": 1044,
+    "done_reason": "stop",
+    "eval_duration_ns": 3066049000,
+    "first_token_s": 0.547,
+    "load_duration_ns": 4310300,
+    "max_gap_between_chunks_s": 0.547,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 3272040400
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 1,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "ca4f34ec542ab47240eebec953a5f0fcdfc4998d23991a19166b5079dc2594a2",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"R1\\\", \\\"guard\\\")\\ndef test_cli_runner_existing_behavior_no_reset_needed():\\n    \\\"\\\"\\\"Guard test: ensure standard invoke behavior remains unchanged.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command()\\n    @click.pass_context\\n    def hello(ctx):\\n        click.echo(ctx.obj.get(\\\"key\\\", \\\"default\\\"))\\n    \\n    result = runner.invoke(hello, obj={\\\"key\\\": \\\"val\\\"})\\n    assert result.output.strip() == \\\"val\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_reset_state_clears_env_from_make_env():\\n    \\\"\\\"\\\"R1: reset_state should clear environment variables set via make_env.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    runner.make_env(MY_VAR=\\\"hello\\\")\\n    \\n    @click.command()\\n    def cmd():\\n        import os\\n        click.echo(os.environ.get(\\\"MY_VAR\\\", \\\"not_found\\\"))\\n    \\n    # First check it works\\n    res1 = runner.invoke(cmd)\\n    assert res1.output.strip() == \\\"hello\\\"\\n    \\n    # Reset\\n    runner.reset_state()\\n    \\n    # Second check it is cleared\\n    res2 = runner.invoke(cmd)\\n    assert res2.output.strip() == \\\"not_found\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_reset_state_clears_env_from_previous_invoke():\\n    \\\"\\\"\\\"R1: reset_state should clear environment variables set via previous invoke calls.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    \\n    @click.command()\\n    def cmd():\\n        import os\\n        click.echo(os.environ.get(\\\"MY_VAR\\\", \\\"not_found\\\"))\\n    \\n    # Invoke with env\\n    runner.invoke(cmd, env={\\\"MY_VAR\\\": \\\"hello\\\"})\\n    \\n    # Reset\\n    runner.reset_state()\\n    \\n    # Subsequent invoke should not see the previous env\\n    res = runner.invoke(cmd)\\n    assert res.output.strip() == \\\"not_found\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_reset_state_allows_new_env_to_work():\\n    \\\"\\\"\\\"R1: reset_state should not prevent new env args from working.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    runner.make_env(MY_VAR=\\\"old\\\")\\n    runner.reset_state()\\n    \\n    @click.command()\\n    def cmd():\\n        import os\\n        click.echo(os.environ.get(\\\"MY_VAR\\\", \\\"not_found\\\"))\\n    \\n    res = runner.invoke(cmd, env={\\\"MY_VAR\\\": \\\"new\\\"})\\n    assert res.output.strip() == \\\"new\\\"\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_reset_state_on_fresh_runner():\\n    \\\"\\\"\\\"R1: Calling reset_state on a runner that hasn't been modified should not crash.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    runner.reset_state()\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_reset_state_multiple_times():\\n    \\\"\\\"\\\"R1: Calling reset_state multiple times should be idempotent and safe.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    runner.make_env(FOO=\\\"bar\\\")\\n    runner.reset_state()\\n    runner.reset_state()\\n    \\n    @click.command()\\n    def cmd():\\n        import os\\n        click.echo(os.environ.get(\\\"FOO\\\", \\\"none\\\"))\\n    \\n    res = runner.invoke(cmd)\\n    assert res.output.strip() == \\\"none\\\"\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T014250Z-generate-0d5916",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 3.578,
+  "seed": 1,
+  "started_at": "2026-11-25T01:48:30.615383+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1097,
+  "tokens_out": 1044,
+  "try": 1
+}

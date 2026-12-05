@@ -1,0 +1,216 @@
+[system]
+You implement a small feature in an existing Python library. You see the API, the rules, public examples and the exact current source of the code to change.
+
+Return WHOLE replacement blocks, never a diff or a partial snippet:
+- replace_symbol: path, symbol (a bare name such as 'func', 'Class.method' or 'Class.attr'), new = the COMPLETE new source of that function, method, class or statement. Copy every unchanged line exactly.
+- insert_after_symbol: path, symbol, new = complete new function(s)/class(es) inserted after that symbol. New imports go at the top of `new`.
+- create_file: only for a new file.
+Paths are relative to the repository root (as in <anchor_source>).
+
+Implement every rule exactly, including exact messages. Keep all existing behaviour. Export new top-level names the way the package already does. <feedback>, when present, says exactly which example fails and how.
+
+[user]
+<api>
+[
+ {
+  "name": "click.DateTime",
+  "kind": "class",
+  "signature": "class DateTime(ParamType[datetime])",
+  "summary": "The DateTime type now defaults to ISO 8601 formats only if no explicit formats are provided."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "cross-command",
+  "given": "click.DateTime()",
+  "when": "converting '27-10-2023'",
+  "then": "it raises click.exceptions.BadParameter with a message containing 'invalid datetime format'"
+ }
+]
+</rules>
+
+<public_cases>
+[
+ {
+  "id": "R1-normal-1",
+  "rule": "R1",
+  "kind": "normal",
+  "visibility": "public",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "from click import DateTime, BadParameter",
+  "expr": "DateTime().convert('27-10-2023', None, None)",
+  "expect": {
+   "raises": "click.BadParameter",
+   "match": "invalid datetime format"
+  },
+  "why": "The default DateTime (without formats) should no longer accept non-ISO 8601 formats like DD-MM-YYYY.",
+  "slots": {
+   "value": "27-10-2023"
+  }
+ }
+]
+</public_cases>
+
+<anchor_source>
+### src/click/types.py::DateTime (lines of src/click/types.py)
+```python
+class DateTime(ParamType[datetime]):
+    """The DateTime type converts date strings into `datetime` objects.
+
+    The format strings which are checked are configurable, but default to some
+    common (non-timezone aware) ISO 8601 formats.
+
+    When specifying *DateTime* formats, you should only pass a list or a tuple.
+    Other iterables, like generators, may lead to surprising results.
+
+    The format strings are processed using ``datetime.strptime``, and this
+    consequently defines the format strings which are allowed.
+
+    Parsing is tried using each format, in order, and the first format which
+    parses successfully is used.
+
+    :param formats: A list or tuple of date format strings, in the order in
+                    which they should be tried. Defaults to
+                    ``'%Y-%m-%d'``, ``'%Y-%m-%dT%H:%M:%S'``,
+                    ``'%Y-%m-%d %H:%M:%S'``.
+    """
+
+    name = "datetime"
+
+    formats: cabc.Sequence[str]
+
+    def __init__(self, formats: cabc.Sequence[str] | None = None):
+        self.formats = formats or [
+            "%Y-%m-%d",
+            "%Y-%m-%dT%H:%M:%S",
+            "%Y-%m-%d %H:%M:%S",
+        ]
+
+    def to_info_dict(self) -> DateTimeInfoDict:
+        return {"formats": self.formats, **super().to_info_dict()}
+
+    def get_metavar(self, param: Parameter, ctx: Context) -> str:
+        return f"[{'|'.join(self.formats)}]"
+
+    def _try_to_convert_date(self, value: t.Any, format: str) -> datetime | None:
+        try:
+            return datetime.strptime(value, format)
+        except ValueError:
+            return None
+
+    def convert(
+        self, value: t.Any, param: Parameter | None, ctx: Context | None
+    ) -> datetime:
+        if isinstance(value, datetime):
+            return value
+
+        for format in self.formats:
+            converted = self._try_to_convert_date(value, format)
+
+            if converted is not None:
+                return converted
+
+        formats_str = ", ".join(map(repr, self.formats))
+        self.fail(
+            ngettext(
+                "{value!r} does not match the format {format}.",
+                "{value!r} does not match the formats {formats}.",
+                len(self.formats),
+            ).format(value=value, format=formats_str, formats=formats_str),
+            param,
+            ctx,
+        )
+
+    def __repr__(self) -> str:
+        return "DateTime"
+```
+
+### src/click/__init__.py (how the package exports names)
+```python
+"""
+Click is a simple Python module inspired by the stdlib optparse to make
+writing command line scripts fun. Unlike other modules, it's based
+around a simple API that does not come with too much magic and is
+composable.
+"""
+
+from __future__ import annotations
+
+from .core import Argument as Argument
+from .core import Command as Command
+from .core import CommandCollection as CommandCollection
+from .core import Context as Context
+from .core import Group as Group
+from .core import Option as Option
+from .core import Parameter as Parameter
+from .core import ParameterSource as ParameterSource
+from .decorators import argument as argument
+from .decorators import command as command
+from .decorators import confirmation_option as confirmation_option
+from .decorators import custom_version_option as custom_version_option
+from .decorators import group as group
+from .decorators import help_option as help_option
+from .decorators import make_pass_decorator as make_pass_decorator
+from .decorators import option as option
+from .decorators import pass_context as pass_context
+from .decorators import pass_obj as pass_obj
+from .decorators import password_option as password_option
+from .decorators import version_option as version_option
+from .exceptions import Abort as Abort
+from .exceptions import BadArgumentUsage as BadArgumentUsage
+from .exceptions import BadOptionUsage as BadOptionUsage
+from .exceptions import BadParameter as BadParameter
+from .exceptions import ClickException as ClickException
+from .exceptions import FileError as FileError
+from .exceptions import MissingParameter as MissingParameter
+from .exceptions import NoSuchCommand as NoSuchCommand
+from .exceptions import NoSuchOption as NoSuchOption
+from .exceptions import UsageError as UsageError
+from .formatting import HelpFormatter as HelpFormatter
+from .formatting import wrap_text as wrap_text
+from .globals import get_current_context as get_current_context
+from .termui import clear as clear
+from .termui import confirm as confirm
+from .termui import echo_via_pager as echo_via_pager
+from .termui import edit as edit
+from .termui import get_pager_file as get_pager_file
+from .termui import getchar as getchar
+from .termui import launch as launch
+from .termui import pause as pause
+from .termui import progressbar as progressbar
+from .termui import prompt as prompt
+from .termui import secho as secho
+from .termui import style as style
+from .termui import unstyle as unstyle
+from .types import BOOL as BOOL
+from .types import Choice as Choice
+from .types import DateTime as DateTime
+from .types import File as File
+from .types import FLOAT as FLOAT
+from .types import FloatRange as FloatRange
+from .types import INT as INT
+from .types import IntRange as IntRange
+from .types import ParamType as ParamType
+from .types import Path as Path
+from .types import STRING as STRING
+from .types import Tuple as Tuple
+from .types import UNPROCESSED as UNPROCESSED
+from .types import UUID as UUID
+from .utils import echo as echo
+from .utils
+```
+</anchor_source>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.types`: BOOL, BoolParamType, Choice, CompositeParamType, DateTime, DateTimeInfoDict, FLOAT, File, FileInfoDict, FloatParamType, FloatRange, FuncParamType, INT, IntParamType, IntRange, OptionHelpExtra, ParamType, ParamTypeInfoDict, Path, PathInfoDict, STRING, StringParamType, Tuple, TupleInfoDict, UNPROCESSED, UUID, UUIDParameterType, UnprocessedParamType, convert_type.
+NOT importable from `click` top level: BoolParamType (use click.types.BoolParamType), CompositeParamType (use click.types.CompositeParamType), DateTimeInfoDict (use click.types.DateTimeInfoDict), FileInfoDict (use click.types.FileInfoDict), FloatParamType (use click.types.FloatParamType), FuncParamType (use click.types.FuncParamType), IntParamType (use click.types.IntParamType), OptionHelpExtra (use click.types.OptionHelpExtra), ParamTypeInfoDict (use click.types.ParamTypeInfoDict), PathInfoDict (use click.types.PathInfoDict), StringParamType (use click.types.StringParamType), TupleInfoDict (use click.types.TupleInfoDict), UUIDParameterType (use click.types.UUIDParameterType), UnprocessedParamType (use click.types.UnprocessedParamType), convert_type (use click.types.convert_type).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+Answer with one JSON object that matches the response schema. Nothing else.

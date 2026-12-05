@@ -1,0 +1,156 @@
+schema_version: repoforge-ir/1
+id: env-presence-rename
+kind: feature
+title: Flags can be activated by the mere presence of their envvar
+summary: Option gains zq0_e=. For a flag with zq0_e=True, any non-empty value of its
+  environment variable activates the flag (it takes its flag value), instead of being
+  read as a boolean word. The command line still wins over the environment. Declaring
+  zq0_e=True on an option without an envvar raises TypeError.
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+provenance: human-authored
+api:
+- kind: new_parameter
+  owner: Option
+  name: zq0_e
+  value_type: bool
+  signature: click.Option(..., zq0_e=False)
+  doc: When True and the option is a flag, any non-empty value of its environment
+    variable activates it.
+command:
+  name: cli
+  params:
+  - name: zq3_u
+    decls:
+    - --zq3_u
+    kind: flag
+    flag_value: zq3_u
+    envvar: APP_UPPER
+    api_args:
+      zq0_e: true
+  - name: zq2_s
+    decls:
+    - --zq2_s
+    kind: flag
+    envvar: APP_SHOUT
+    api_args:
+      zq0_e: true
+  - name: zq1_q
+    decls:
+    - --zq1_q
+    kind: flag
+    envvar: APP_QUIET
+ops:
+- id: upper_cli
+  op: read_source
+  param: zq3_u
+  source: cli
+- id: upper_env
+  op: read_source
+  param: zq3_u
+  source: env
+- id: upper_con
+  op: read_source
+  param: zq3_u
+  source: config
+- id: upper_def
+  op: read_source
+  param: zq3_u
+  source: default
+- id: upper_src
+  op: resolve_precedence
+  param: zq3_u
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - upper_cli
+  - upper_env
+  - upper_con
+  - upper_def
+- id: shout_cli
+  op: read_source
+  param: zq2_s
+  source: cli
+- id: shout_env
+  op: read_source
+  param: zq2_s
+  source: env
+- id: shout_con
+  op: read_source
+  param: zq2_s
+  source: config
+- id: shout_def
+  op: read_source
+  param: zq2_s
+  source: default
+- id: shout_src
+  op: resolve_precedence
+  param: zq2_s
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - shout_cli
+  - shout_env
+  - shout_con
+  - shout_def
+- id: quiet_cli
+  op: read_source
+  param: zq1_q
+  source: cli
+- id: quiet_env
+  op: read_source
+  param: zq1_q
+  source: env
+- id: quiet_con
+  op: read_source
+  param: zq1_q
+  source: config
+- id: quiet_def
+  op: read_source
+  param: zq1_q
+  source: default
+- id: quiet_src
+  op: resolve_precedence
+  param: zq1_q
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - quiet_cli
+  - quiet_env
+  - quiet_con
+  - quiet_def
+- id: upper_act
+  op: activate
+  param: zq3_u
+  env: flag_value_if_set
+  after:
+  - upper_cli
+- id: shout_act
+  op: activate
+  param: zq2_s
+  env: flag_value_if_set
+  after:
+  - shout_cli
+- id: presence_needs_envvar
+  op: declare_check
+  when:
+  - attr: zq0_e
+    is: true
+  - attr: envvar
+    is: null
+  error_class: TypeError
+  template: '''zq0_e'' requires ''envvar'' to be set.'
+unexpressed:
+- rule: zq0_e on a non-flag option
+  why: Not specified; not tested.

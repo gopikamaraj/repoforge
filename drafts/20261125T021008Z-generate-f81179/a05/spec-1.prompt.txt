@@ -1,0 +1,108 @@
+[system]
+You design coding tasks for evaluating software engineers on a real open-source Python repository.
+Given a brief (the kind of task wanted) and an excerpt of the repository's public API, propose ONE new
+task that satisfies every constraint in the brief.
+
+Requirements:
+- The feature must be genuinely useful, small and self-contained, and must NOT already exist.
+- Use distinctive names for anything new (avoid generic words such as 'name', 'value', 'default').
+- Rules (R1..Rn) are the contract. Each rule states exact inputs and outputs: exact return values,
+  exact exception types and exact message strings where errors are involved. A tester who reads only
+  the rules must be able to write tests that a correct implementation passes and wrong ones fail.
+- Never mention tests, test files or test names. Do not prescribe private helper names.
+- new_public_names lists every new public name, in the forms 'pkg.Name' (new export),
+  'pkg.Class.member' (new method or attribute) or 'pkg.Class(param=)' (new keyword parameter).
+- touch_points lists the existing code an implementer must read or change
+  ('path', 'path::Symbol' or 'path::Class.method'), paths relative to the repository root.
+- The kinds of the rules must include the brief's rule_kind; the number of rules must equal the brief's
+  rule_count.
+- guard_note is ONE sentence naming existing behaviour that must keep working unchanged (for example
+  "Options without the new parameter keep their current parsing and help output."). It is not advice.
+- Prefer behaviour that is observable through return values, raised exceptions with exact messages,
+  or exact command output; avoid anything that depends on timing, the terminal or the environment.
+
+[user]
+<brief>
+{
+ "schema": "repoforge-brief/1",
+ "index": 4,
+ "seed": 2,
+ "cell": {
+  "task_type": "feature",
+  "area": "decorators",
+  "rule_kind": "cross-command",
+  "api_surface": "new-type",
+  "rule_count": 2
+ },
+ "coverage_score": 9,
+ "tied_cells": 18,
+ "area_files": [
+  "src/click/decorators.py"
+ ],
+ "constraints": [
+  "Task type 'feature': a new capability: without the change the new public API does not exist, so every behaviour test fails with a missing name, an unexpected keyword argument or a failed assertion.",
+  "API surface 'new-type': add one new public class (for example a parameter type), exported from the package.",
+  "Area 'decorators': the change lives mainly in ['src/click/decorators.py'].",
+  "Exactly 2 numbered rule(s) R1..R2. At least one rule has kind 'cross-command'. Every rule is checkable by a black-box test through the public API. The rules interact: at least one behaviour depends on two rules at once.",
+  "The task must be new: no existing public name may be reused for the new API, and it must not duplicate an existing task (listed under existing_tasks).",
+  "A competent engineer can finish it in 30-120 minutes, in fewer than about 150 changed lines.",
+  "No new dependencies, no network, no changes to the repository's existing tests."
+ ],
+ "existing_tasks": [
+  {
+   "id": "conflicts-with",
+   "title": "Add mutually exclusive options to click (conflicts_with)",
+   "type": "feature",
+   "area": "core-parsing"
+  },
+  {
+   "id": "duration",
+   "title": "Add a click.Duration parameter type (1h30m -> timedelta)",
+   "type": "feature",
+   "area": "types"
+  },
+  {
+   "id": "envvar-error-hint",
+   "title": "Fix: error messages omit the env var derived from auto_envvar_prefix",
+   "type": "bugfix",
+   "area": "error-reporting"
+  },
+  {
+   "id": "invoke-parameter-source",
+   "title": "Fix: get_parameter_source returns None after ctx.invoke / ctx.forward (add ParameterSource.INVOKE)",
+   "type": "bugfix",
+   "area": "core-context"
+  },
+  {
+   "id": "metavar-ellipsis",
+   "title": "Mark repeatable options (multiple=True) with ... in help output",
+   "type": "change",
+   "area": "help-formatting"
+  }
+ ]
+}
+</brief>
+
+<study_excerpt>
+Area `decorators`: files ['src/click/decorators.py']
+
+## module click.decorators (src/click/decorators.py)
+def pass_context(f: t.Callable[te.Concatenate[Context, P], R]) -> t.Callable[P, R]  # Marks a callback as wanting to receive the current context object as first argument.
+def pass_obj(f: t.Callable[te.Concatenate[T, P], R]) -> t.Callable[P, R]  # Similar to :func:`pass_context`, but only pass the object on the context onwards (:attr:`Context.obj
+def make_pass_decorator(object_type: type[T], ensure: bool=False) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]  # Given an object type this creates a decorator that will work similar to :func:`pass_obj` but instead
+def pass_meta_key(key: str, *, doc_description: str | None=None) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]  # Create a decorator that passes a key from :attr:`click.Context.meta` as the first argument to the de
+def command(name: str | _AnyCallable | None=None, cls: type[CmdType] | None=None, **attrs: t.Any) -> Command | t.Callable[[_AnyCallable], Command | CmdType]  # Creates a new :class:`Command` and uses the decorated function as callback.  This will also automati
+def group(name: str | _AnyCallable | None=None, cls: type[GrpType] | None=None, **attrs: t.Any) -> Group | t.Callable[[_AnyCallable], Group | GrpType]  # Creates a new :class:`Group` with a function as callback.  This works otherwise the same as :func:`c
+def argument(*param_decls: str, cls: type[Argument] | None=None, **attrs: t.Any) -> t.Callable[[FC], FC]  # Attaches an argument to the command.  All positional arguments are passed as parameter declarations 
+def option(*param_decls: str, cls: type[Option] | None=None, **attrs: t.Any) -> t.Callable[[FC], FC]  # Attaches an option to the command.  All positional arguments are passed as parameter declarations to
+def confirmation_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]  # Add a ``--yes`` option which shows a prompt before continuing if not passed. If the prompt is declin
+def password_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]  # Add a ``--password`` option which prompts for a password, hiding input and asking to enter the value
+def version_option(version: str | None=None, *param_decls: str, package_name: str | None=None, prog_name: str | None=None, message: str | None=None, **kwargs: t.Any) -> t.Callable[[FC], FC]  # Add a ``--version`` option which immediately prints the version number and exits the program.
+def custom_version_option(callback: t.Callable[[Context], str], *param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]  # Add a ``--version`` option whose output is produced by ``callback``.
+def help_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]  # Pre-configured ``--help`` option which immediately prints the help page and exits the program.
+
+Existing test files covering these modules: ['tests/test_abort_interrupt.py', 'tests/test_arguments.py', 'tests/test_basic.py', 'tests/test_chain.py', 'tests/test_command_decorators.py', 'tests/test_commands.py', 'tests/test_context.py', 'tests/test_custom_classes.py', 'tests/test_defaults.py', 'tests/test_formatting.py', 'tests/test_info_dict.py', 'tests/test_normalization.py', 'tests/test_options.py', 'tests/test_shell_completion.py', 'tests/test_stream_lifecycle.py', 'tests/test_termui.py', 'tests/test_testing.py', 'tests/test_utils/test_confirm.py', 'tests/test_utils/test_echo.py', 'tests/test_utils/test_open_file.py', 'tests/test_utils/test_prompt.py', 'tests/test_utils/test_sentinel.py']
+Names exported by the package: Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text
+</study_excerpt>
+
+Answer with one JSON object matching the response schema. No prose outside it.

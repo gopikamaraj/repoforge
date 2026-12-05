@@ -1,0 +1,29 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..53eefa9 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -204,6 +204,9 @@ class ParameterSource(enum.IntEnum):
+     """The value was provided by the command line args."""
+     ENVIRONMENT = enum.auto()
+     """The value was provided with an environment variable."""
++    INVOKE = enum.auto()
++    """The value was passed as a keyword argument to :meth:`Context.invoke`
++    or :meth:`Context.forward`."""
+     DEFAULT_MAP = enum.auto()
+     """Used a default provided by :attr:`Context.default_map`."""
+     DEFAULT = enum.auto()
+@@ -900,6 +903,14 @@ class Context:
+                     if default_value is UNSET:
+                         default_value = None
+                     kwargs[param.name] = param.type_cast_value(ctx, default_value)
++                    ctx.set_parameter_source(param.name, ParameterSource.DEFAULT)
++                elif param.expose_value:
++                    # Forwarded values keep the parent's source. Explicit
++                    # invoke kwargs without one are treated as DEFAULT.
++                    source = self.get_parameter_source(param.name)
++                    if source is None:
++                        source = ParameterSource.DEFAULT
++                    ctx.set_parameter_source(param.name, source)
+ 
+             # Track all kwargs as params, so that forward() will pass
+             # them on in subsequent calls.

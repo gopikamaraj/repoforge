@@ -1,0 +1,673 @@
+{
+  "api": [
+    {
+      "kind": "function",
+      "name": "click.formatting.format_help_list",
+      "signature": "def format_help_list(items: list[str], width: int = 78, bullet: str = '-') -> str",
+      "summary": "Formats a list of strings into a wrapped, bulleted list suitable for help pages."
+    }
+  ],
+  "arbitrations": [
+    {
+      "action": "reference re-drafted with hidden feedback (input and rule only)",
+      "actual": "AssertionError: expected '- a very\\n  long\\n  string\\n  that\\n  exceeds\\n  the\\n  width', got '- a very\\n  long\\n  string\\n  that\\n  exceeds\\n  the width'\nassert '- a very\\n  ...\\n  the width' == '- a very\\n  ... the\\n  width'\n  \n  Skipping 37 identical leading characters in diff, use -v to show\n   ",
+      "case": "R1-boundary-3",
+      "reason": "The rule R1 demonstrates that long strings should be wrapped into multiple lines. The implementation failed to wrap 'the width' into a new line even though the width was increased to 11, and the expected result correctly follows the wrapping behavior implied by the rule.",
+      "rule": "R1",
+      "verdict": "implementation_wrong"
+    },
+    {
+      "action": "dropped",
+      "actual": "AssertionError: expected '- exactly\\n  ten chars', got '- exactly\\n  ten\\n  chars'\nassert '- exactly\\n  ten\\n  chars' == '- exactly\\n  ten chars'\n  \n    - exactly\n  +   ten\n  -   ten chars\n  ?  ----\n  +   chars",
+      "case": "R2-boundary-1",
+      "reason": "The rule only provides a single example of how to format items that fit within the width; it does not define the wrapping or indentation logic for items that exceed the width.",
+      "rule": "R2",
+      "verdict": "case_ambiguous"
+    },
+    {
+      "action": "dropped",
+      "actual": "AssertionError: expected '- a very\\n  long line\\n- short', got '- a very\\n  long\\n  line\\n- short'\nassert '- a very\\n  ...line\\n- short' == '- a very\\n  ...line\\n- short'\n  \n    - a very\n  -   long line\n  +   long\n  +   line\n    - short",
+      "case": "R2-interaction-1",
+      "reason": "The rule only provides a single example where items fit within the width and does not specify how to handle word wrapping or line breaks when an item exceeds the width.",
+      "rule": "R2",
+      "verdict": "case_ambiguous"
+    },
+    {
+      "action": "expectation corrected: {'value': \"'* short\\\\\\\\n* medium length'\"} -> {'value': \"'* short\\\\n* medium length'\"}",
+      "actual": "AssertionError: expected '* short\\\\n* medium length', got '* short\\n* medium length'\nassert '* short\\n* medium length' == '* short\\\\n* medium length'\n  \n  + * short\n  - * short\\n* medium length\n  ?  ---------\n  + * medium length",
+      "case": "R2-boundary-2",
+      "reason": "The expected result in the case includes literal backslashes and 'n' (\\\\n) instead of a newline character, whereas the rule and the actual implementation use a standard newline character (\\n).",
+      "rule": "R2",
+      "verdict": "case_contradicts_rule"
+    },
+    {
+      "action": "expectation corrected: {'value': \"'* short\\\\\\\\n* medium length'\"} -> {'value': \"'* short\\\\n* medium length'\"}",
+      "actual": "AssertionError: expected '* short\\\\n* medium length', got '* short\\n* medium length'\nassert '* short\\n* medium length' == '* short\\\\n* medium length'\n  \n  + * short\n  - * short\\n* medium length\n  ?  ---------\n  + * medium length",
+      "case": "R2-boundary-3",
+      "reason": "The expected result in the case includes literal backslashes for the newline character ('\\\\n'), whereas the rule and the actual implementation use a standard newline character ('\\n').",
+      "rule": "R2",
+      "verdict": "case_contradicts_rule"
+    },
+    {
+      "action": "dropped",
+      "actual": "AssertionError: expected '- a very\\n  long\\n  string\\n  that\\n  exceeds\\n  the\\n  width', got '- a very\\n  long\\n  string\\n  that\\n  exceeds\\n  the width'\nassert '- a very\\n  ...\\n  the width' == '- a very\\n  ... the\\n  width'\n  \n  Skipping 37 identical leading characters in diff, use -v to show\n   ",
+      "case": "R1-boundary-3",
+      "reason": "The rule only specifies the output for a width of 10; it does not define how the formatting should behave when the width is changed to 11.",
+      "rule": "R1",
+      "verdict": "case_ambiguous"
+    }
+  ],
+  "backups": [
+    {
+      "anchors": [
+        "src/click/formatting.py::wrap_text"
+      ],
+      "behaviour": "The library will provide a utility to format a list of strings into a wrapped, bulleted list suitable for help pages.",
+      "changed_names": [],
+      "estimated_changed_lines": 15,
+      "name": "format-help-list",
+      "new_names": [
+        "click.formatting.format_help_list"
+      ],
+      "rule_sketch": [
+        "1. If an item's length exceeds the available width (width minus the length of the bullet and one space), it must be wrapped into multiple lines.",
+        "2. Each formatted item must begin with the specified bullet followed by a space, and any subsequent lines of that item must start with two spaces."
+      ],
+      "tags": {
+        "api_surface": "new-function",
+        "area": "help-formatting",
+        "rule_count": 2,
+        "rule_kind": "state",
+        "task_type": "feature"
+      },
+      "title": "Add click.formatting.format_help_list for bulleted help text"
+    },
+    {
+      "anchors": [
+        "src/click/formatting.py::wrap_text"
+      ],
+      "behaviour": "click.formatting.format_help_row combines a metavar and a help string into a single wrapped and indented string.",
+      "changed_names": [],
+      "estimated_changed_lines": 15,
+      "name": "format-help-row",
+      "new_names": [
+        "click.formatting.format_help_row"
+      ],
+      "rule_sketch": [
+        "If help is non-empty, the output must start with metavar followed by ': '.",
+        "If help is non-empty, all lines of the help text after the first line must start with indent."
+      ],
+      "tags": {
+        "api_surface": "new-function",
+        "area": "help-formatting",
+        "rule_count": 2,
+        "rule_kind": "state",
+        "task_type": "feature"
+      },
+      "title": "Add click.formatting.format_help_row"
+    }
+  ],
+  "cases": [
+    {
+      "expect": {
+        "value": "'- a very\\n  long\\n  string\\n  that\\n  exceeds\\n  the\\n  width'"
+      },
+      "expr": "click.formatting.format_help_list(['a very long string that exceeds the width'], width=10, bullet='-')",
+      "id": "R1-normal-1",
+      "kind": "normal",
+      "origin": "C3b",
+      "rule": "R1",
+      "setup": "",
+      "slots": {
+        "bullet": "-",
+        "items": [
+          "a very long string that exceeds the width"
+        ],
+        "width": 10
+      },
+      "type": "call",
+      "visibility": "public",
+      "why": "A long string is wrapped with the bullet and subsequent lines indented by two spaces as per R1."
+    },
+    {
+      "expect": {
+        "value": "'* short\\n* medium length'"
+      },
+      "expr": "click.formatting.format_help_list(['short', 'medium length'], width=78, bullet='*')",
+      "id": "R1-boundary-1",
+      "kind": "boundary",
+      "origin": "C3b",
+      "rule": "R1",
+      "setup": "",
+      "slots": {
+        "bullet": "*",
+        "items": [
+          "short",
+          "medium length"
+        ],
+        "width": 78
+      },
+      "type": "call",
+      "visibility": "hidden",
+      "why": "Strings that fit within the width do not wrap and use the specified bullet."
+    },
+    {
+      "expect": {
+        "value": "'+ item 1\\n+ item 2'"
+      },
+      "expr": "click.formatting.format_help_list(['item 1', 'item 2'], width=100, bullet='+')",
+      "id": "R1-interaction-1",
+      "kind": "interaction",
+      "origin": "C3b",
+      "rule": "R1",
+      "setup": "",
+      "slots": {
+        "bullet": "+",
+        "items": [
+          "item 1",
+          "item 2"
+        ],
+        "width": 100
+      },
+      "type": "call",
+      "visibility": "hidden",
+      "why": "Testing multiple items with a custom bullet and large width (interaction between bullet application and list processing)."
+    },
+    {
+      "expect": {
+        "value": "'- a very\\n  long\\n  string\\n  that\\n  exceeds\\n  the\\n  width'"
+      },
+      "expr": "click.formatting.format_help_list(['a very long string that exceeds the width'], width=9, bullet='-')",
+      "id": "R1-boundary-2",
+      "kind": "boundary",
+      "origin": "C3b",
+      "rule": "R1",
+      "setup": "",
+      "slots": {
+        "bullet": "-",
+        "items": [
+          "a very long string that exceeds the width"
+        ],
+        "width": 9
+      },
+      "type": "call",
+      "visibility": "hidden",
+      "why": "boundary input chosen by code"
+    },
+    {
+      "expect": {
+        "value": "''"
+      },
+      "expr": "click.formatting.format_help_list([], width=10, bullet='-')",
+      "id": "R1-boundary-4",
+      "kind": "boundary",
+      "origin": "C3b",
+      "rule": "R1",
+      "setup": "",
+      "slots": {
+        "bullet": "-",
+        "items": [],
+        "width": 10
+      },
+      "type": "call",
+      "visibility": "hidden",
+      "why": "boundary input chosen by code"
+    },
+    {
+      "expect": {
+        "value": "'* short\\n* medium length'"
+      },
+      "expr": "click.formatting.format_help_list(items=['short', 'medium length'], width=78, bullet='*')",
+      "id": "R2-normal-1",
+      "kind": "normal",
+      "origin": "C3b",
+      "rule": "R2",
+      "setup": "",
+      "slots": {
+        "bullet": "*",
+        "items": [
+          "short",
+          "medium length"
+        ],
+        "width": 78
+      },
+      "type": "call",
+      "visibility": "public",
+      "why": ""
+    },
+    {
+      "expect": {
+        "value": "'+ item one\\n  continued\\n+ item two'"
+      },
+      "expr": "click.formatting.format_help_list(items=['item one continued', 'item two'], width=13, bullet='+')",
+      "id": "R2-interaction-1",
+      "kind": "interaction",
+      "origin": "replaced",
+      "rule": "R2",
+      "setup": "",
+      "slots": {
+        "bullet": "+",
+        "items": [
+          "item one continued",
+          "item two"
+        ],
+        "width": 13
+      },
+      "type": "call",
+      "visibility": "hidden",
+      "why": "Tests wrapping of a long item with a custom bullet and ensures subsequent lines are indented by two spaces."
+    },
+    {
+      "expect": {
+        "value": "'* short\\n* medium length'"
+      },
+      "expr": "click.formatting.format_help_list(items=['short', 'medium length'], width=77, bullet='*')",
+      "id": "R2-boundary-2",
+      "kind": "boundary",
+      "origin": "arbitration-fixed",
+      "rule": "R2",
+      "setup": "",
+      "slots": {
+        "bullet": "*",
+        "items": [
+          "short",
+          "medium length"
+        ],
+        "width": 77
+      },
+      "type": "call",
+      "visibility": "hidden",
+      "why": "boundary input chosen by code"
+    },
+    {
+      "expect": {
+        "value": "'* short\\n* medium length'"
+      },
+      "expr": "click.formatting.format_help_list(items=['short', 'medium length'], width=79, bullet='*')",
+      "id": "R2-boundary-3",
+      "kind": "boundary",
+      "origin": "arbitration-fixed",
+      "rule": "R2",
+      "setup": "",
+      "slots": {
+        "bullet": "*",
+        "items": [
+          "short",
+          "medium length"
+        ],
+        "width": 79
+      },
+      "type": "call",
+      "visibility": "hidden",
+      "why": "boundary input chosen by code"
+    },
+    {
+      "expect": {
+        "value": "''"
+      },
+      "expr": "click.formatting.format_help_list(items=[], width=78, bullet='*')",
+      "id": "R2-boundary-4",
+      "kind": "boundary",
+      "origin": "C3b",
+      "rule": "R2",
+      "setup": "",
+      "slots": {
+        "bullet": "*",
+        "items": [],
+        "width": 78
+      },
+      "type": "call",
+      "visibility": "hidden",
+      "why": "boundary input chosen by code"
+    }
+  ],
+  "dropped_cases": [
+    {
+      "case": "R2-boundary-1",
+      "why": "arbitration: ambiguous"
+    },
+    {
+      "case": "R1-boundary-3",
+      "why": "arbitration: ambiguous"
+    }
+  ],
+  "gap_fills": [],
+  "idea": {
+    "anchors": [
+      "src/click/formatting.py::wrap_text"
+    ],
+    "behaviour": "The library will provide a utility to format a list of strings into a wrapped, bulleted list suitable for help pages.",
+    "changed_names": [],
+    "estimated_changed_lines": 15,
+    "name": "format-help-list",
+    "new_names": [
+      "click.formatting.format_help_list"
+    ],
+    "rule_sketch": [
+      "1. If an item's length exceeds the available width (width minus the length of the bullet and one space), it must be wrapped into multiple lines.",
+      "2. Each formatted item must begin with the specified bullet followed by a space, and any subsequent lines of that item must start with two spaces."
+    ],
+    "tags": {
+      "api_surface": "new-function",
+      "area": "help-formatting",
+      "rule_count": 2,
+      "rule_kind": "state",
+      "task_type": "feature"
+    },
+    "title": "Add click.formatting.format_help_list for bulleted help text"
+  },
+  "mutants_tried": [
+    {
+      "change": "constant 78 -> 77",
+      "kind": "boundary",
+      "mutant": 1,
+      "result": "survived (possibly equivalent)",
+      "where": "src/click/formatting.py:110"
+    },
+    {
+      "change": "`return '\\n'.join(lines)` -> `return None`",
+      "kind": "return",
+      "mutant": 2,
+      "result": "killed",
+      "where": "src/click/formatting.py:135"
+    },
+    {
+      "change": "statement removed: `lines = []`",
+      "kind": "statement",
+      "mutant": 3,
+      "result": "crash/import",
+      "where": "src/click/formatting.py:127"
+    },
+    {
+      "change": "constant 78 -> 79",
+      "kind": "boundary",
+      "mutant": 4,
+      "result": "survived (possibly equivalent)",
+      "where": "src/click/formatting.py:110"
+    },
+    {
+      "change": "statement removed: `lines.append(wrap_text(item, width=width, initial_indent=f'{bullet} ', subsequen`",
+      "kind": "statement",
+      "mutant": 5,
+      "result": "killed",
+      "where": "src/click/formatting.py:129"
+    }
+  ],
+  "pack": {
+    "anchors": [
+      {
+        "exported": true,
+        "id": "src/click/core.py::ParameterSource",
+        "lines": 37
+      },
+      {
+        "exported": true,
+        "id": "src/click/formatting.py::wrap_text",
+        "lines": 77
+      },
+      {
+        "exported": true,
+        "id": "src/click/core.py::CommandCollection",
+        "lines": 56
+      },
+      {
+        "exported": true,
+        "id": "src/click/core.py::Argument",
+        "lines": 104
+      },
+      {
+        "exported": true,
+        "id": "src/click/core.py::Command.get_short_help_str",
+        "lines": 15
+      }
+    ],
+    "api_facts": 1582,
+    "api_text": 10822,
+    "area": "help-formatting",
+    "dropped_anchors": [],
+    "format_examples": 3448,
+    "importable": {
+      "click": [
+        "Abort",
+        "Argument",
+        "BOOL",
+        "BadArgumentUsage",
+        "BadOptionUsage",
+        "BadParameter",
+        "Choice",
+        "ClickException",
+        "Command",
+        "CommandCollection",
+        "Context",
+        "DateTime",
+        "FLOAT",
+        "File",
+        "FileError",
+        "FloatRange",
+        "Group",
+        "HelpFormatter",
+        "INT",
+        "IntRange",
+        "MissingParameter",
+        "NoSuchCommand",
+        "NoSuchOption",
+        "Option",
+        "ParamType",
+        "Parameter",
+        "ParameterSource",
+        "Path",
+        "STRING",
+        "Tuple",
+        "UNPROCESSED",
+        "UUID",
+        "UsageError",
+        "argument",
+        "clear",
+        "command",
+        "confirm",
+        "confirmation_option",
+        "custom_version_option",
+        "echo",
+        "echo_via_pager",
+        "edit",
+        "format_filename",
+        "get_app_dir",
+        "get_current_context",
+        "get_pager_file",
+        "getchar",
+        "group",
+        "help_option",
+        "launch",
+        "make_pass_decorator",
+        "open_file",
+        "option",
+        "pass_context",
+        "pass_obj",
+        "password_option",
+        "pause",
+        "progressbar",
+        "prompt",
+        "secho",
+        "style",
+        "unstyle",
+        "version_option",
+        "wrap_text"
+      ],
+      "click.core": [
+        "Argument",
+        "Command",
+        "CommandCollection",
+        "Context",
+        "F",
+        "Group",
+        "Option",
+        "Parameter",
+        "ParameterSource",
+        "V",
+        "augment_usage_errors",
+        "batch",
+        "iter_params_for_processing"
+      ],
+      "click.formatting": [
+        "FORCED_WIDTH",
+        "HelpFormatter",
+        "iter_rows",
+        "join_options",
+        "measure_table",
+        "wrap_text"
+      ]
+    },
+    "module": "click",
+    "style_examples": 940,
+    "tokens": 9141
+  },
+  "patterns": {
+    "R1": {
+      "args": null,
+      "command": null,
+      "expr": "click.formatting.format_help_list({items}, width={width}, bullet='{bullet}')",
+      "input_slot": null,
+      "setup": "",
+      "slots": [
+        {
+          "meaning": "the list of strings to format",
+          "name": "items"
+        },
+        {
+          "meaning": "the maximum width for wrapping",
+          "name": "width"
+        },
+        {
+          "meaning": "the bullet character to use",
+          "name": "bullet"
+        }
+      ],
+      "type": "call"
+    },
+    "R2": {
+      "args": null,
+      "command": null,
+      "expr": "click.formatting.format_help_list(items={items}, width={width}, bullet='{bullet}')",
+      "input_slot": null,
+      "setup": "",
+      "slots": [
+        {
+          "meaning": "the list of strings to format",
+          "name": "items"
+        },
+        {
+          "meaning": "the maximum width for wrapping",
+          "name": "width"
+        },
+        {
+          "meaning": "the bullet character to use",
+          "name": "bullet"
+        }
+      ],
+      "type": "call"
+    }
+  },
+  "provenance": {
+    "attempt_id": "a04",
+    "chain": [
+      "ollama"
+    ],
+    "run_id": "20261126T132954Z-generate-079ead"
+  },
+  "reclassified_as_guard": [],
+  "rules": [
+    {
+      "given": "items=['a very long string that exceeds the width'], width=10, bullet='-'",
+      "id": "R1",
+      "kind": "state",
+      "then": "it returns '- a very\n  long\n  string\n  that\n  exceeds\n  the\n  width'",
+      "when": "click.formatting.format_help_list(items, width, bullet)"
+    },
+    {
+      "given": "items=['short', 'medium length'], width=78, bullet='*'",
+      "id": "R2",
+      "kind": "state",
+      "then": "it returns '* short\\n* medium length'",
+      "when": "click.formatting.format_help_list(items, width, bullet)"
+    }
+  ],
+  "schema": "repoforge-local-flow/1",
+  "setup_fixes": [],
+  "step3c": {
+    "boundary_by_code": 6,
+    "deduped": 0,
+    "pin_repairs": [],
+    "replaced": [
+      {
+        "case": "R2-interaction-1",
+        "replaced": true,
+        "why": "arbitration: ambiguous"
+      }
+    ]
+  },
+  "tuning": {
+    "body_only_reference": true,
+    "boundary_by_code": true,
+    "case_repair": true,
+    "keep_alive": "30m",
+    "profile": "all",
+    "reference_best_of": 6,
+    "repair_from_best": true,
+    "structured_cases": true,
+    "think_cap_tokens": 10500,
+    "think_temperature": 0.2,
+    "visible_feedback": true
+  },
+  "wrong_patches": [
+    {
+      "breaks": "R1: The subsequent indent is set to a single space instead of two, causing wrapped lines to be misaligned.",
+      "expect_failing": [
+        "test_r1_boundary_2",
+        "test_r1_normal_1"
+      ],
+      "id": "w1-targeted-r1",
+      "kind": "targeted",
+      "path": "wrong/w1-targeted-r1.diff"
+    },
+    {
+      "breaks": "R2: The bullet character is used without a trailing space, causing it to violate R2's expected output format.",
+      "expect_failing": [
+        "test_r2_boundary_2",
+        "test_r2_boundary_3",
+        "test_r2_interaction_1",
+        "test_r2_normal_1"
+      ],
+      "id": "w2-targeted-r2",
+      "kind": "targeted",
+      "path": "wrong/w2-targeted-r2.diff"
+    },
+    {
+      "breaks": "mechanical mutant (return): `return '\\n'.join(lines)` -> `return None` at src/click/formatting.py:135",
+      "expect_failing": [
+        "test_r1_boundary_1",
+        "test_r1_boundary_2",
+        "test_r1_boundary_4",
+        "test_r1_interaction_1",
+        "test_r1_normal_1",
+        "test_r2_boundary_2"
+      ],
+      "id": "w3-mechanical-any",
+      "kind": "mechanical",
+      "path": "wrong/w3-mechanical-any.diff"
+    },
+    {
+      "breaks": "mechanical mutant (statement): statement removed: `lines.append(wrap_text(item, width=width, initial_indent=f'{bullet} ', subsequen` at src/click/formatting.py:129",
+      "expect_failing": [
+        "test_r1_boundary_1",
+        "test_r1_boundary_2",
+        "test_r1_interaction_1",
+        "test_r1_normal_1",
+        "test_r2_boundary_2",
+        "test_r2_boundary_3"
+      ],
+      "id": "w4-mechanical-any",
+      "kind": "mechanical",
+      "path": "wrong/w4-mechanical-any.diff"
+    }
+  ]
+}

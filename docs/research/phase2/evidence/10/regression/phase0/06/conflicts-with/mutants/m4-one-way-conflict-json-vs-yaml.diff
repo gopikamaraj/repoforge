@@ -1,0 +1,53 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..05f42d8 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2999,6 +2999,7 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        conflicts_with: cabc.Sequence[str] | str | None = None,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3009,6 +3010,12 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        if conflicts_with is None:
++            conflicts_with = ()
++        elif isinstance(conflicts_with, str):
++            conflicts_with = (conflicts_with,)
++
++        self.conflicts_with: tuple[str, ...] = tuple(conflicts_with)
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+@@ -3217,6 +3224,8 @@ class Option(Parameter):
+             count=self.count,
+             hidden=self.hidden,
+         )
++        if self.conflicts_with:
++            info_dict['conflicts_with'] = list(self.conflicts_with)
+         return info_dict
+ 
+     def get_default(
+@@ -3681,6 +3690,18 @@ class Option(Parameter):
+         return value, source
+ 
+     def process_value(self, ctx: Context, value: t.Any) -> t.Any:
++        if self.conflicts_with and not ctx.resilient_parsing:
++            explicit = (ParameterSource.COMMANDLINE, ParameterSource.ENVIRONMENT,)
++
++            if ctx.get_parameter_source(self.name) in explicit:  # type: ignore[arg-type]
++                params = ctx.command.get_params(ctx)
++                order = {p.name: i for i, p in enumerate(params)}
++                by_name = {p.name: p for p in params}
++
++                for other_name in self.conflicts_with:
++                    if other_name in ctx.params and ctx.get_parameter_source(other_name) in explicit:
++                        first, second = sorted((self, by_name[other_name]), key=lambda p: order[p.name])
++                        raise UsageError(_('Option {first} cannot be used together with option {second}.').format(first=" / ".join(f"'{o}'" for o in first.opts), second=" / ".join(f"'{o}'" for o in second.opts)), ctx=ctx)
+         # process_value has to be overridden on Options in order to capture
+         # `value == UNSET` cases before `type_cast_value()` gets called.
+         if self.is_flag and not self.required and self.is_bool_flag and value is UNSET:

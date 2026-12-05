@@ -1,0 +1,101 @@
+schema_version: repoforge-ir/1
+id: all-or-none-rename
+kind: feature
+title: Add zq0-a option groups to click commands (zq0_a)
+summary: A command can declare groups of its options that must be used all together
+  or not at all. If some but not all options of a group are supplied explicitly (command
+  line or environment), the command fails with a usage error naming one missing option
+  and one given option.
+provenance: human-authored
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+api:
+- kind: new_parameter
+  owner: Command
+  name: zq0_a
+  signature: click.Command(..., zq0_a=None)
+  value_type: name_groups
+  default: null
+  binds: require_together.params
+  doc: A sequence of groups; each group is a sequence of option names (the Python
+    identifiers stored in ctx.params) of this command. A group given as a single string
+    is a group of one. None or an empty sequence means no groups. Also accepted by
+    the @click.command(...) decorator.
+command:
+  name: cli
+  api_args:
+    zq0_a:
+    - - zq5_c
+      - zq6_k
+    - - zq1_p
+      - zq2_p
+      - zq3_p
+  params:
+  - name: zq4_v
+    decls:
+    - -v
+    - --zq4_v
+    kind: flag
+    type: bool
+  - name: zq5_c
+    decls:
+    - --zq5_c
+    kind: option
+    type: str
+    envvar: APP_CERT
+  - name: zq6_k
+    decls:
+    - --zq6_k
+    kind: option
+    type: str
+    envvar: APP_KEY
+  - name: zq1_p
+    decls:
+    - --zq1-p
+    kind: option
+    type: str
+    envvar: APP_PROXY_HOST
+  - name: zq2_p
+    decls:
+    - --zq2-p
+    kind: option
+    type: str
+  - name: zq3_p
+    decls:
+    - --zq3-p
+    kind: option
+    type: str
+ops:
+- id: tls_group
+  op: require_together
+  params:
+  - zq5_c
+  - zq6_k
+  explicit_sources:
+  - cli
+  - env
+  on_error: group_msg
+- id: proxy_group
+  op: require_together
+  params:
+  - zq1_p
+  - zq2_p
+  - zq3_p
+  explicit_sources:
+  - cli
+  - env
+  on_error: group_msg
+- id: group_msg
+  op: format_error
+  error_class: usage
+  template: Option {missing} is required when option {given} is used.
+  fields:
+    missing: missing.opts
+    given: given.opts
+unexpressed:
+- rule: A name in zq0_a that is not an option of the command is a programming error
+    (TypeError)
+  why: Declaration-time check; no operation. The click binding raises TypeError by
+    convention; no test checks it.

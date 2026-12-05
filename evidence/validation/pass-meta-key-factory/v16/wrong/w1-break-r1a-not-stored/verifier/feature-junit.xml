@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="10" time="0.227" timestamp="2026-12-02T08:38:49.928681+00:00" hostname="b3ccc0554430"><testcase classname="" name="test_pass_meta_key_reuses_existing_value" time="0.003" /><testcase classname="" name="test_pass_meta_key_shares_value_between_group_and_command" time="0.005"><failure message="AssertionError: assert '1' == '2'&#10;  &#10;  - 2&#10;  + 1">@rule("R1", "normal")
+    def test_pass_meta_key_shares_value_between_group_and_command():
+        runner = CliRunner()
+    
+        factory_calls = 0
+        def my_factory():
+            nonlocal factory_calls
+            factory_calls += 1
+            return []
+    
+        @click.group()
+        @click.decorators.pass_meta_key("shared", meta_factory=my_factory)
+        def cli(shared):
+            shared.append("group")
+    
+        @cli.command()
+        @click.decorators.pass_meta_key("shared", meta_factory=my_factory)
+        def cmd(shared):
+            shared.append("cmd")
+            click.echo(f"{len(shared)}")
+    
+        result = runner.invoke(cli, ["cmd"])
+        assert result.exit_code == 0
+&gt;       assert result.output.strip() == "2"
+E       AssertionError: assert '1' == '2'
+E         
+E         - 2
+E         + 1
+
+/tests/test_feature.py:64: AssertionError</failure></testcase><testcase classname="" name="test_pass_meta_key_handles_none_as_existing_value" time="0.001" /><testcase classname="" name="test_pass_meta_key_factory_exception_propagates" time="0.002" /><testcase classname="" name="test_pass_meta_key_does_not_store_on_factory_failure" time="0.002" /><testcase classname="" name="test_pass_meta_key_default_none_raises_keyerror" time="0.002" /><testcase classname="" name="test_pass_meta_key_default_none_passes_existing" time="0.004" /><testcase classname="" name="test_pass_meta_key_existing_behavior_no_factory" time="0.004" /><testcase classname="" name="test_pass_meta_key_signature_is_correct" time="0.000" /><testcase classname="" name="test_pass_meta_key_keyword_only_factory" time="0.000" /></testsuite></testsuites>

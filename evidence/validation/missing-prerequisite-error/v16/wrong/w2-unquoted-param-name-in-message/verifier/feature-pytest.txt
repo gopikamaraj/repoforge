@@ -1,0 +1,100 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.0.2, pluggy-1.6.0
+rootdir: /opt/click-tests
+configfile: pyproject.toml
+collected 19 items
+
+. .........FF.....FF.                                                    [100%]
+
+=================================== FAILURES ===================================
+_______________ test_missing_prerequisite_default_message_single _______________
+
+    @rule("R2", "normal")
+    def test_missing_prerequisite_default_message_single():
+        exc = click.MissingPrerequisite("--format", "--output")
+>       assert exc.message == "Missing prerequisite for '--format': --output"
+E       assert 'Missing prer...mat: --output' == "Missing prer...at': --output"
+E         
+E         - Missing prerequisite for '--format': --output
+E         ?                          -        -
+E         + Missing prerequisite for --format: --output
+
+/tests/test_feature.py:90: AssertionError
+______________ test_missing_prerequisite_default_message_multiple ______________
+
+    @rule("R2", "normal")
+    def test_missing_prerequisite_default_message_multiple():
+        exc = click.MissingPrerequisite("--format", ["--output", "--key", "--cert"])
+>       assert exc.message == "Missing prerequisite for '--format': --output, --key, --cert"
+E       AssertionError: assert 'Missing prer...--key, --cert' == 'Missing prer...--key, --cert'
+E         
+E         - Missing prerequisite for '--format': --output, --key, --cert
+E         ?                          -        -
+E         + Missing prerequisite for --format: --output, --key, --cert
+
+/tests/test_feature.py:96: AssertionError
+_______________ test_missing_prerequisite_cli_runner_ctx_passed ________________
+
+    @rule("R1", "interaction")
+    def test_missing_prerequisite_cli_runner_ctx_passed():
+        runner = CliRunner()
+    
+        @click.command()
+        @click.option("--output")
+        @click.option("--format")
+        @click.pass_context
+        def cmd(ctx, output, format):
+            if format and not output:
+                raise click.MissingPrerequisite("--format", "--output", ctx=ctx)
+    
+        result = runner.invoke(cmd, ["--format", "json"])
+        assert result.exit_code == 2
+>       assert "Missing prerequisite for '--format': --output" in result.output
+E       assert "Missing prerequisite for '--format': --output" in "Usage: cmd [OPTIONS]\nTry 'cmd --help' for help.\n\nError: Missing prerequisite for --format: --output\n"
+E        +  where "Usage: cmd [OPTIONS]\nTry 'cmd --help' for help.\n\nError: Missing prerequisite for --format: --output\n" = <Result SystemExit(2)>.output
+
+/tests/test_feature.py:152: AssertionError
+____________ test_missing_prerequisite_cli_runner_message_in_output ____________
+
+    @rule("R2", "interaction")
+    def test_missing_prerequisite_cli_runner_message_in_output():
+        runner = CliRunner()
+    
+        @click.command()
+        @click.option("--cert")
+        @click.option("--key")
+        @click.option("--ca")
+        def secure_cmd(cert, key, ca):
+            if cert and (not key or not ca):
+                raise click.MissingPrerequisite("--cert", ["--key", "--ca"])
+    
+        result = runner.invoke(secure_cmd, ["--cert", "cert.pem"])
+        assert result.exit_code == 2
+>       assert "Missing prerequisite for '--cert': --key, --ca" in result.output
+E       assert "Missing prerequisite for '--cert': --key, --ca" in "Usage: secure [OPTIONS]\nTry 'secure --help' for help.\n\nError: Missing prerequisite for --cert: --key, --ca\n"
+E        +  where "Usage: secure [OPTIONS]\nTry 'secure --help' for help.\n\nError: Missing prerequisite for --cert: --key, --ca\n" = <Result SystemExit(2)>.output
+
+/tests/test_feature.py:168: AssertionError
+==================================== PASSES ====================================
+----------- generated xml file: /tmp/verify.MKrnar/feature-junit.xml -----------
+=========================== short test summary info ============================
+PASSED ::test_guard_usage_error
+PASSED ::test_guard_cli_runner_success
+PASSED ::test_missing_prerequisite_inheritance
+PASSED ::test_missing_prerequisite_single_string_prereq
+PASSED ::test_missing_prerequisite_sequence_prereq
+PASSED ::test_missing_prerequisite_ctx_storage
+PASSED ::test_missing_prerequisite_empty_string_raises
+PASSED ::test_missing_prerequisite_empty_list_raises
+PASSED ::test_missing_prerequisite_empty_tuple_raises
+PASSED ::test_missing_prerequisite_format_message_returns_message
+PASSED ::test_missing_prerequisite_custom_message
+PASSED ::test_missing_prerequisite_empty_custom_message
+PASSED ::test_missing_prerequisite_empty_prerequisites_error_text
+PASSED ::test_missing_prerequisite_cli_runner_exit_code
+PASSED ::test_missing_prerequisite_cli_runner_custom_message_output
+FAILED ::test_missing_prerequisite_default_message_single - assert 'Missing p...
+FAILED ::test_missing_prerequisite_default_message_multiple - AssertionError:...
+FAILED ::test_missing_prerequisite_cli_runner_ctx_passed - assert "Missing pr...
+FAILED ::test_missing_prerequisite_cli_runner_message_in_output - assert "Mis...
+========================= 4 failed, 15 passed in 0.13s =========================

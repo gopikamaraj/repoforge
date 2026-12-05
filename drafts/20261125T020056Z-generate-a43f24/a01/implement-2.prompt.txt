@@ -1,0 +1,233 @@
+[system]
+You implement a feature contract in an existing Python repository. You see the contract and the current
+source of the code it touches. Return structured edits; code applies them and computes the diff.
+
+Edit operations (paths relative to the repository root):
+- replace_symbol: path, symbol, new = the complete new source of that symbol.
+- insert_after_symbol: path, symbol, new = source to insert after that symbol (same indentation level).
+  The symbol is a bare name such as "pass_obj" or "Option.get_default" (never a 'def ...' line).
+  To add a method to a class, insert it after an existing method of that class ("Class.method").
+- replace_text: path, old = an exact snippet that occurs once in the file, new = its replacement.
+- create_file: path, new = full content (only for files that do not exist).
+
+Requirements:
+- Implement every rule exactly, including exact messages. Keep all existing behaviour unchanged.
+- Export new public names the way the package already exports similar names.
+- Keep the code style of the file (type hints, docstrings). No new dependencies.
+- Prefer small edits. Do not rewrite large functions you do not need to change.
+
+[user]
+<contract>
+{
+ "title": "Add strict_argument_parsing to command decorator",
+ "task_type": "change",
+ "instruction": "# Add strict_argument_parsing to command decorator\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\nImplement a mechanism to prevent extra positional arguments from being silently ignored by the command callback, improving error detection for user input errors.\n\n## Public API\n\nclick.command(name=None, cls=None, strict_argument_parsing=False, **attrs)\n\n## Rules\n\n- **R1.** If a command is decorated with `strict_argument_parsing=True`, providing more positional arguments than defined in the command's arguments will result in a `click.UsageError` with the exact message 'Too many arguments provided'.\n- **R2.** If `strict_argument_parsing` is set to `True` and the user provides fewer arguments than required, the standard `click.MissingParameter` error behavior must still occur, but if the argument count is exactly correct, the command must execute normally.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "parsing",
+   "text": "If a command is decorated with `strict_argument_parsing=True`, providing more positional arguments than defined in the command's arguments will result in a `click.UsageError` with the exact message 'Too many arguments provided'."
+  },
+  {
+   "id": "R2",
+   "kind": "parsing",
+   "text": "If `strict_argument_parsing` is set to `True` and the user provides fewer arguments than required, the standard `click.MissingParameter` error behavior must still occur, but if the argument count is exactly correct, the command must execute normally."
+  }
+ ],
+ "api_sketch": "click.command(name=None, cls=None, strict_argument_parsing=False, **attrs)"
+}
+</contract>
+
+<source>
+### src/click/decorators.py (excerpts; the file has 626 lines)
+```python
+# --- module header ---
+from __future__ import annotations
+
+import inspect
+import typing as t
+from functools import update_wrapper
+from gettext import gettext as _
+
+from .core import Argument
+from .core import Command
+from .core import Context
+from .core import Group
+from .core import Option
+from .core import Parameter
+from .globals import get_current_context
+from .utils import echo
+
+if t.TYPE_CHECKING:
+    import typing_extensions as te
+
+    P = te.ParamSpec("P")
+
+R = t.TypeVar("R")
+T = t.TypeVar("T")
+_AnyCallable = t.Callable[..., t.Any]
+FC = t.TypeVar("FC", bound="_AnyCallable | Command")
+
+
+
+# --- command (lines 137-138) ---
+@t.overload
+def command(name: _AnyCallable) -> Command: ...
+```
+
+### src/click/__init__.py (whole file, 145 lines)
+```python
+"""
+Click is a simple Python module inspired by the stdlib optparse to make
+writing command line scripts fun. Unlike other modules, it's based
+around a simple API that does not come with too much magic and is
+composable.
+"""
+
+from __future__ import annotations
+
+from .core import Argument as Argument
+from .core import Command as Command
+from .core import CommandCollection as CommandCollection
+from .core import Context as Context
+from .core import Group as Group
+from .core import Option as Option
+from .core import Parameter as Parameter
+from .core import ParameterSource as ParameterSource
+from .decorators import argument as argument
+from .decorators import command as command
+from .decorators import confirmation_option as confirmation_option
+from .decorators import custom_version_option as custom_version_option
+from .decorators import group as group
+from .decorators import help_option as help_option
+from .decorators import make_pass_decorator as make_pass_decorator
+from .decorators import option as option
+from .decorators import pass_context as pass_context
+from .decorators import pass_obj as pass_obj
+from .decorators import password_option as password_option
+from .decorators import version_option as version_option
+from .exceptions import Abort as Abort
+from .exceptions import BadArgumentUsage as BadArgumentUsage
+from .exceptions import BadOptionUsage as BadOptionUsage
+from .exceptions import BadParameter as BadParameter
+from .exceptions import ClickException as ClickException
+from .exceptions import FileError as FileError
+from .exceptions import MissingParameter as MissingParameter
+from .exceptions import NoSuchCommand as NoSuchCommand
+from .exceptions import NoSuchOption as NoSuchOption
+from .exceptions import UsageError as UsageError
+from .formatting import HelpFormatter as HelpFormatter
+from .formatting import wrap_text as wrap_text
+from .globals import get_current_context as get_current_context
+from .termui import clear as clear
+from .termui import confirm as confirm
+from .termui import echo_via_pager as echo_via_pager
+from .termui import edit as edit
+from .termui import get_pager_file as get_pager_file
+from .termui import getchar as getchar
+from .termui import launch as launch
+from .termui import pause as pause
+from .termui import progressbar as progressbar
+from .termui import prompt as prompt
+from .termui import secho as secho
+from .termui import style as style
+from .termui import unstyle as unstyle
+from .types import BOOL as BOOL
+from .types import Choice as Choice
+from .types import DateTime as DateTime
+from .types import File as File
+from .types import FLOAT as FLOAT
+from .types import FloatRange as FloatRange
+from .types import INT as INT
+from .types import IntRange as IntRange
+from .types import ParamType as ParamType
+from .types import Path as Path
+from .types import STRING as STRING
+from .types import Tuple as Tuple
+from .types import UNPROCESSED as UNPROCESSED
+from .types import UUID as UUID
+from .utils import echo as echo
+from .utils import format_filename as format_filename
+from .utils import get_app_dir as get_app_dir
+from .utils import open_file as open_file
+
+
+def __getattr__(name: str) -> object:
+    import warnings
+
+    if name == "BaseCommand":
+        from .core import _BaseCommand
+
+        warnings.warn(
+            "'BaseCommand' is deprecated and will be removed in Click 9.0. Use"
+            " 'Command' instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _BaseCommand
+
+    if name == "MultiCommand":
+        from .core import _MultiCommand
+
+        warnings.warn(
+            "'MultiCommand' is deprecated and will be removed in Click 9.0. Use"
+            " 'Group' instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _MultiCommand
+
+    if name == "OptionParser":
+        from .parser import _OptionParser
+
+        warnings.warn(
+            "'OptionParser' is deprecated and will be removed in Click 9.0. The"
+            " old parser is available in 'optparse'.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _OptionParser
+
+    if name == "__version__":
+        import importlib.metadata
+
+        warnings.warn(
+            "The '__version__' attribute is deprecated and will be removed in"
+            " Click 9.1. Use feature detection or"
+            " 'importlib.metadata.version(\"click\")' instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return importlib.metadata.version("click")
+
+    if name == "get_binary_stream":
+        from .utils import _get_binary_stream
+
+        warnings.warn(
+            "'get_binary_stream' is deprecated and will be removed in Click 9.0.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _get_binary_stream
+
+    if name == "get_text_stream":
+        from .utils import _get_text_stream
+
+        warnings.warn(
+            "'get_text_stream' is deprecated and will be removed in Click 9.0.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _get_text_stream
+
+    raise AttributeError(name)
+
+```
+</source>
+
+<feedback>
+Your previous answer was rejected by automatic checks. Fix every problem:
+- the edits could not be applied: edit 1 (replace_text src/click/core.py): 'old' must occur exactly once in the file, found 0 times
+</feedback>
+
+Answer with one JSON object matching the response schema. No prose outside it.

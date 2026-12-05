@@ -1,0 +1,22 @@
+# Phase 2 Stage 3 era-stress spec for click 81930b58, written only from the commit message (no CHANGES entry)
+# (docs/research/phase2/evidence/01/read-era/81930b58.txt). Provenance: human-authored (this session).
+# Read: "Added count support and int ranges". Assumptions (not in the message): count=True counts occurrences
+# (0 when absent); IntRange(min, max) rejects values outside [min, max] with click's usual range message.
+schema_version: repoforge-ir/1
+id: es-81930b58
+kind: feature
+title: Count options and integer ranges
+summary: A count option counts its occurrences; an IntRange option accepts integers inside its bounds only.
+provenance: human-authored
+repo: {adapter: click, commit: 81930b58c35ce8550a8dca61116a2649b8e23fc3, tag: ""}
+target: {repo: click, version: "0.3"}
+command:
+  name: cli
+  params:
+    - {name: verbose, decls: ["-v", "--verbose"], kind: flag, count: true}
+    - {name: level, decls: ["--level"], type: IntRange, type_args: {min: 0, max: 3}, default: 1}
+ops:
+  - {id: verbose_acc, op: accumulate, param: verbose, policy: count}
+  - {id: level_range, op: validate, param: level, predicate: {kind: range, min: 0, max: 3}, on_error: level_msg}
+  - {id: level_msg, op: format_error, error_class: bad_parameter, template: "{value} is not in the valid range of 0 to 3.", fields: {value: value.str}}
+unexpressed: []

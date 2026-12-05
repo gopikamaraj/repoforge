@@ -1,0 +1,153 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.0.2, pluggy-1.6.0
+rootdir: /opt/click-tests
+configfile: pyproject.toml
+collected 12 items
+
+. ...F.F.F.FF.                                                           [100%]
+
+=================================== FAILURES ===================================
+_________________ test_format_result_no_exception_with_output __________________
+
+    @rule("R1", "normal")
+    def test_format_result_no_exception_with_output():
+        runner = click.testing.CliRunner()
+        result = click.testing.Result(
+            runner=runner,
+            stdout_bytes=b"hello world\n",
+            stderr_bytes=b"",
+            output_bytes=b"hello world\n",
+            return_value=None,
+            exit_code=0,
+            exception=None,
+        )
+        expected = "Exit code: 0\nException: None\nOutput:\nhello world\n"
+>       assert click.testing.format_result(result) == expected
+E       AssertionError: assert 'Exit code: 0...hello world\n' == 'Exit code: 0...hello world\n'
+E         
+E           Exit code: 0
+E           Exception: None
+E         - Output:
+E         - hello world
+E         + Output: hello world
+E         ? ++++++++
+
+/tests/test_feature.py:70: AssertionError
+_____________ test_format_result_exception_with_message_and_output _____________
+
+    @rule("R1", "normal")
+    def test_format_result_exception_with_message_and_output():
+        runner = click.testing.CliRunner()
+        exc = RuntimeError("task failed")
+        result = click.testing.Result(
+            runner=runner,
+            stdout_bytes=b"step 1 complete\n",
+            stderr_bytes=b"",
+            output_bytes=b"step 1 complete\n",
+            return_value=None,
+            exit_code=1,
+            exception=exc,
+        )
+        expected = "Exit code: 1\nException: RuntimeError: task failed\nOutput:\nstep 1 complete\n"
+>       assert click.testing.format_result(result) == expected
+E       AssertionError: assert 'Exit code: 1... 1 complete\n' == 'Exit code: 1... 1 complete\n'
+E         
+E         Skipping 47 identical leading characters in diff, use -v to show
+E           ed
+E         - Output:
+E         - step 1 complete
+E         + Output: step 1 complete
+E         ? ++++++++
+
+/tests/test_feature.py:104: AssertionError
+____________ test_format_result_exception_empty_message_with_output ____________
+
+    @rule("R1", "boundary")
+    def test_format_result_exception_empty_message_with_output():
+        runner = click.testing.CliRunner()
+        exc = Exception()
+        assert str(exc) == ""
+        result = click.testing.Result(
+            runner=runner,
+            stdout_bytes=b"processing\n",
+            stderr_bytes=b"",
+            output_bytes=b"processing\n",
+            return_value=None,
+            exit_code=1,
+            exception=exc,
+        )
+        expected = "Exit code: 1\nException: Exception\nOutput:\nprocessing\n"
+>       assert click.testing.format_result(result) == expected
+E       AssertionError: assert 'Exit code: 1... processing\n' == 'Exit code: 1...nprocessing\n'
+E         
+E           Exit code: 1
+E           Exception: Exception
+E         + Output: processing
+E         - Output:
+E         - processing
+
+/tests/test_feature.py:140: AssertionError
+__________________ test_format_result_whitespace_only_output ___________________
+
+    @rule("R1", "boundary")
+    def test_format_result_whitespace_only_output():
+        runner = click.testing.CliRunner()
+        result = click.testing.Result(
+            runner=runner,
+            stdout_bytes=b"\n",
+            stderr_bytes=b"",
+            output_bytes=b"\n",
+            return_value=None,
+            exit_code=0,
+            exception=None,
+        )
+        expected = "Exit code: 0\nException: None\nOutput:\n\n"
+>       assert click.testing.format_result(result) == expected
+E       AssertionError: assert 'Exit code: 0...e\nOutput: \n' == 'Exit code: 0...\nOutput:\n\n'
+E         
+E           Exit code: 0
+E           Exception: None
+E         - Output:
+E         + Output: 
+E         ?        +
+E         -
+
+/tests/test_feature.py:172: AssertionError
+__________________ test_format_result_invoked_command_success __________________
+
+    @rule("R1", "normal")
+    def test_format_result_invoked_command_success():
+        @click.command()
+        def cli():
+            click.echo("hello from cli")
+    
+        runner = click.testing.CliRunner()
+        result = runner.invoke(cli)
+        expected = "Exit code: 0\nException: None\nOutput:\nhello from cli\n"
+>       assert click.testing.format_result(result) == expected
+E       AssertionError: assert 'Exit code: 0...lo from cli\n' == 'Exit code: 0...lo from cli\n'
+E         
+E           Exit code: 0
+E           Exception: None
+E         - Output:
+E         - hello from cli
+E         + Output: hello from cli
+E         ? ++++++++
+
+/tests/test_feature.py:184: AssertionError
+==================================== PASSES ====================================
+----------- generated xml file: /tmp/verify.EDybR6/feature-junit.xml -----------
+=========================== short test summary info ============================
+PASSED ::test_guard_cli_runner_invoke_success
+PASSED ::test_guard_cli_runner_invoke_exception
+PASSED ::test_format_result_no_exception_no_output
+PASSED ::test_format_result_exception_with_message_no_output
+PASSED ::test_format_result_exception_empty_message_no_output
+PASSED ::test_format_result_non_zero_exit_code_without_exception
+PASSED ::test_format_result_invoked_command_exception
+FAILED ::test_format_result_no_exception_with_output - AssertionError: assert...
+FAILED ::test_format_result_exception_with_message_and_output - AssertionErro...
+FAILED ::test_format_result_exception_empty_message_with_output - AssertionEr...
+FAILED ::test_format_result_whitespace_only_output - AssertionError: assert '...
+FAILED ::test_format_result_invoked_command_success - AssertionError: assert ...
+========================= 5 failed, 7 passed in 0.11s ==========================

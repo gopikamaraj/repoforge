@@ -1,0 +1,57 @@
+{
+ "id": "aa6f3601",
+ "set": "E1",
+ "spec": "specs/click/replay/aa6f3601.ir.yaml",
+ "commit": "aa6f36017e5132836ea8679a4143a08944fa5c8c",
+ "parent": "0905156e0f9b3bb1eabf50173982add053e23ddf",
+ "truth": {
+  "binding": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.consume_value",
+    "kind": "edit",
+    "lines": [
+     2844
+    ],
+    "code": [
+     "if self.multiple and value is not None and not isinstance(value, str) and any(",
+     "v is _flag_needs_value for v in value",
+     "):",
+     "value = [self.flag_value if v is _flag_needs_value else v for v in value]",
+     "source = ParameterSource.COMMANDLINE"
+    ],
+    "imports_only": false
+   }
+  ],
+  "upstream": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.consume_value",
+    "kind": "edit",
+    "lines": [
+     2856
+    ],
+    "code": [
+     "elif (",
+     "self.multiple",
+     "and value is not None",
+     "and any(v is _flag_needs_value for v in value)",
+     "):",
+     "value = [self.flag_value if v is _flag_needs_value else v for v in value]",
+     "source = ParameterSource.COMMANDLINE"
+    ],
+    "imports_only": false
+   }
+  ]
+ },
+ "binding": {
+  "rung": "deterministic",
+  "tried": 1,
+  "units": [
+   "activate:optional-multiple"
+  ],
+  "unresolved": [],
+  "patch": "diff --git a/src/click/core.py b/src/click/core.py\nindex 6cdba37..41a8dd5 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2841,6 +2841,11 @@ class Option(Parameter):\n         self, ctx: Context, opts: t.Mapping[str, \"Parameter\"]\n     ) -> t.Tuple[t.Any, ParameterSource]:\n         value, source = super().consume_value(ctx, opts)\n+        if self.multiple and value is not None and not isinstance(value, str) and any(\n+            v is _flag_needs_value for v in value\n+        ):\n+            value = [self.flag_value if v is _flag_needs_value else v for v in value]\n+            source = ParameterSource.COMMANDLINE\n \n         # The parser will emit a sentinel value if the option can be\n         # given as a flag without a value. This is different from None\n"
+ },
+ "upstream_diff": "diff --git a/CHANGES.rst b/CHANGES.rst\nindex 7c6e4a7..b82b477 100644\n--- a/CHANGES.rst\n+++ b/CHANGES.rst\n@@ -24,6 +24,8 @@ Unreleased\n     :issue:`2072`\n -   Default values are not cast to the parameter type twice during\n     processing. :issue:`2085`\n+-   Options with ``multiple`` and ``flag_value`` use the flag value\n+    instead of leaving an internal placeholder. :issue:`2001`\n \n \n Version 8.0.1\ndiff --git a/src/click/core.py b/src/click/core.py\nindex 6cdba37..77a536a 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2853,6 +2853,14 @@ class Option(Parameter):\n                 value = self.flag_value\n                 source = ParameterSource.COMMANDLINE\n \n+        elif (\n+            self.multiple\n+            and value is not None\n+            and any(v is _flag_needs_value for v in value)\n+        ):\n+            value = [self.flag_value if v is _flag_needs_value else v for v in value]\n+            source = ParameterSource.COMMANDLINE\n+\n         # The value wasn't set, or used the param's default, prompt if\n         # prompting is enabled.\n         elif (\n"
+}

@@ -1,0 +1,81 @@
+{
+  "allowed_inputs": [
+    "anchor_source",
+    "api",
+    "api_facts",
+    "error",
+    "feedback",
+    "public_cases",
+    "rules"
+  ],
+  "attempt_id": "a01",
+  "backend": "ollama",
+  "candidate": 1,
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "anchor_source": "8b78a8576dc1bd62141e00e17da19979d5e708c0c34698d8927619f0d0470bb1",
+    "api": "10a994f64c57cf8ee40235c8e5b3dc147cb1a0a67bc38b7f1b96752fc6341495",
+    "api_facts": "2bce3d2ff475cff1f2a7a343ddc1d1d51e28c4bfea4e1af4c04865a81b93bb31",
+    "error": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "feedback": "71b4bd3e9bc8c37a003ded83d2638436025699c070e4d1cf711a313fa7c875ea",
+    "public_cases": "d291d9cab8f031bb52506a907603db8c7fca80f71dffd6996a774a0571448567",
+    "rules": "26d74a295e0bc77cebf1761ed27b3fd7679db120b4cef1bc1874a3b2dc25171f"
+  },
+  "meta": {
+    "chunks": 1007,
+    "context": {
+      "estimated_prompt_tokens": 3779,
+      "num_ctx": 65536,
+      "output_tokens": 1007,
+      "prompt_chars": 11334,
+      "prompt_tokens": 3080,
+      "used_fraction": 0.0624
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 2838822000,
+    "first_token_s": 1.094,
+    "load_duration_ns": 5236200,
+    "max_gap_between_chunks_s": 1.094,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 3008853600
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 5,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 1,
+    "stream": true,
+    "temperature": 0.4,
+    "think": false
+  },
+  "output_schema_sha256": "5a7a3acee5612f001c72ae736b6f1c30863f2ecabc5918f027aa167d66fe70e6",
+  "paid": false,
+  "prompt_file": "D-reference-5.prompt.txt",
+  "prompt_sha256": "90102561dcdd45c9d89c6c45a9b93d9a98b0e13c2719792b2734b44e0cedd0b2",
+  "raw_response": "{\n  \"edits\": [\n    {\n      \"path\": \"src/click/utils.py\",\n      \"op\": \"replace_symbol\",\n      \"symbol\": \"echo\",\n      \"new\": \"def echo(\\n    message: object = None,\\n    file: t.IO[t.Any] | None = None,\\n    nl: bool = True,\\n    err: bool = False,\\n    color: bool | None = None,\\n    strip_whitespace: bool = False,\\n) -> None:\\n    \\\"\\\"\\\"Print a message and newline to stdout or a file. This should be\\n    used instead of :func:`print` because it provides better support\\n    for different data, files, and environments.\\n\\n    Compared to :func:`print`, this does the following:\\n\\n    -   Ensures that the output encoding is not misconfigured on Linux.\\n    -   Supports Unicode in the Windows console.\\n    -   Supports writing to binary outputs, and supports writing bytes\\n        to text outputs.\\n    -   Removes ANSI color and style codes if the output does not look\\n        like an interactive terminal.\\n    -   Always flushes the output.\\n\\n    :param message: The string or bytes to output. Other objects are\\n        converted to strings.\\n    :param file: The file to write to. Defaults to ``stdout``.\\n    :param err: Write to ``stderr`` instead of ``stdout``.\\n    :param nl: Print a newline after the message. Enabled by default.\\n    :param color: Force showing or hiding colors and other styles.\\n        By default Click will remove color if the output does not look like\\n        an interactive terminal.\\n    :param strip_whitespace: If True, strip leading and trailing whitespace\\n        from the message if it is a string.\\n\\n    .. versionchanged:: 8.5.0\\n        Colorama is no longer used for color on Windows.\\n\\n    .. versionchanged:: 6.0\\n        Support Unicode output on the Windows console. Click does not\\n        modify ``sys.stdout``, so ``sys.stdout.write()`` and ``print()``\\n        will still not support Unicode.\\n\\n    .. versionchanged:: 4.0\\n        Added the ``color`` parameter.\\n\\n    .. versionadded:: 3.0\\n        Added the ``err`` parameter.\\n\\n    .. versionchanged:: 2.0\\n        Support colors on Windows if colorama is installed.\\n    \\\"\\\"\\\"\\n    if file is None:\\n        if err:\\n            file = _default_text_stderr()\\n        else:\\n            file = _default_text_stdout()\\n\\n        # There are no standard streams attached to write to. For example,\\n        # pythonw on Windows.\\n        if file is None:\\n            return\\n\\n    match message:\\n        case str() | bytes() | bytearray():\\n            out = message\\n        case None:\\n            out = \\\"\\\"\\n        case _:\\n            out = str(message)\\n\\n    if strip_whitespace and isinstance(out, str):\\n        out = out.strip()\\n\\n    if nl:\\n        if isinstance(out, str):\\n            out += \\\"\\\\n\\\"\\n        else:\\n            out += b\\\"\\\\n\\\"\\n\\n    if not out:\\n        file.flush()\\n        return\\n\\n    # If there is a message and the value looks like bytes, we manually\\n    # need to find the binary stream and write the message in there.\\n    # This is done separately so that most stream types will work as you\\n    # would expect. Eg: you can write to StringIO for other cases.\\n    if isinstance(out, (bytes, bytearray)):\\n        binary_file = _find_binary_writer(file)\\n        if binary_file is not None:\\n            file.flush()\\n            binary_file.write(out)\\n            binary_file.flush()\\n            return\\n\\n    # ANSI style code support. For no message or bytes, nothing happens.\\n    # When outputting to a file instead of a terminal, strip codes.\\n    elif should_strip_ansi(file, resolve_color_default(color)):\\n        out = strip_ansi(out)\\n\\n    file.write(out)  # type: ignore\\n    file.flush()\"\n    }\n  ]\n}",
+  "role": "D-reference",
+  "run_id": "20261125T065651Z-generate-fe13b0",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 3.937,
+  "seed": 0,
+  "started_at": "2026-11-25T07:03:30.068121+00:00",
+  "status": "ok",
+  "temperature": 0.4,
+  "timeout_s": 600.0,
+  "tokens_in": 3080,
+  "tokens_out": 1007,
+  "try": 1
+}

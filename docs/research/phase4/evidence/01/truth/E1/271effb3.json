@@ -1,0 +1,83 @@
+{
+ "id": "271effb3",
+ "set": "E1",
+ "spec": "specs/click/replay/271effb3.ir.yaml",
+ "commit": "271effb3d96da5575eb527216ce3552bd7628fab",
+ "parent": "be13b152cf5949a362926322c835fa76019cc6fe",
+ "truth": {
+  "binding": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option",
+    "kind": "add-method",
+    "lines": [
+     3411
+    ],
+    "code": [
+     "def get_help_spec(self, ctx: Context) -> str:",
+     "\"\"\"The left column of this option's help record, even when the option is hidden.\"\"\"",
+     "hidden, self.hidden = self.hidden, False",
+     "try:",
+     "record = self.get_help_record(ctx)",
+     "finally:",
+     "self.hidden = hidden",
+     "return record[0] if record else \"\""
+    ],
+    "imports_only": false
+   }
+  ],
+  "upstream": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option",
+    "kind": "edit",
+    "lines": [
+     3410
+    ],
+    "code": [
+     "return self.get_help_spec(ctx), help"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.get_help_record",
+    "kind": "edit",
+    "lines": [
+     3366,
+     3367,
+     3368,
+     3369,
+     3370,
+     3390,
+     3409
+    ],
+    "code": [
+     "def get_help_record(self, ctx: Context) -> tuple[str, str] | None:",
+     "if self.hidden:",
+     "return None",
+     "def get_help_spec(self, ctx: Context) -> str:",
+     "\"\"\"Returns the left column of the option's help record: its spellings",
+     "and metavar, like ``-v, --verbose`` or ``-c, --config TEXT``.",
+     "Unlike :meth:`get_help_record`, the spec is produced even when the",
+     "option is :attr:`hidden`.",
+     ".. versionadded:: 8.5.1",
+     "\"\"\"",
+     "return (\"; \" if any_prefix_is_slash else \" / \").join(rv)",
+     "return (\"; \" if any_prefix_is_slash else \" / \").join(rv), help"
+    ],
+    "imports_only": false
+   }
+  ]
+ },
+ "binding": {
+  "rung": "deterministic",
+  "tried": 1,
+  "units": [
+   "api:get_help_spec"
+  ],
+  "unresolved": [],
+  "patch": "diff --git a/src/click/core.py b/src/click/core.py\nindex c3e68b1..3ccfc42 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3408,6 +3408,17 @@ class Option(Parameter):\n \n         return (\"; \" if any_prefix_is_slash else \" / \").join(rv), help\n \n+    def get_help_spec(self, ctx: Context) -> str:\n+        \"\"\"The left column of this option's help record, even when the option is hidden.\"\"\"\n+        hidden, self.hidden = self.hidden, False\n+\n+        try:\n+            record = self.get_help_record(ctx)\n+        finally:\n+            self.hidden = hidden\n+\n+        return record[0] if record else \"\"\n+\n     def get_help_extra(self, ctx: Context) -> types.OptionHelpExtra:\n         extra: types.OptionHelpExtra = {}\n \n"
+ },
+ "upstream_diff": "diff --git a/CHANGES.md b/CHANGES.md\nindex b8bdefb..7bdf905 100644\n--- a/CHANGES.md\n+++ b/CHANGES.md\n@@ -6,6 +6,9 @@ Unreleased\n - A `KeyboardInterrupt` arriving while `Command.main()` reports an abort or an error,\n   or while it exits, no longer escapes as an unhandled traceback. The command still\n   exits with the intended code; only the message may be lost. {issue}`3802`\n+- Add {meth}`Option.get_help_spec`, which returns the option's left help\n+  column even when the option is hidden. {meth}`Option.get_help_record` still\n+  returns `None` for hidden options, so help screens are unchanged. {pr}`3821`\n - Document which types are inferred from `default`, and what an unrecognized\n   `type` callable does to a command-line value. {issue}`3036` {pr}`3808`\n \ndiff --git a/src/click/core.py b/src/click/core.py\nindex c3e68b1..18a43ac 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3363,10 +3363,15 @@ class Option(Parameter):\n                 nargs=self.nargs,\n             )\n \n-    def get_help_record(self, ctx: Context) -> tuple[str, str] | None:\n-        if self.hidden:\n-            return None\n+    def get_help_spec(self, ctx: Context) -> str:\n+        \"\"\"Returns the left column of the option's help record: its spellings\n+        and metavar, like ``-v, --verbose`` or ``-c, --config TEXT``.\n \n+        Unlike :meth:`get_help_record`, the spec is produced even when the\n+        option is :attr:`hidden`.\n+\n+        .. versionadded:: 8.5.1\n+        \"\"\"\n         any_prefix_is_slash = False\n \n         def _write_opts(opts: cabc.Sequence[str]) -> str:\n@@ -3387,6 +3392,12 @@ class Option(Parameter):\n         if self.secondary_opts:\n             rv.append(_write_opts(self.secondary_opts))\n \n+        return (\"; \" if any_prefix_is_slash else \" / \").join(rv)\n+\n+    def get_help_record(self, ctx: Context) -> tuple[str, str] | None:\n+        if self.hidden:\n+            return None\n+\n         help = self.help or \"\"\n \n         extra = self.get_help_extra(ctx)\n@@ -3406,7 +3417,7 @@ class Option(Parameter):\n             extra_str = \"; \".join(extra_items)\n             help = f\"{help}  [{extra_str}]\" if help else f\"[{extra_str}]\"\n \n-        return (\"; \" if any_prefix_is_slash else \" / \").join(rv), help\n+        return self.get_help_spec(ctx), help\n \n     def get_help_extra(self, ctx: Context) -> types.OptionHelpExtra:\n         extra: types.OptionHelpExtra = {}\n"
+}

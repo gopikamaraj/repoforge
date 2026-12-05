@@ -1,0 +1,140 @@
+[system]
+You write black-box pytest tests for a feature contract in a Python repository. You see only the contract,
+not any implementation. Write ONE complete test module.
+
+Requirements:
+- Import only pytest, the standard library and the package under test, and use only its PUBLIC API.
+- The new API does not exist yet when the tests are first run. Never import a NEW name at module level
+  ('from pkg import new_thing' makes the whole module fail to import); write 'import pkg' and use
+  pkg.new_thing inside each test, so each test fails on its own.
+- Copy the `rule` function from <harness> into the module after the imports (do not import it from
+  anywhere; there is no harness module), then decorate EVERY test with
+  @rule("<rule id>", "<case kind>") (one or more), using the rule ids and kinds from <required_cases>.
+  Every required (rule, kind) pair must be covered by at least one test. Guard tests use @rule("*", "guard")
+  and check existing behaviour that must NOT change; they must pass before and after the change.
+- Each test asserts exact values or exact messages from the contract. No test may pass when the feature is
+  missing, except guard tests.
+- Guard tests may only rely on existing behaviour you can be sure of from <public_api> (signatures and
+  docstrings at the current version). Keep them simple: the existing API called WITHOUT the new feature
+  behaves as before. If you are not sure what the current output is, compare two calls instead of
+  hard-coding an exact string.
+- Prefer many small tests (10-25) with descriptive names. Plain functions only, no classes.
+- Deterministic: no network, no sleeping, no randomness, no files outside tmp_path.
+- If a CLI is involved, use the package's own test runner.
+- Only assert what the contract states. If the contract does not fix a detail, do not test it.
+- <style_examples> (if given) are existing tests of this repository, to show its idioms. They run with the
+  repository's own fixtures, which your module does NOT have: build everything you need inside each test
+  (pytest's built-in fixtures such as tmp_path and monkeypatch are fine).
+
+Notes for this repository:
+- Drive commands with click.testing.CliRunner().invoke(cli, [args]).
+- A command's return value is NOT printed; a command must call click.echo(...) to produce output.
+- With CliRunner, a click.ClickException (or subclass) sets exit_code 1 (UsageError/BadParameter: 2) and its message appears in result.output; any other exception is caught and stored in result.exception with exit_code 1, and its message is NOT in result.output.
+- Prefer calling public functions and methods directly where the contract allows it.
+
+[user]
+<contract>
+{
+ "title": "Let pass_meta_key create and store a missing meta value via meta_factory",
+ "task_type": "change",
+ "instruction": "# Let pass_meta_key create and store a missing meta value via meta_factory\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\n`click.decorators.pass_meta_key(key)` builds a decorator that passes `ctx.meta[key]` as the first argument. Today the decorated callback fails with a bare `KeyError` if no earlier code has set that key. Plugins and shared resources (caches, HTTP sessions, registries) are usually created lazily, so every caller has to write a pre-seeding callback first. With the new keyword-only `meta_factory`, the decorator can create the value on first use. It stores the value in the shared `Context.meta` so that later callbacks in the same invocation reuse the same object.\n\n```python\nfrom click.decorators import pass_meta_key\n\npass_cache = pass_meta_key(\"myapp.cache\", meta_factory=dict)\n\n@click.group()\n@pass_cache\ndef cli(cache):\n    cache[\"seen\"] = 1\n\n@cli.command()\n@pass_cache\ndef show(cache):\n    click.echo(cache[\"seen\"])   # same dict as the group got -> prints 1\n```\n\n## Public API\n\n```python\n# src/click/decorators.py\ndef pass_meta_key(\n    key: str,\n    *,\n    doc_description: str | None = None,\n    meta_factory: t.Callable[[], t.Any] | None = None,\n) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]: ...\n```\n`meta_factory` is keyword-only and defaults to `None`. When it is `None`, the current behaviour is kept exactly. No new exports are added.\n\n## Rules\n\n- **R1.** For a callback decorated with `pass_meta_key(key, meta_factory=fn)` and run inside an invoked command, these cases apply:\n(a) If `key` is not in `ctx.meta`, the decorator calls `fn()` once with no arguments. It stores the result at `ctx.meta[key]` and passes that object as the callback's first argument. After the invocation, `ctx.meta[key]` is that same object (`is`-identical).\n(b) If `key` is already in `ctx.meta`, `fn` is not called and the existing value is passed unchanged. This includes a stored value of `None`.\n(c) `Context.meta` is shared between parent and child contexts. So when a group callback and a subcommand callback both use the same decorator in one invocation (`cli sub`), `fn` is called exactly once in total, and both callbacks receive the identical object.\n(d) If `fn()` raises, the exception propagates unchanged and `key` is not added to `ctx.meta`.\n(e) With `meta_factory=None` (the default), a missing key still raises `KeyError(key)` as before. A present key is passed through as before.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "state",
+   "text": "For a callback decorated with `pass_meta_key(key, meta_factory=fn)` and run inside an invoked command, these cases apply:\n(a) If `key` is not in `ctx.meta`, the decorator calls `fn()` once with no arguments. It stores the result at `ctx.meta[key]` and passes that object as the callback's first argument. After the invocation, `ctx.meta[key]` is that same object (`is`-identical).\n(b) If `key` is already in `ctx.meta`, `fn` is not called and the existing value is passed unchanged. This includes a stored value of `None`.\n(c) `Context.meta` is shared between parent and child contexts. So when a group callback and a subcommand callback both use the same decorator in one invocation (`cli sub`), `fn` is called exactly once in total, and both callbacks receive the identical object.\n(d) If `fn()` raises, the exception propagates unchanged and `key` is not added to `ctx.meta`.\n(e) With `meta_factory=None` (the default), a missing key still raises `KeyError(key)` as before. A present key is passed through as before."
+  }
+ ],
+ "api_sketch": "```python\n# src/click/decorators.py\ndef pass_meta_key(\n    key: str,\n    *,\n    doc_description: str | None = None,\n    meta_factory: t.Callable[[], t.Any] | None = None,\n) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]: ...\n```\n`meta_factory` is keyword-only and defaults to `None`. When it is `None`, the current behaviour is kept exactly. No new exports are added."
+}
+</contract>
+
+<required_cases>
+[
+ {
+  "rule": "R1",
+  "kind": "normal"
+ },
+ {
+  "rule": "R1",
+  "kind": "boundary"
+ },
+ {
+  "rule": "*",
+  "kind": "guard"
+ }
+]
+</required_cases>
+
+<public_api>
+Area `decorators`: files ['src/click/decorators.py']
+
+## module click.decorators (src/click/decorators.py)
+def pass_context(f: t.Callable[te.Concatenate[Context, P], R]) -> t.Callable[P, R]  # Marks a callback as wanting to receive the current context object as first argument.
+def pass_obj(f: t.Callable[te.Concatenate[T, P], R]) -> t.Callable[P, R]  # Similar to :func:`pass_context`, but only pass the object on the context onwards (:attr:`Context.obj
+def make_pass_decorator(object_type: type[T], ensure: bool=False) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]  # Given an object type this creates a decorator that will work similar to :func:`pass_obj` but instead
+def pass_meta_key(key: str, *, doc_description: str | None=None) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]  # Create a decorator that passes a key from :attr:`click.Context.meta` as the first argument to the de
+def command(name: str | _AnyCallable | None=None, cls: type[CmdType] | None=None, **attrs: t.Any) -> Command | t.Callable[[_AnyCallable], Command | CmdType]  # Creates a new :class:`Command` and uses the decorated function as callback.  This will also automati
+def group(name: str | _AnyCallable | None=None, cls: type[GrpType] | None=None, **attrs: t.Any) -> Group | t.Callable[[_AnyCallable], Group | GrpType]  # Creates a new :class:`Group` with a function as callback.  This works otherwise the same as :func:`c
+def argument(*param_decls: str, cls: type[Argument] | None=None, **attrs: t.Any) -> t.Callable[[FC], FC]  # Attaches an argument to the command.  All positional arguments are passed as parameter declarations 
+def option(*param_decls: str, cls: type[Option] | None=None, **attrs: t.Any) -> t.Callable[[FC], FC]  # Attaches an option to the command.  All positional arguments are passed as parameter declarations to
+def confirmation_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]  # Add a ``--yes`` option which shows a prompt before continuing if not passed. If the prompt is declin
+def password_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]  # Add a ``--password`` option which prompts for a password, hiding input and asking to enter the value
+def version_option(version: str | None=None, *param_decls: str, package_name: str | None=None, prog_name: str | None=None, message: str | None=None, **kwargs: t.Any) -> t.Callable[[FC], FC]  # Add a ``--version`` option which immediately prints the version number and exits the program.
+def custom_version_option(callback: t.Callable[[Context], str], *param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]  # Add a ``--version`` option whose output is produced by ``callback``.
+def help_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]  # Pre-configured ``--help`` option which immediately prints the help page and exits the program.
+
+Existing test files covering these modules: ['tests/test_abort_interrupt.py', 'tests/test_arguments.py', 'tests/test_basic.py', 'tests/test_chain.py', 'tests/test_command_decorators.py', 'tests/test_commands.py', 'tests/test_context.py', 'tests/test_custom_classes.py', 'tests/test_defaults.py', 'tests/test_formatting.py', 'tests/test_info_dict.py', 'tests/test_normalization.py', 'tests/test_options.py', 'tests/test_shell_completion.py', 'tests/test_stream_lifecycle.py', 'tests/test_termui.py', 'tests/test_testing.py', 'tests/test_utils/test_confirm.py', 'tests/test_utils/test_echo.py', 'tests/test_utils/test_open_file.py', 'tests/test_utils/test_prompt.py', 'tests/test_utils/test_sentinel.py']
+Names exported by the package: Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text
+</public_api>
+
+<style_examples>
+# from tests/test_command_decorators.py (uses the repository's own fixtures, which your module does not have)
+def test_command_no_parens(runner):
+    @click.command
+    def cli():
+        click.echo("hello")
+
+    result = runner.invoke(cli)
+    assert result.exception is None
+    assert result.output == "hello\n"
+
+# from tests/test_command_decorators.py (uses the repository's own fixtures, which your module does not have)
+def test_custom_command_no_parens(runner):
+    class CustomCommand(click.Command):
+        pass
+
+    class CustomGroup(click.Group):
+        command_class = CustomCommand
+
+    @click.group(cls=CustomGroup)
+    def grp():
+        pass
+
+    @grp.command
+    def cli():
+        click.echo("hello custom command class")
+
+    result = runner.invoke(cli)
+    assert result.exception is None
+    assert result.output == "hello custom command class\n"
+</style_examples>
+
+<harness>
+def rule(rule_id, kind):
+    """RepoForge coverage tag: the contract rule and case kind this test pins (checked statically)."""
+
+    def tag(fn):
+        fn.repoforge_rules = getattr(fn, "repoforge_rules", ()) + ((rule_id, kind),)
+        return fn
+
+    return tag
+
+</harness>
+
+<feedback>
+Your previous answer was rejected by automatic checks. Fix every problem:
+- 'click.pass_meta_key': click.pass_meta_key does not exist at the pin and is not a new name of the contract (it exists as click.decorators.pass_meta_key)
+</feedback>
+
+Answer with one JSON object matching the response schema. No prose outside it.

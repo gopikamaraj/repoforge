@@ -1,0 +1,54 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..7a1f338 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2346,6 +2346,7 @@ class Parameter(ABC):
+         expose_value: bool = True,
+         is_eager: bool = False,
+         envvar: str | cabc.Sequence[str] | None = None,
++        envvar_first: bool = False,
+         shell_complete: t.Callable[
+             [Context, Parameter, str], list[CompletionItem] | list[str]
+         ]
+@@ -2383,6 +2384,7 @@ class Parameter(ABC):
+         self._custom_shell_complete = shell_complete
+         self.deprecated = deprecated
+ 
++        self.envvar_first = envvar_first
+         if help:
+             help = inspect.cleandoc(help)
+ 
+@@ -2406,6 +2408,10 @@ class Parameter(ABC):
+                     f"{self.param_type_name} cannot be required."
+                 )
+ 
++            if self.envvar_first and not self.envvar:
++                raise TypeError(
++                    f"u0027envvar_firstu0027 requires u0027envvaru0027 to be set for {self.param_type_name} u0027{self.human_readable_name}u0027.
++                )
+     @staticmethod
+     def _hide_unset(value: t.Any) -> t.Any:
+         """Present the internal :data:`UNSET` sentinel as ``None`` at a boundary that
+@@ -2538,7 +2544,21 @@ class Parameter(ABC):
+             else ParameterSource.DEFAULT
+         )
+ 
+-        if value is UNSET:
++        # Handle envvar_first precedence
++        if self.envvar_first:
++            # For envvar_first=True: check environment variable first, then command line, then defaults
++            if value is UNSET:
++                envvar_value = self.value_from_envvar(ctx)
++                if envvar_value is not None:
++                    value = envvar_value
++                    source = ParameterSource.ENVIRONMENT
++        else:
++            # For envvar_first=False (default): check command line first, then environment variable, then defaults
++            if value is UNSET:
++                envvar_value = self.value_from_envvar(ctx)
++                if envvar_value is not None:
++                    value = envvar_value
++                    source = ParameterSource.ENVIRONMENT
+             envvar_value = self.value_from_envvar(ctx)
+             if envvar_value is not None:
+                 value = envvar_value

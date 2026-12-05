@@ -1,0 +1,292 @@
+[system]
+You implement one function of an existing Python library. Code already wrote its signature and docstring in <skeleton>; you write ONLY what replaces `<BODY>`.
+
+Return `body`: the statements of the function body, without the `def` line and without the docstring. Imports the body needs may go at its start. Implement every rule in the docstring exactly, including exact messages and output formatting, and keep all existing behaviour of the function. <anchor_source> shows the current code around it; reuse its helpers rather than rewriting them.
+
+Only if other code must change too (for example a helper the function calls), add it to `helpers` as whole replacement blocks: replace_symbol (path, symbol, new = the COMPLETE new source of that function or class) or insert_after_symbol. Paths are relative to the repository root.
+
+<previous>, when present, is your earlier body; <feedback> says exactly which example fails and how (whitespace is shown as · for a space, → for a tab and ↵ for a newline). Change what the feedback points at and keep what already works.
+
+[user]
+<api>
+[
+ {
+  "name": "click.format_help_list",
+  "kind": "function",
+  "signature": "def format_help_list(items: list[str], bullet: str = '-', indent: int = 2, width: int = 78) -> str",
+  "summary": "Returns a string of wrapped, bulleted items."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "state",
+  "given": "items=['a', 'b'], bullet='*'",
+  "when": "click.format_help_list(items, bullet='*')",
+  "then": "returns '* a\\n* b'"
+ },
+ {
+  "id": "R2",
+  "kind": "state",
+  "given": "items=['a long item'], bullet='-', indent=2, width=10",
+  "when": "click.format_help_list(items, bullet='-', indent=2, width=10)",
+  "then": "returns '- a long\\n-  item'"
+ }
+]
+</rules>
+
+<public_cases>
+[
+ {
+  "id": "R1-normal-1",
+  "rule": "R1",
+  "kind": "normal",
+  "visibility": "public",
+  "origin": "C3",
+  "type": "call",
+  "setup": "items = ['a', 'b']",
+  "expr": "click.format_help_list(items, bullet='*')",
+  "expect": {
+   "value": "'* a\\n* b'"
+  },
+  "why": "Standard usage with a custom bullet character."
+ },
+ {
+  "id": "R2-normal-1",
+  "rule": "R2",
+  "kind": "normal",
+  "visibility": "public",
+  "origin": "C3",
+  "type": "call",
+  "setup": "items = ['a long item']\nbullet = '-'\nindent = 2\nwidth = 10",
+  "expr": "click.format_help_list(items, bullet=bullet, indent=indent, width=width)",
+  "expect": {
+   "value": "'- a long\\n-  item'"
+  },
+  "why": "Verifies that a long item is wrapped and subsequent lines are indented by the specified amount after the bullet."
+ }
+]
+</public_cases>
+
+<skeleton>
+# src/click/formatting.py
+def format_help_list(items: list[str], bullet: str = '-', indent: int = 2, width: int = 78) -> str:
+    """Returns a string of wrapped, bulleted items.
+
+    Rules:
+    - R1: given items=['a', 'b'], bullet='*', when click.format_help_list(items, bullet='*'), then returns '* a\n* b'
+    - R2: given items=['a long item'], bullet='-', indent=2, width=10, when click.format_help_list(items, bullet='-', indent=2, width=10), then returns '- a long\n-  item'
+
+    Examples:
+    - after `items = ['a', 'b']`, `click.format_help_list(items, bullet='*')` returns `'* a\n* b'`.
+    - after `items = ['a long item'] ; bullet = '-' ; indent = 2 ; width = 10`, `click.format_help_list(items, bullet=bullet, indent=indent, width=width)` returns `'- a long\n-  item'`.
+    """
+    <BODY>
+
+</skeleton>
+
+<anchor_source>
+### src/click/formatting.py::wrap_text (lines of src/click/formatting.py)
+```python
+def wrap_text(
+    text: str,
+    width: int = 78,
+    initial_indent: str = "",
+    subsequent_indent: str = "",
+    preserve_paragraphs: bool = False,
+) -> str:
+    """A helper function that intelligently wraps text.  By default, it
+    assumes that it operates on a single paragraph of text but if the
+    `preserve_paragraphs` parameter is provided it will intelligently
+    handle paragraphs (defined by two empty lines).
+
+    If paragraphs are handled, a paragraph can be prefixed with an empty
+    line containing the ``\\b`` character (``\\x08``) to indicate that
+    no rewrapping should happen in that block.
+
+    :param text: the text that should be rewrapped.
+    :param width: the maximum width for the text.
+    :param initial_indent: the initial indent that should be placed on the
+                           first line as a string.
+    :param subsequent_indent: the indent string that should be placed on
+                              each consecutive line.
+    :param preserve_paragraphs: if this flag is set then the wrapping will
+                                intelligently handle paragraphs.
+
+    .. versionchanged:: 8.4.0
+        Width is measured in visible characters. ANSI escape sequences in
+        ``text``, ``initial_indent``, or ``subsequent_indent`` no longer
+        count toward the width budget, so styled input wraps based on what
+        the user sees instead of raw byte length.
+    """
+    from ._textwrap import TextWrapper
+
+    text = text.expandtabs()
+    wrapper = TextWrapper(
+        width,
+        initial_indent=initial_indent,
+        subsequent_indent=subsequent_indent,
+        replace_whitespace=False,
+    )
+    if not preserve_paragraphs:
+        return wrapper.fill(text)
+
+    p: list[tuple[int, bool, str]] = []
+    buf: list[str] = []
+    indent = None
+
+    def _flush_par() -> None:
+        if not buf:
+            return
+        if buf[0].strip() == "\b":
+            p.append((indent or 0, True, "\n".join(buf[1:])))
+        else:
+            p.append((indent or 0, False, " ".join(buf)))
+        del buf[:]
+
+    for line in text.splitlines():
+        if not line:
+            _flush_par()
+            indent = None
+        else:
+            if indent is None:
+                orig_len = term_len(line)
+                line = line.lstrip()
+                indent = orig_len - term_len(line)
+            buf.append(line)
+    _flush_par()
+
+    rv = []
+    for indent, raw, text in p:
+        with wrapper.extra_indent(" " * indent):
+            if raw:
+                rv.append(wrapper.indent_only(text))
+            else:
+                rv.append(wrapper.fill(text))
+
+    return "\n\n".join(rv)
+```
+
+### src/click/_compat.py::term_len (called by wrap_text; may need to change too)
+```python
+def term_len(x: str) -> int:
+    return len(strip_ansi(x))
+```
+
+### src/click/__init__.py (how the package exports names)
+```python
+"""
+Click is a simple Python module inspired by the stdlib optparse to make
+writing command line scripts fun. Unlike other modules, it's based
+around a simple API that does not come with too much magic and is
+composable.
+"""
+
+from __future__ import annotations
+
+from .core import Argument as Argument
+from .core import Command as Command
+from .core import CommandCollection as CommandCollection
+from .core import Context as Context
+from .core import Group as Group
+from .core import Option as Option
+from .core import Parameter as Parameter
+from .core import ParameterSource as ParameterSource
+from .decorators import argument as argument
+from .decorators import command as command
+from .decorators import confirmation_option as confirmation_option
+from .decorators import custom_version_option as custom_version_option
+from .decorators import group as group
+from .decorators import help_option as help_option
+from .decorators import make_pass_decorator as make_pass_decorator
+from .decorators import option as option
+from .decorators import pass_context as pass_context
+from .decorators import pass_obj as pass_obj
+from .decorators import password_option as password_option
+from .decorators import version_option as version_option
+from .exceptions import Abort as Abort
+from .exceptions import BadArgumentUsage as BadArgumentUsage
+from .exceptions import BadOptionUsage as BadOptionUsage
+from .exceptions import BadParameter as BadParameter
+from .exceptions import ClickException as ClickException
+from .exceptions import FileError as FileError
+from .exceptions import MissingParameter as MissingParameter
+from .exceptions import NoSuchCommand as NoSuchCommand
+from .exceptions import NoSuchOption as NoSuchOption
+from .exceptions import UsageError as UsageError
+from .formatting import HelpFormatter as HelpFormatter
+from .formatting import wrap_text as wrap_text
+from .globals import get_current_context as get_current_context
+from .termui import clear as clear
+from .termui import confirm as confirm
+from .termui import echo_via_pager as echo_via_pager
+from .termui import edit as edit
+from .termui import get_pager_file as get_pager_file
+from .termui import getchar as getchar
+from .termui import launch as launch
+from .termui import pause as pause
+from .termui import progressbar as progressbar
+from .termui import prompt as prompt
+from .termui import secho as secho
+from .termui import style as style
+from .termui import unstyle as unstyle
+from .types import BOOL as BOOL
+from .types import Choice as Choice
+from .types import DateTime as DateTime
+from .types import File as File
+from .types import FLOAT as FLOAT
+from .types import FloatRange as FloatRange
+from .types import INT as INT
+from .types import IntRange as IntRange
+from .types import ParamType as ParamType
+from .types import Path as Path
+from .types import STRING as STRING
+from .types import Tuple as Tuple
+from .types import UNPROCESSED as UNPROCESSED
+from .types import UUID as UUID
+from .utils import echo as echo
+from .utils
+```
+</anchor_source>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.core`: Argument, Command, CommandCollection, Context, F, Group, Option, Parameter, ParameterSource, V, augment_usage_errors, batch, iter_params_for_processing.
+Importable from `click.formatting`: FORCED_WIDTH, HelpFormatter, iter_rows, join_options, measure_table, wrap_text.
+NOT importable from `click` top level: F (use click.core.F), V (use click.core.V), augment_usage_errors (use click.core.augment_usage_errors), batch (use click.core.batch), iter_params_for_processing (use click.core.iter_params_for_processing), FORCED_WIDTH (use click.formatting.FORCED_WIDTH), iter_rows (use click.formatting.iter_rows), join_options (use click.formatting.join_options), measure_table (use click.formatting.measure_table).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<previous>
+from click import wrap_text
+
+result = []
+for item in items:
+    wrapped = wrap_text(
+        item,
+        width=width,
+        initial_indent=bullet + ' ' * (indent - 1),
+        subsequent_indent=' ' * (len(bullet) + indent - 1)
+    )
+    result.append(wrapped)
+return '\n'.join(result)
+</previous>
+
+<feedback>
+Your implementation (in <previous>) fails these public examples (input, expected, actual). Fix it:
+- R2-normal-1 (rule R2): input {'type': 'call', 'setup': "items = ['a long item']\nbullet = '-'\nindent = 2\nwidth = 10", 'expr': 'click.format_help_list(items, bullet=bullet, indent=indent, width=width)'}; expected '- a long\n-  item'; actual: AssertionError: expected '- a long\n-  item', got '- a long\n  item'
+assert '- a long\n  item' == '- a long\n-  item'
+  
+    - a long
+  - -  item
+  ? -
+  +   item
+  expected (whitespace shown): -·a·long↵-··item
+  actual   (whitespace shown): -·a·long↵··item
+  first difference at index 9: expected '-', got ' ' (lengths 16 and 15)
+</feedback>
+
+Answer with one JSON object that matches the response schema. Nothing else.

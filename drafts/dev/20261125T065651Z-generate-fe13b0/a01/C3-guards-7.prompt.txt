@@ -1,0 +1,106 @@
+[system]
+You write guard cases: existing behaviour of a Python library that must NOT change when <idea> is implemented.
+
+Write 2-3 cases, kind 'guard', that use only EXISTING public API (names in <api_facts>; never the new names in <api>), each pinning current behaviour of the names in <changed> without the new feature. Expected results must be exactly what the library returns today; prefer simple, certain behaviour. Same case format as <example>.
+
+[user]
+<idea>
+{
+ "name": "echo-encoding",
+ "title": "Add encoding parameter to click.echo",
+ "behaviour": "The `echo` function will accept an `encoding` parameter to encode `str` messages into `bytes` before writing.",
+ "new_names": [
+  "click.echo(encoding=)"
+ ],
+ "changed_names": [
+  "click.echo"
+ ],
+ "anchors": [
+  "src/click/utils.py::echo"
+ ],
+ "rule_sketch": [
+  "1. If `encoding` is not `None` and `out` is not `bytes` or `bytearray`, `out` is encoded using `encoding`.",
+  "2. If `out` is `bytes`, `strip_ansi` is not applied."
+ ],
+ "estimated_changed_lines": 10,
+ "tags": {
+  "task_type": "change",
+  "area": "termui",
+  "rule_kind": "parsing",
+  "api_surface": "new-parameter",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.echo",
+  "kind": "function",
+  "signature": "def echo(message: object = None, file: t.IO[t.Any] | None = None, nl: bool = True, err: bool = False, color: bool | None = None, encoding: str | None = None) -> None",
+  "summary": "Print a message and newline to stdout or a file, with an optional encoding for string messages."
+ }
+]
+</api>
+
+<changed>
+[
+ "click.echo"
+]
+</changed>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.termui`: V, clear, confirm, echo_via_pager, edit, get_pager_file, getchar, hidden_prompt_func, launch, pause, progressbar, prompt, raw_terminal, secho, style, unstyle, visible_prompt_func.
+Importable from `click.utils`: R, echo, format_filename, get_app_dir, make_str, open_file.
+NOT importable from `click` top level: V (use click.termui.V), hidden_prompt_func (use click.termui.hidden_prompt_func), raw_terminal (use click.termui.raw_terminal), visible_prompt_func (use click.termui.visible_prompt_func), R (use click.utils.R), make_str (use click.utils.make_str).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<style_examples>
+# from tests/test_termui.py
+def test_editor_env_passed_through():
+    with patch("subprocess.Popen") as mock_popen:
+        mock_popen.return_value.wait.return_value = 0
+        Editor(editor="vi", env={"MY_VAR": "1"}).edit_files(["f.txt"])
+
+        env = mock_popen.call_args[1].get("env")
+        assert env is not None
+        assert env["MY_VAR"] == "1"
+
+# from tests/test_utils/test_echo.py
+def test_echo_custom_file():
+    f = StringIO()
+    click.echo("hello", file=f)
+    assert f.getvalue() == "hello\n"
+
+    b = BytesIO()
+    click.echo(b"", b)
+    assert b.getvalue() == b"\n"
+</style_examples>
+
+<example>
+{
+ "cases": [
+  {
+   "kind": "guard",
+   "type": "call",
+   "setup": "t = click.Range(0, 10)",
+   "expr": "t.convert('7', None, None)",
+   "expect": {
+    "value": "7"
+   },
+   "why": "without the new parameter Range behaves as before"
+  }
+ ]
+}
+</example>
+
+<error>
+Your previous answer was rejected by automatic checks. Fix exactly these problems and answer again:
+- case G-guard-1: a call case needs exactly one of expect.value or expect.raises
+- case G-guard-2: a call case needs exactly one of expect.value or expect.raises
+</error>
+
+Answer with one JSON object that matches the response schema. Nothing else.

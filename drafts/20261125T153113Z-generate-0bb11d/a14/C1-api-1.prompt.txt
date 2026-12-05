@@ -1,0 +1,87 @@
+[system]
+You write the exact public API of a planned change to a Python library.
+
+For every new or changed public name of <idea>, give one item:
+- name: the importable dotted path (see <api_facts> for where existing names live);
+- kind: function, method, class, parameter (a new parameter of an existing function/method) or attribute;
+- signature: one Python line, 'def name(...) -> T' or 'class Name(Base)'. For a new parameter, give the FULL new signature of the existing function, copied from <anchors> with the new parameter added (with its default);
+- summary: one short sentence.
+
+<example> shows the format for a different task.
+
+[user]
+<idea>
+{
+ "name": "runner-assert-output",
+ "title": "Add CliRunner.run_and_assert",
+ "behaviour": "CliRunner.run_and_assert(cmd, expected=None, stream='stdout', exit_code=None) invokes a command and asserts its output and exit code.",
+ "new_names": [
+  "click.testing.CliRunner.run_and_assert"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/testing.py::CliRunner.__init__"
+ ],
+ "rule_sketch": [
+  "If expected is provided and stream is 'stdout', it must match result.stdout.",
+  "If exit_code is provided, it must match result.exit_code."
+ ],
+ "estimated_changed_lines": 15,
+ "tags": {
+  "task_type": "feature",
+  "area": "testing",
+  "rule_kind": "cross-parameter",
+  "api_surface": "new-function",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<anchors>
+### src/click/testing.py::CliRunner.__init__
+```python
+    def __init__(
+        self,
+        charset: str = "utf-8",
+        env: cabc.Mapping[str, str | None] | None = None,
+        echo_stdin: bool = False,
+        catch_exceptions: bool = True,
+        capture: CaptureMode = "sys",
+    ) -> None:
+        if capture not in {"sys", "fd"}:
+            raise ValueError(
+                f"capture={capture!r} is not valid. Choose from 'sys' or 'fd'."
+            )
+        if capture == "fd" and sys.platform == "win32":
+            raise ValueError(
+                f"capture={capture!r} is not supported on Windows. Use 'sys'."
+            )
+        self.charset = charset
+        self.env = env or {}
+        self.echo_stdin = echo_stdin
+        self.catch_exceptions = catch_exceptions
+        self.capture = capture
+```
+</anchors>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.testing`: BytesIOCopy, CliRunner, EchoingStdin, ExceptionInfo, Result, StreamMixer, make_input_stream.
+NOT importable from `click` top level: BytesIOCopy (use click.testing.BytesIOCopy), CliRunner (use click.testing.CliRunner), EchoingStdin (use click.testing.EchoingStdin), ExceptionInfo (use click.testing.ExceptionInfo), Result (use click.testing.Result), StreamMixer (use click.testing.StreamMixer), make_input_stream (use click.testing.make_input_stream).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "items": [
+  {
+   "name": "click.types.Range",
+   "kind": "parameter",
+   "signature": "def __init__(self, min: int | None = None, max: int | None = None, min_open: bool = False, max_open: bool = False, clamp: bool = False, step: int | None = None) -> None",
+   "summary": "step: only values min + k*step are accepted"
+  }
+ ]
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

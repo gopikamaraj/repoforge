@@ -1,0 +1,48 @@
+[system]
+You write plausible WRONG implementations of a feature contract, to prove that its tests catch real
+mistakes. You see the contract and a correct reference patch. Write exactly 3 wrong patches.
+
+Requirements:
+- Each wrong patch violates EXACTLY ONE named rule (breaks_rule) in a subtle, realistic way that a careless
+  engineer could make (an off-by-one, a wrong precedence, a missing case, a slightly different message).
+  Everything else must still behave like the reference.
+- The 3 patches should break different rules where the contract has more than one rule.
+- Each patch is a list of edits applied ON TOP OF the reference patch (same edit operations as an
+  implementer: replace_symbol, insert_after_symbol, replace_text, create_file).
+- The code must still import and run; do not break unrelated behaviour.
+
+[user]
+<contract>
+{
+ "title": "Parse string arguments in CliRunner.invoke with comment stripping enabled",
+ "task_type": "change",
+ "instruction": "# Parse string arguments in CliRunner.invoke with comment stripping enabled\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\nWhen testing CLI commands with `CliRunner.invoke`, it is often desirable to format long command strings across multiple lines with inline comments explaining each flag (for instance in documentation examples or complex integration test suites). Previously, `CliRunner.invoke` split string arguments using `shlex.split(args)` with the default `comments=False`, causing unquoted `#` characters and all subsequent comment text to be passed to the command as literal positional arguments and resulting in unexpected argument errors. Enabling comment parsing (`comments=True`) ensures that unquoted `#` characters and any trailing text up to the end of the line are ignored as comments, while `#` inside quotes remains preserved as literal argument values.\n\n```python\nrunner = CliRunner()\nresult = runner.invoke(cli, \"\"\"\n    --batch-size 64  # process in small batches\n    --tag '#release' # preserve quoted hash\n    input.txt        # target file\n\"\"\")\n```\n\n## Public API\n\nIn `click.testing.CliRunner.invoke`:\n\n```python\ndef invoke(\n    self,\n    cli: Command,\n    args: str | cabc.Sequence[str] | None = None,\n    input: str | bytes | t.IO[t.Any] | None = None,\n    env: cabc.Mapping[str, str | None] | None = None,\n    catch_exceptions: bool | None = None,\n    color: bool = False,\n    **extra: t.Any,\n) -> Result:\n    ...\n```\n\nWhen `args` is a `str`, argument parsing now tokenizes the string with comment stripping enabled (`shlex.split(args, comments=True)`).\n\n## Rules\n\n- **R1.** When `args` is passed as a `str` to `CliRunner.invoke(cli, args=...)`, it must be tokenized using `shlex.split(args, comments=True)` so that any unquoted `#` character and the remainder of its line (up to a newline character `\\n` or the end of the string) are stripped as comments, while `#` enclosed in single (`'`) or double (`\"`) quotes is retained as literal content within the token.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "parsing",
+   "text": "When `args` is passed as a `str` to `CliRunner.invoke(cli, args=...)`, it must be tokenized using `shlex.split(args, comments=True)` so that any unquoted `#` character and the remainder of its line (up to a newline character `\\n` or the end of the string) are stripped as comments, while `#` enclosed in single (`'`) or double (`\"`) quotes is retained as literal content within the token."
+  }
+ ],
+ "api_sketch": "In `click.testing.CliRunner.invoke`:\n\n```python\ndef invoke(\n    self,\n    cli: Command,\n    args: str | cabc.Sequence[str] | None = None,\n    input: str | bytes | t.IO[t.Any] | None = None,\n    env: cabc.Mapping[str, str | None] | None = None,\n    catch_exceptions: bool | None = None,\n    color: bool = False,\n    **extra: t.Any,\n) -> Result:\n    ...\n```\n\nWhen `args` is a `str`, argument parsing now tokenizes the string with comment stripping enabled (`shlex.split(args, comments=True)`)."
+}
+</contract>
+
+<reference_patch>
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..9dc6a60 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -675,7 +675,7 @@ class CliRunner:
+             exit_code = 0
+ 
+             if isinstance(args, str):
+-                args = shlex.split(args)
++                args = shlex.split(args, comments=True)
+ 
+             try:
+                 prog_name = extra.pop("prog_name")
+
+</reference_patch>
+
+Answer with one JSON object matching the response schema. No prose outside it.

@@ -1,0 +1,127 @@
+{
+ "id": "0f71fe77",
+ "set": "E1",
+ "spec": "specs/click/replay/0f71fe77.ir.yaml",
+ "commit": "0f71fe771ceefd5715b3b375c9b2e3a701c0648e",
+ "parent": "c943271a269e6941fcc51e3506ead074b9dda6be",
+ "truth": {
+  "binding": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Parameter.__init__",
+    "kind": "edit",
+    "lines": [
+     2198
+    ],
+    "code": [
+     "self._default_explicit: bool = default is not UNSET"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/core.py",
+    "qualname": "Parameter.handle_parse_result",
+    "kind": "edit",
+    "lines": [
+     2620,
+     2621,
+     2625,
+     2626,
+     2627,
+     2628
+    ],
+    "code": [
+     "if (",
+     "self.expose_value",
+     "and (self.name not in ctx.params or ctx.params[self.name] is UNSET)",
+     "):",
+     "ctx.params[self.name] = value",
+     "if self.expose_value:",
+     "_win = (_slot_value is UNSET or _slot_source is None) or source < _slot_source or (source == _slot_source and not (source == ParameterSource.DEFAULT and _slot_explicit and not self._default_explicit))",
+     "if _win:",
+     "ctx.set_parameter_source(self.name, source)",
+     "ctx.__dict__.setdefault(\"_param_default_explicit\", {})[self.name] = self._default_explicit",
+     "elif _slot_source is not None:",
+     "ctx.set_parameter_source(self.name, _slot_source)"
+    ],
+    "imports_only": false
+   }
+  ],
+  "upstream": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Context.__init__",
+    "kind": "edit",
+    "lines": [
+     457
+    ],
+    "code": [
+     "self._param_default_explicit: dict[str, bool] = {}"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/core.py",
+    "qualname": "Parameter.__init__",
+    "kind": "edit",
+    "lines": [
+     2198
+    ],
+    "code": [
+     "self._default_explicit: bool = default is not UNSET"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/core.py",
+    "qualname": "Parameter.handle_parse_result",
+    "kind": "edit",
+    "lines": [
+     2587,
+     2620,
+     2621,
+     2625,
+     2626,
+     2627,
+     2628
+    ],
+    "code": [
+     "ctx.set_parameter_source(self.name, source)",
+     "if (",
+     "self.expose_value",
+     "and (self.name not in ctx.params or ctx.params[self.name] is UNSET)",
+     "):",
+     "ctx.params[self.name] = value",
+     "slot_empty = existing_value is UNSET",
+     "more_explicit = existing_source is not None and source < existing_source",
+     "same_source = existing_source is not None and source == existing_source",
+     "auto_would_downgrade_explicit = (",
+     "same_source",
+     "and source == ParameterSource.DEFAULT",
+     "and existing_default_explicit",
+     "and not self._default_explicit",
+     ")",
+     "is_winner = (",
+     "slot_empty",
+     "or more_explicit",
+     "or (same_source and not auto_would_downgrade_explicit)",
+     "if is_winner:",
+     "if self.expose_value:",
+     "ctx._param_default_explicit[self.name] = self._default_explicit",
+     "elif existing_source is None:"
+    ],
+    "imports_only": false
+   }
+  ]
+ },
+ "binding": {
+  "rung": "deterministic",
+  "tried": 1,
+  "units": [
+   "merge:arbitration"
+  ],
+  "unresolved": [],
+  "patch": "diff --git a/src/click/core.py b/src/click/core.py\nindex c5cab15..32c4e07 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2195,6 +2195,7 @@ class Parameter(ABC):\n         self.multiple = multiple\n         self.expose_value = expose_value\n         self.default: t.Any | t.Callable[[], t.Any] | None = default\n+        self._default_explicit: bool = default is not UNSET\n         self.is_eager = is_eager\n         self.metavar = metavar\n         self.envvar = envvar\n@@ -2581,6 +2582,9 @@ class Parameter(ABC):\n \n         :meta private:\n         \"\"\"\n+        _slot_value = ctx.params.get(self.name, UNSET)\n+        _slot_source = ctx.get_parameter_source(self.name)\n+        _slot_explicit = ctx.__dict__.setdefault(\"_param_default_explicit\", {}).get(self.name, False)\n         with augment_usage_errors(ctx, param=self):\n             value, source = self.consume_value(ctx, opts)\n \n@@ -2617,14 +2621,15 @@ class Parameter(ABC):\n                 value = UNSET\n \n         # Add parameter's value to the context.\n-        if (\n-            self.expose_value\n-            # We skip adding the value if it was previously set by another parameter\n-            # targeting the same variable name. This prevents parameters competing for\n-            # the same name to override each other.\n-            and (self.name not in ctx.params or ctx.params[self.name] is UNSET)\n-        ):\n-            ctx.params[self.name] = value\n+        if self.expose_value:\n+            _win = (_slot_value is UNSET or _slot_source is None) or source < _slot_source or (source == _slot_source and not (source == ParameterSource.DEFAULT and _slot_explicit and not self._default_explicit))\n+\n+            if _win:\n+                ctx.set_parameter_source(self.name, source)\n+                ctx.params[self.name] = value\n+                ctx.__dict__.setdefault(\"_param_default_explicit\", {})[self.name] = self._default_explicit\n+            elif _slot_source is not None:\n+                ctx.set_parameter_source(self.name, _slot_source)\n \n         return value, args\n \n"
+ },
+ "upstream_diff": "diff --git a/CHANGES.rst b/CHANGES.rst\nindex 1b8ae19..34353a4 100644\n--- a/CHANGES.rst\n+++ b/CHANGES.rst\n@@ -57,6 +57,14 @@ Unreleased\n     ``hide_input=True`` fails validation, instead of always showing a\n     generic message. Built-in type messages mask the input value.\n     :issue:`2809` :pr:`3256`\n+-   Fix feature switch groups (several ``flag_value`` options sharing one\n+    parameter name) silently dropping an explicit ``default`` when a sibling\n+    option without an explicit default was declared first. Arbitration is now\n+    source-aware: a more explicit :class:`ParameterSource` always wins, and\n+    within ``ParameterSource.DEFAULT``, an option that received an explicit\n+    ``default=`` keyword wins over a sibling whose default was auto-derived.\n+    The 8.3.x first-wins fallback for remaining ties was reverted to the\n+    pre-8.3.x last-wins fallback. :issue:`3403` :pr:`3404`\n \n Version 8.3.3\n -------------\ndiff --git a/src/click/core.py b/src/click/core.py\nindex c5cab15..62f3ce0 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -454,6 +454,12 @@ class Context:\n         self._close_callbacks: list[t.Callable[[], t.Any]] = []\n         self._depth = 0\n         self._parameter_source: dict[str, ParameterSource] = {}\n+        # Tracks whether the option that currently owns each parameter slot in\n+        # :attr:`params` had its ``default`` set explicitly by the user. Used\n+        # to tie-break feature-switch groups where multiple options share a\n+        # parameter name and both fall back to their default value.\n+        # Refs: https://github.com/pallets/click/issues/3403\n+        self._param_default_explicit: dict[str, bool] = {}\n         self._exit_stack = ExitStack()\n \n     @property\n@@ -2195,6 +2201,12 @@ class Parameter(ABC):\n         self.multiple = multiple\n         self.expose_value = expose_value\n         self.default: t.Any | t.Callable[[], t.Any] | None = default\n+        # Whether the user passed ``default`` explicitly to the constructor.\n+        # Captured before any auto-derived default (like ``False`` for boolean\n+        # flags in :class:`Option`) replaces the :data:`UNSET` sentinel, so it\n+        # remains ``False`` when the default was inferred rather than chosen.\n+        # Refs: https://github.com/pallets/click/issues/3403\n+        self._default_explicit: bool = default is not UNSET\n         self.is_eager = is_eager\n         self.metavar = metavar\n         self.envvar = envvar\n@@ -2581,11 +2593,17 @@ class Parameter(ABC):\n \n         :meta private:\n         \"\"\"\n+        # Capture the slot's existing state before we mutate\n+        # ``_parameter_source`` so the write decision below can compare our\n+        # incoming source against the source of the option that already wrote\n+        # the slot (if any).\n+        existing_value = ctx.params.get(self.name, UNSET)\n+        existing_source = ctx.get_parameter_source(self.name)\n+        existing_default_explicit = ctx._param_default_explicit.get(self.name, False)\n+\n         with augment_usage_errors(ctx, param=self):\n             value, source = self.consume_value(ctx, opts)\n \n-            ctx.set_parameter_source(self.name, source)\n-\n             # Display a deprecation warning if necessary.\n             if (\n                 self.deprecated\n@@ -2616,15 +2634,32 @@ class Parameter(ABC):\n                 # to UNSET, which will be interpreted as a missing value.\n                 value = UNSET\n \n-        # Add parameter's value to the context.\n-        if (\n-            self.expose_value\n-            # We skip adding the value if it was previously set by another parameter\n-            # targeting the same variable name. This prevents parameters competing for\n-            # the same name to override each other.\n-            and (self.name not in ctx.params or ctx.params[self.name] is UNSET)\n-        ):\n-            ctx.params[self.name] = value\n+        # Arbitrate the slot when several parameters target the same variable\n+        # name (feature-switch groups). See: https://github.com/pallets/click/issues/3403\n+        slot_empty = existing_value is UNSET\n+        more_explicit = existing_source is not None and source < existing_source\n+        same_source = existing_source is not None and source == existing_source\n+        auto_would_downgrade_explicit = (\n+            same_source\n+            and source == ParameterSource.DEFAULT\n+            and existing_default_explicit\n+            and not self._default_explicit\n+        )\n+        is_winner = (\n+            slot_empty\n+            or more_explicit\n+            or (same_source and not auto_would_downgrade_explicit)\n+        )\n+\n+        if is_winner:\n+            ctx.set_parameter_source(self.name, source)\n+            if self.expose_value:\n+                ctx.params[self.name] = value\n+                ctx._param_default_explicit[self.name] = self._default_explicit\n+        elif existing_source is None:\n+            # Nothing has claimed the slot yet. Record at least our source so downstream\n+            # lookups don't return ``None``.\n+            ctx.set_parameter_source(self.name, source)\n \n         return value, args\n \n"
+}

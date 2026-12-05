@@ -1,0 +1,33 @@
+# Phase 2 Stage 7 dev spec for click 28082793 (a Phase 1 held-out commit, opened in Phase 1 Stage 8, so dev).
+# Written from the commit message and its CHANGES entry; it is the motivating commit of the callable_default
+# extension. Provenance: human-authored (this session).
+# Read: "A callable default value can customize its help text by overriding __str__ instead of always showing
+# (dynamic)." A function default keeps showing (dynamic).
+schema_version: repoforge-ir/1
+id: d-28082793
+kind: change
+title: A callable default object shows its own string in help
+summary: When an option's default is a callable object that defines __str__, a shown default renders that string
+  instead of (dynamic). A plain function default still renders as (dynamic).
+provenance: human-authored
+repo: {adapter: click, commit: 280827938a505b2a380ee96b16d2f431605bad83, tag: ""}
+target: {repo: click, version: 8.0.4}
+command:
+  name: cli
+  params:
+    - {name: user, decls: ["--user"], attrs: {show_default: true, help: The user.}}
+    - {name: when, decls: ["--when"], attrs: {show_default: true, help: The time.}}
+ops:
+  - {id: user_cli, op: read_source, param: user, source: cli}
+  - {id: user_cfg, op: read_source, param: user, source: config}
+  - {id: user_def, op: read_source, param: user, source: default}
+  - {id: user_call, op: extension, ext: callable_default, param: user,
+     args: {form: object, returns: alice, text: current user, help_object: str}}
+  - {id: when_cli, op: read_source, param: when, source: cli}
+  - {id: when_cfg, op: read_source, param: when, source: config}
+  - {id: when_def, op: read_source, param: when, source: default}
+  - {id: when_call, op: extension, ext: callable_default, param: when, args: {form: function, returns: now, help_object: str}}
+  - {id: help_names, op: help_fragment, slot: names}
+  - {id: help_text, op: help_fragment, slot: help}
+  - {id: help_default, op: help_fragment, slot: extra, key: default, template: "default: {value}"}
+unexpressed: []

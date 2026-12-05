@@ -1,0 +1,56 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..afdbb25 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -59,6 +59,7 @@ from .types import DateTime as DateTime
+ from .types import File as File
+ from .types import FLOAT as FLOAT
+ from .types import FloatRange as FloatRange
++from .types import Identifier as Identifier
+ from .types import INT as INT
+ from .types import IntRange as IntRange
+ from .types import ParamType as ParamType
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..8a949e9 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -11,6 +11,7 @@ import uuid
+ from datetime import datetime
+ from gettext import gettext as _
+ from gettext import ngettext
++import re
+ 
+ from ._compat import _get_argv_encoding
+ from ._compat import open_stream
+@@ -590,6 +591,31 @@ class DateTime(ParamType[datetime]):
+         return "DateTime"
+ 
+ 
++class Identifier(ParamType[str]):
++    """A parameter type that does the following: accept only values from a fixed set.
++
++    .. versionadded:: 8.6
++    """
++
++    name = 'identifier'
++
++    def __init__(self) -> None:
++        pass
++
++    def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
++        return 'IDENTIFIER'
++
++    def convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> str:
++        result = value
++
++        if result not in ('red', 'green', 'blue'):
++            self.fail(_('{value} is not an allowed value.').format(value=str(value)), param, ctx)
++        return result
++
++    def __repr__(self) -> str:
++        return 'Identifier'
++
++
+ class _NumberParamTypeBase(
+     ParamType[_ValueT_co], t.Generic[_ValueT_contra, _ValueT_co]
+ ):

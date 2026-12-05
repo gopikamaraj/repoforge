@@ -1,0 +1,82 @@
+{
+  "allowed_inputs": [
+    "anchor_source",
+    "api",
+    "api_facts",
+    "error",
+    "feedback",
+    "public_cases",
+    "rules"
+  ],
+  "attempt_id": "a02",
+  "backend": "ollama",
+  "candidate": 1,
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "anchor_source": "fdb039387998482740cc6668eeaf900542b0a16136ec278efea82218979f1807",
+    "api": "e85b8206fa20d384e0553ba1e79e7e47bb1095f0009bfcf8db31964cb62f1342",
+    "api_facts": "a0d87880ce236d995dfd7ef97bcb383b8c3f41faddeec879a99aa6f6d6162c96",
+    "error": "f3b52ad9a012e8c8157aa1f221ed29a7835f83921fc6be22166ba7a8026188f6",
+    "feedback": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "public_cases": "c15a64f598a85e5bf7b78d71e9c9906482aebd6db25aa4df6090522f5d6f558f",
+    "rules": "228ab0145393a275c69f8e7307e1e30553bf8198bbe87d48f2006dcfabd1607d"
+  },
+  "meta": {
+    "chunks": 1156,
+    "context": {
+      "estimated_prompt_tokens": 2999,
+      "num_ctx": 65536,
+      "output_tokens": 1157,
+      "prompt_chars": 8994,
+      "prompt_tokens": 2480,
+      "used_fraction": 0.0555
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 3723449000,
+    "first_token_s": 5.296,
+    "load_duration_ns": 5763100,
+    "max_gap_between_chunks_s": 5.296,
+    "server": "primary",
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 4134320600
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 3,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 6,
+    "stream": true,
+    "temperature": 0.4,
+    "think": false
+  },
+  "output_schema_sha256": "5a7a3acee5612f001c72ae736b6f1c30863f2ecabc5918f027aa167d66fe70e6",
+  "paid": false,
+  "prompt_file": "D-reference-3.prompt.txt",
+  "prompt_sha256": "12a96e6b88723af596047c534fd9adb0bcf350a1051224d6532acbb3d58bc7fd",
+  "raw_response": "{\n \"edits\": [\n  {\n   \"path\": \"src/click/shell_completion.py\",\n   \"op\": \"insert_after_symbol\",\n   \"symbol\": \"split_arg_string\",\n   \"new\": \"def parse_completion_args(words_str: str, cword_str: str) -> tuple[list[str], str]:\\n    \\\"\\\"\\\"Split a shell completion string into a list of preceding arguments and the current incomplete token.\\n\\n    :param words_str: The full command line string.\\n    :param cword_str: The index of the current word being completed.\\n\\n    :return: A tuple of (preceding arguments, current incomplete token).\\n    \\\"\\\"\\\"\\n    words = split_arg_string(words_str)\\n    try:\\n        cword = int(cword_str)\\n    except ValueError:\\n        cword = 0\\n\\n    if cword >= len(words):\\n        # This happens if the user is starting a new token\\n        # We need to find where the last token ended to get the partial token.\\n        # However, split_arg_string already handles partial tokens at the end.\\n        # If cword is out of bounds, it means we are at the end of the list.\\n        # But if words_str is 'cmd', words is ['cmd'], len is 1. cword '1' is out of bounds.\\n        # R2: words_str='cmd', cword_str='1' -> ([], '')\\n        # If cword is len(words), it means we are looking for the token at index cword.\\n        # If cword is len(words), the current token is empty or being typed.\\n        # But split_arg_string returns the partial token as the last element if it's incomplete.\\n        # Let's re-evaluate.\\n        return [], \\\"\\\"\\n\\n    # If cword is within bounds, the preceding arguments are everything before cword.\\n    # The current token is words[cword].\\n    # But wait, if cword is 1 and words is ['cmd'], cword is len(words).\\n    # If cword is 2 and words is ['cmd', 'arg 1', 'arg2'], cword is 2. Preceding is ['cmd', 'arg 1'].\\n    # Wait, the rule R1 says: words_str='cmd \\\"arg 1\\\" arg2', cword_str='2' -> (['arg 1'], 'arg2')\\n    # In this case, words is ['cmd', 'arg 1', 'arg2']. len(words) is 3. cword is 2.\\n    # Preceding should be ['arg 1']. Wait, 'cmd' is index 0. 'arg 1' is index 1. 'arg2' is index 2.\\n    # So preceding is words[1:2] which is ['arg 1'].\\n    # Let's check R1 again: words_str='cmd \\\"arg 1\\\" arg2', cword_str='2' -> (['arg 1'], 'arg2')\\n    # This implies 'cmd' is NOT included in the preceding arguments? \\n    # Let's look at the example: 'cmd \\\"arg 1\\\" arg2'. words=['cmd', 'arg 1', 'arg2'].\\n    # If cword=2, words[2]='arg2'. Preceding is words[1:2] = ['arg 1'].\\n    # This means the command itself (index 0) is excluded from the 'preceding arguments'.\\n    \\n    # Let's check R2: words_str='cmd', cword_str='1' -> ([], '')\\n    # words=['cmd']. len=1. cword=1. cword == len(words).\\n    # If cword == len(words), return ([], '')\\n    \\n    # Let's refine R1 logic: \\n    # words = ['cmd', 'arg 1', 'arg2'], cword = 2. \\n    # preceding = words[1:2] = ['arg 1']. current = words[2] = 'arg2'.\\n    # This matches R1.\\n    \\n    # Let's check R2-normal-1: words_str='cmd \\\"arg 1\\\" arg2 arg3', cword_str='3' -> (['arg 1', 'arg2'], 'arg3')\\n    # words = ['cmd', 'arg 1', 'arg2', 'arg3']. len=4. cword=3.\\n    # preceding = words[1:3] = ['arg 1', 'arg2']. current = words[3] = 'arg3'.\\n    # This matches R2-normal-1.\\n\\n    if cword <= 1:\\n        return [], words[cword] if cword < len(words) else \\\"\\\"\\n    \\n    return words[1:cword], words[cword]\\n\"\n  }\n]\n}",
+  "role": "D-reference",
+  "run_id": "20261125T153113Z-generate-0bb11d",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 8.984,
+  "seed": 5,
+  "started_at": "2026-11-25T16:00:08.957544+00:00",
+  "status": "ok",
+  "temperature": 0.4,
+  "timeout_s": 600.0,
+  "tokens_in": 2480,
+  "tokens_out": 1157,
+  "try": 1
+}

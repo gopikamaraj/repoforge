@@ -1,0 +1,153 @@
+# Step 3 preflight (2026-11-24T18:25:09Z, Git Bash on Windows)
+
+$ harbor --version
+0.25.0
+[exit 0]
+
+$ uv --version
+uv 0.13.1 (62faed335 2026-10-13 x86_64-pc-windows-msvc)
+[exit 0]
+
+$ docker version --format {{.Server.Version}}
+28.5.1
+[exit 0]
+
+$ docker info --format {{.ServerVersion}}/{{.OperatingSystem}}
+28.5.1/Docker Desktop
+[exit 0]
+
+$ git --version
+git version 2.46.0.windows.1
+[exit 0]
+
+$ python --version
+Python 3.12.7
+[exit 0]
+
+$ .venv/Scripts/python.exe --version
+Python 3.12.7
+[exit 0]
+
+$ claude --version
+2.1.322 (Claude Code)
+[exit 0]
+
+# Drafting backends (2026-11-24T18:27:34Z)
+
+$ curl -s -m 10 http://localhost:11434/api/version
+[curl exit 7: connection refused; no Ollama server listening]
+
+$ curl -s -m 5 http://127.0.0.1:11434/api/version
+[curl exit 7: connection refused]
+
+ollama binary on PATH: no (PATH lists C:\Users\<user>\AppData\Local\Programs\Ollama, but that directory does not exist)
+OLLAMA_BASE_URL set: no (default http://localhost:11434)
+REPOFORGE_OLLAMA_MODEL set: no
+REPOFORGE_GEMINI_MODEL set: no
+GEMINI_API_KEY set: no
+
+Result: Ollama is not reachable. Per STEP3_PROMPT §0.1, stopped and reported to the user; no Gemini call made.
+
+# Note (2026-11-25): STEP3_PROMPT was revised after the check above. Ollama now runs on a separate AI PC
+# reached through a Cloudflare tunnel, configured in .env (git-ignored). The record of that check, made
+# with `repoforge config check`, is added below once .env is filled in.
+
+# repoforge config check (2026-11-24T18:52:36Z); redacted by the command itself
+
+$ repoforge config check
+RepoForge drafting configuration (secret values are never printed)
+  .env file : .env (found)
+  chain     : ollama -> gemini   (REPOFORGE_DRAFTER from .env)
+  budget    : paid backends $10.00 total, $1.00 per attempt (from .env / .env)
+  network   : checked (metadata endpoints only, no generation call)
+
+ollama (in chain, free)
+  configured : yes
+    OLLAMA_BASE_URL                  https://host#b90abf28   [.env]
+    REPOFORGE_OLLAMA_MODEL           gemma4:12b   [.env]
+    OLLAMA_CF_ACCESS_CLIENT_ID       missing   [default]
+    OLLAMA_CF_ACCESS_CLIENT_SECRET   missing   [default]
+    REPOFORGE_OLLAMA_TIMEOUT_S       600   [.env]
+  reachable  : yes - version 0.34.4 (1046 ms)
+  model      : gemma4:12b (exists: yes)
+    installed: ['bge-m3:latest', 'gemma4:12b', 'gemma4:26b', 'gpt-oss:20b', 'qllama/bge-reranker-v2-m3:latest', 'qwen2.5-coder:32b', 'qwen2.5:14b', 'qwen3-vl:latest', 'qwen3.8:27b']
+    name: gemma4:12b
+    digest: 4eb23ef187e2c5462566d6a1d3bbbc2f1346d0b4327cbb66d58fffbcc9b2b05c
+    size_bytes: 7556508396
+    parameter_size: 11.9B
+    quantization: Q4_K_M
+    context_length: 262144
+    family: gemma4
+    num_ctx_parameter: None
+
+gemini (in chain, paid)
+  configured : no (missing: GEMINI_API_KEY, REPOFORGE_GEMINI_MODEL)
+    GEMINI_API_KEY                   missing   [default]
+    REPOFORGE_GEMINI_MODEL           missing   [default]
+    REPOFORGE_GEMINI_TIMEOUT_S       300   [.env]
+  reachable  : not checked
+  model      : - (exists: not checked)
+
+anthropic (not in chain, paid)
+  configured : no (missing: ANTHROPIC_API_KEY, REPOFORGE_ANTHROPIC_MODEL)
+    ANTHROPIC_API_KEY                missing   [default]
+    REPOFORGE_ANTHROPIC_MODEL        missing   [default]
+    REPOFORGE_ANTHROPIC_TIMEOUT_S    300   [.env]
+  reachable  : not checked
+  model      : - (exists: not checked)
+
+replay (not in chain, free)
+  reachable  : not checked - no network; reads recorded responses (--replay-from at run time)
+
+chain ready: NO (every backend in the chain must be configured, reachable and have its model)
+[exit 1: chain not ready because gemini is not configured]
+
+
+=== 2026-11-25: after Gemini key + model choice, REPOFORGE_OLLAMA_MODEL=gemma4:26b ===
+$ repoforge config check
+RepoForge drafting configuration (secret values are never printed)
+  .env file : .env (found)
+  chain     : ollama -> gemini   (REPOFORGE_DRAFTER from .env)
+  budget    : paid backends $10.00 total, $1.00 per attempt (from .env / .env)
+  network   : checked (metadata endpoints only, no generation call)
+
+ollama (in chain, free)
+  configured : yes
+    OLLAMA_BASE_URL                  https://host#b90abf28   [.env]
+    REPOFORGE_OLLAMA_MODEL           gemma4:26b   [.env]
+    OLLAMA_CF_ACCESS_CLIENT_ID       missing   [default]
+    OLLAMA_CF_ACCESS_CLIENT_SECRET   missing   [default]
+    REPOFORGE_OLLAMA_TIMEOUT_S       600   [.env]
+  reachable  : yes - version 0.34.4 (1016 ms)
+  model      : gemma4:26b (exists: yes)
+    installed: ['bge-m3:latest', 'gemma4:12b', 'gemma4:26b', 'gpt-oss:20b', 'qllama/bge-reranker-v2-m3:latest', 'qwen2.5-coder:32b', 'qwen2.5:14b', 'qwen3-vl:latest', 'qwen3.8:27b']
+    name: gemma4:26b
+    digest: 08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68
+    size_bytes: 18604148513
+    parameter_size: 25.2B
+    quantization: Q4_K_M
+    context_length: 262144
+    family: gemma4
+    num_ctx_parameter: None
+
+gemini (in chain, paid)
+  configured : yes
+    GEMINI_API_KEY                   set   [.env]
+    REPOFORGE_GEMINI_MODEL           gemini-3.8-flash   [.env]
+    REPOFORGE_GEMINI_TIMEOUT_S       300   [.env]
+  reachable  : yes - model list: 65 models
+  model      : gemini-3.8-flash (exists: yes)
+
+anthropic (not in chain, paid)
+  configured : no (missing: ANTHROPIC_API_KEY, REPOFORGE_ANTHROPIC_MODEL)
+    ANTHROPIC_API_KEY                missing   [default]
+    REPOFORGE_ANTHROPIC_MODEL        missing   [default]
+    REPOFORGE_ANTHROPIC_TIMEOUT_S    300   [.env]
+  reachable  : not checked
+  model      : - (exists: not checked)
+
+replay (not in chain, free)
+  reachable  : not checked - no network; reads recorded responses (--replay-from at run time)
+
+chain ready: yes
+[exit 0: chain ready]

@@ -1,0 +1,65 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "feedback",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a01",
+  "backend": "ollama",
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "6302f617f925ff54fa33cc2548402aa86653dca8aabbda1dabc7f52eee32c76a",
+    "feedback": "7c64548e957ee382d160b342337040d81b671a6738370fea8cb25075106894d7",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "0ad3cf3fa7522ed085c4bf3f82dcb7abb1081cd9b8375191db9ef34df4962274"
+  },
+  "meta": {
+    "chunks": 1500,
+    "done_reason": "stop",
+    "eval_duration_ns": 4371310000,
+    "first_token_s": 0.703,
+    "load_duration_ns": 4858600,
+    "max_gap_between_chunks_s": 0.703,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 4574916300
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 2,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 0,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-2.prompt.txt",
+  "prompt_sha256": "6d1b4dac3a86a5fb2911954cb925cbc33a9414526e9ed49e4fee6c5d536f146d",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\nfrom typing import Callable\\n\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_existing_click_behavior_is_preserved():\\n    \\\"\\\"\\\"Ensure that standard click commands still work without the decorator.\\\"\\\"\\\"\\n    @click.command()\\n    def hello():\\n        click.echo(\\\"hello\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(hello)\\n    assert result.exit_code == 0\\n    assert result.output == \\\"hello\\\\n\\\"\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_ensure_state_aborts_when_provider_returns_false():\\n    \\\"\\\"\\\"R1: Command should abort if state_provider returns False.\\\"\\\"\\\"\\n    def provider(ctx):\\n        return False\\n\\n    @click.command()\\n    @click.ensure_state(provider)\\n    def my_command():\\n        click.echo(\\\"should not run\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(my_command)\\n    # click.Abort typically results in exit code 1\\n    assert result.exit_code != 0\\n\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_ensure_state_aborts_on_none_return_value():\\n    \\\"\\\"\\\"R1: If provider returns None (falsy), it should still abort.\\\"\\\"\\\"\\n    def provider(ctx):\\n        return None\\n\\n    @click.command()\\n    @click.ensure_state(provider)\\n    def my_command():\\n        click.echo(\\\"should not run\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(my_command)\\n    assert result.exit_code != 0\\n\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_ensure_state_executes_when_provider_returns_true():\\n    \\\"\\\"\\\"R2: Command should execute if state_provider returns True.\\\"\\\"\\\"\\n    def provider(ctx):\\n        return True\\n\\n    @click.command()\\n    @click.ensure_state(provider)\\n    def my_command():\\n        click.echo(\\\"success\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(my_command)\\n    assert result.exit_code == 0\\n    assert \\\"success\\\" in result.output\\n\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_ensure_state_executes_on_truthy_non_bool():\\n    \\\"\\\"\\\"R2: If provider returns a truthy value (not strictly True), it should execute.\\\"\\\"\\\"\\n    def provider(ctx):\\n        return 1\\n\\n    @click.command()\\n    @click.ensure_state(provider)\\n    def my_command():\\n        click.echo(\\\"success\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(my_command)\\n    assert result.exit_code == 0\\n    assert \\\"success\\\" in result.output\\n\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_ensure_state_interaction_with_context_access_on_failure():\\n    \\\"\\\"\\\"R1: Ensure the provider receives the context even when it results in an abort.\\\"\\\"\\\"\\n    context_accessed = False\\n\\n    def provider(ctx):\\n        nonlocal context_accessed\\n        context_accessed = ctx is not None\\n        return False\\n\\n    @click.command()\\n    @click.ensure_state(provider)\\n    def my_command():\\n        click.echo(\\\"run\\\")\\n\\n    runner = CliRunner()\\n    runner.invoke(my_command)\\n    assert context_accessed is True\\n\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_ensure_state_interaction_with_arguments_on_success():\\n    \\\"\\\"\\\"R2: Ensure command arguments are passed correctly when state is valid.\\\"\\\"\\\"\\n    def provider(ctx):\\n        return True\\n\\n    @click.command()\\n    @click.ensure_state(provider)\\n    @click.argument(\\\"name\\\")\\n    def greet(name):\\n        click.echo(f\\\"hello {name}\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(greet, [\\\"world\\\"])\\n    assert result.exit_code == 0\\n    assert \\\"hello world\\\" in result.output\\n\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_ensure_state_interaction_with_multiple_decorators():\\n    \\\"\\\"\\\"R1: Ensure it works when combined with other decorators like @click.option.\\\"\\\"\\\"\\n    def provider(ctx):\\n        return False\\n\\n    @click.command()\\n    @click.option(\\\"--flag\\\")\\n    @click.ensure_state(provider)\\n    def my_command(flag):\\n        click.echo(f\\\"flag: {flag}\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(my_command, [\\\"--flag\\\", \\\"val\\\"])\\n    assert result.exit_code != 0\\n\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_ensure_state_interaction_with_nested_groups():\\n    \\\"\\\"\\\"R2: Ensure it works within a command group.\\\"\\\"\\\"\\n    def provider(ctx):\\n        return True\\n\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    @cli.command()\\n    @click.ensure_state(provider)\\n    def sub():\\n        click.echo(\\\"sub\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cli, [\\\"sub\\\"])\\n    assert result.exit_code == 0\\n    assert \\\"sub\\\" in result.output\"\n}",
+  "role": "tests",
+  "run_id": "20261125T011653Z-generate-038b0c",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 5.062,
+  "seed": 0,
+  "started_at": "2026-11-25T01:17:03.539488+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1252,
+  "tokens_out": 1500,
+  "try": 1
+}

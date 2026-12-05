@@ -1,0 +1,120 @@
+{
+  "attempt_id": "a02",
+  "brief": {
+    "area_files": [
+      "src/click/decorators.py"
+    ],
+    "cell": {
+      "api_surface": "new-parameter",
+      "area": "decorators",
+      "rule_count": 1,
+      "rule_kind": "state",
+      "task_type": "change"
+    },
+    "constraints": [
+      "Task type 'change': an intentional change of existing behaviour, with guard tests that pin what must stay the same (guards pass both before and after the change).",
+      "API surface 'new-parameter': add one new keyword parameter to an existing public class or function.",
+      "Area 'decorators': the change lives mainly in ['src/click/decorators.py'].",
+      "Exactly 1 numbered rule(s) R1..R1. At least one rule has kind 'state'. Every rule is checkable by a black-box test through the public API.",
+      "The task must be new: no existing public name may be reused for the new API, and it must not duplicate an existing task (listed under existing_tasks).",
+      "A competent engineer can finish it in 30-120 minutes, in fewer than about 150 changed lines.",
+      "No new dependencies, no network, no changes to the repository's existing tests."
+    ],
+    "coverage_score": 6,
+    "existing_tasks": [
+      {
+        "area": "core-parsing",
+        "id": "conflicts-with",
+        "title": "Add mutually exclusive options to click (conflicts_with)",
+        "type": "feature"
+      },
+      {
+        "area": "types",
+        "id": "duration",
+        "title": "Add a click.Duration parameter type (1h30m -> timedelta)",
+        "type": "feature"
+      },
+      {
+        "area": "error-reporting",
+        "id": "envvar-error-hint",
+        "title": "Fix: error messages omit the env var derived from auto_envvar_prefix",
+        "type": "bugfix"
+      },
+      {
+        "area": "testing",
+        "id": "format-test-result",
+        "title": "Add format_result helper in click.testing for test diagnostics",
+        "type": "feature"
+      },
+      {
+        "area": "error-reporting",
+        "id": "missing-prerequisite-error",
+        "title": "Add click.MissingPrerequisite exception for cross-parameter dependency validation",
+        "type": "feature"
+      },
+      {
+        "area": "core-context",
+        "id": "invoke-parameter-source",
+        "title": "Fix: get_parameter_source returns None after ctx.invoke / ctx.forward (add ParameterSource.INVOKE)",
+        "type": "bugfix"
+      },
+      {
+        "area": "help-formatting",
+        "id": "metavar-ellipsis",
+        "title": "Mark repeatable options (multiple=True) with ... in help output",
+        "type": "change"
+      }
+    ],
+    "index": 1,
+    "schema": "repoforge-brief/1",
+    "seed": 3,
+    "tied_cells": 4
+  },
+  "new_public_names": [
+    "click.decorators.pass_meta_key(meta_factory=)"
+  ],
+  "novelty": {
+    "identifiers": [
+      "meta_factory"
+    ],
+    "upstream_later": []
+  },
+  "run_id": "20261125T052259Z-generate-2ab076",
+  "touch_points": [
+    "src/click/decorators.py::pass_meta_key",
+    "src/click/core.py::Context.meta"
+  ],
+  "wrong_dropped": [],
+  "wrong_patches": [
+    {
+      "breaks": "R1: The decorator calls the factory and passes the value to the function, but fails to store the result in `ctx.meta`, violating rule R1(a) which requires the value to be stored for subsequent calls.",
+      "breaks_rule": "R1",
+      "expect_failing": [
+        "test_pass_meta_key_shares_value_between_group_and_command"
+      ],
+      "expect_failing_on_declared_rule": true,
+      "id": "w1-break-r1a-not-stored",
+      "path": "wrong/w1-break-r1a-not-stored.diff"
+    },
+    {
+      "breaks": "R1: The implementation uses `if meta.get(key) is None` instead of `key not in meta`, which violates rule R1(b) because it will trigger the factory even if the key exists but its value is explicitly `None`.",
+      "breaks_rule": "R1",
+      "expect_failing": [
+        "test_pass_meta_key_handles_none_as_existing_value"
+      ],
+      "expect_failing_on_declared_rule": true,
+      "id": "w2-break-r1b-treats-none-as-missing",
+      "path": "wrong/w2-break-r1b-treats-none-as-missing.diff"
+    },
+    {
+      "breaks": "R1: The implementation checks `if meta_factory is not None` but forgets to check `key not in meta`, causing the factory to be called every time the decorator is invoked, even if the key is already present. This violates R1(b).",
+      "breaks_rule": "R1",
+      "expect_failing": [
+        "test_pass_meta_key_signature_is_correct"
+      ],
+      "expect_failing_on_declared_rule": false,
+      "id": "w3-break-r1e-always-calls-factory",
+      "path": "wrong/w3-break-r1e-always-calls-factory.diff"
+    }
+  ]
+}

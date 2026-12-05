@@ -1,0 +1,83 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..107ff39 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2352,7 +2352,9 @@ class Parameter(ABC):
+         | None = None,
+         deprecated: bool | str = False,
+         help: str | None = None,
+-    ) -> None:
++        min_uses: int | None = None,
++        max_uses: int | None = None,
++) -> None:
+         self.name, self.opts, self.secondary_opts = self._parse_decls(
+             param_decls or (), expose_value
+         )
+@@ -2370,6 +2372,8 @@ class Parameter(ABC):
+         self.callback = callback
+         self.nargs = nargs
+         self.multiple = multiple
++        self.min_uses = min_uses
++        self.max_uses = max_uses
+         self.expose_value = expose_value
+         self.default = default
+         # Whether the user passed ``default`` explicitly to the constructor. Captured
+@@ -2426,7 +2430,7 @@ class Parameter(ABC):
+ 
+         .. versionadded:: 8.0
+         """
+-        return {
++        info = {
+             "name": self.name,
+             "param_type_name": self.param_type_name,
+             "opts": self.opts,
+@@ -2439,6 +2443,11 @@ class Parameter(ABC):
+             "envvar": self.envvar,
+             "help": self.help,
+         }
++        if self.min_uses is not None:
++            info["min_uses"] = self.min_uses
++        if self.max_uses is not None:
++            info["max_uses"] = self.max_uses
++        return info
+ 
+     def __repr__(self) -> str:
+         return f"<{self.__class__.__name__} {self.name}>"
+@@ -2784,6 +2793,14 @@ class Parameter(ABC):
+ 
+         with augment_usage_errors(ctx, param=self):
+             value, source = self.consume_value(ctx, opts)
++            if self.multiple and self.max_uses is not None and source in (ParameterSource.COMMANDLINE, ParameterSource.ENVIRONMENT):
++                count = len(value) if isinstance(value, (list, tuple)) else 1
++                if count > self.max_uses:
++                    option_str = ' / '.join(f"'{opt}'" for opt in self.opts)
++                    raise UsageError(
++                        f"Option {option_str} was used {count} times; at most {self.max_uses} are allowed.",
++                        ctx=ctx
++                    )
+ 
+             # Record the source before processing so eager callbacks and type
+             # conversion can inspect it. Restored after arbitration if this
+@@ -2817,6 +2834,15 @@ class Parameter(ABC):
+                 # to UNSET, which will be interpreted as a missing value.
+                 value = UNSET
+ 
++            if self.multiple and self.min_uses is not None:
++                count = len(value) if isinstance(value, (list, tuple)) else 0
++                if count < self.min_uses:
++                    option_str = ' / '.join(f"'{opt}'" for opt in self.opts)
++                    raise BadParameter(
++                        f"got {count} values, but at least {self.min_uses} are required.",
++                        ctx=ctx,
++                        param=self
++                    )
+         # Arbitrate the slot when several parameters target the same variable name
+         # (feature-switch groups).
+         slot_empty = existing_value is UNSET
+@@ -3822,4 +3848,4 @@ def __getattr__(name: str) -> object:
+         )
+         return _MultiCommand
+ 
+-    raise AttributeError(name)
++    raise AttributeError(name)
+\ No newline at end of file

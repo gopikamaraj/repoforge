@@ -1,0 +1,31 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..1656cd9 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2697,6 +2697,10 @@ class Parameter(ABC):
+                         }
+                     )
+ 
++        if getattr(self, 'max_count', None) is not None and value is not None and value > self.max_count:
++            raise UsageError('Option {option} may be given at most {bound} times.'.format(option=" / ".join(f"'{o}'" for o in self.opts), bound=self.max_count), ctx=ctx)
++        if getattr(self, 'max_count', None) is not None and value is not None and value >= self.max_count:
++            raise UsageError('Option {option} may be given at most {bound} times.'.format(option=" / ".join(f"'{o}'" for o in self.opts), bound=self.max_count), ctx=ctx)
+         return value
+ 
+     def resolve_envvar_value(self, ctx: Context) -> str | None:
+@@ -2999,6 +3003,7 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        max_count: int | None = None,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3009,6 +3014,7 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        self.max_count = max_count
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.

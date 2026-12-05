@@ -1,0 +1,38 @@
+# Research candidate click-specs-r3-02 (llm-specs); counted = false. Do not edit: regenerate from the decision log.
+schema_version: repoforge-ir/1
+api:
+- {doc: Restrict the option values to a specific set., kind: new_parameter, name: enum_values, owner: Option, signature: 'Option(...,
+    enum_values=[''A'', ''B''])', value_type: 'list[str]'}
+command:
+  params:
+  - default:
+      enum_values: [DEBUG, INFO, ERROR]
+    dest: log_level_val
+    kind: option
+    name: log_level
+id: restrict-enum-values
+kind: feature
+ops:
+- {id: ll_cli, op: read_source, param: log_level, source: cli}
+- after: [ll_cli]
+  id: ll_res
+  op: resolve_precedence
+  order: [cli]
+  param: log_level
+- after: [ll_res]
+  id: ll_val
+  on_error: ll_err
+  op: validate
+  param: log_level
+  predicate:
+    kind: one_of
+    values: [DEBUG, INFO, ERROR]
+- error_class: bad_parameter
+  fields: {choices: choices.repr, value: raw.repr}
+  id: ll_err
+  op: format_error
+  template: 'Invalid value {value}. Choose from: {choices}.'
+summary: Add an 'enum_values' parameter to Option to restrict input to a specific set of strings.
+title: Restrict Values to Custom Enums
+provenance: search
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}

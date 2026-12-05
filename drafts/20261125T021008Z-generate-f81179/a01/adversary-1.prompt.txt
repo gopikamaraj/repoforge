@@ -1,0 +1,147 @@
+[system]
+You write plausible WRONG implementations of a feature contract, to prove that its tests catch real
+mistakes. You see the contract and a correct reference patch. Write exactly 3 wrong patches.
+
+Requirements:
+- Each wrong patch violates EXACTLY ONE named rule (breaks_rule) in a subtle, realistic way that a careless
+  engineer could make (an off-by-one, a wrong precedence, a missing case, a slightly different message).
+  Everything else must still behave like the reference.
+- The 3 patches should break different rules where the contract has more than one rule.
+- Each patch is a list of edits applied ON TOP OF the reference patch (same edit operations as an
+  implementer: replace_symbol, insert_after_symbol, replace_text, create_file).
+- The code must still import and run; do not break unrelated behaviour.
+
+[user]
+<contract>
+{
+ "title": "Add split_delimiter parameter to click.option for delimited values",
+ "task_type": "change",
+ "instruction": "# Add split_delimiter parameter to click.option for delimited values\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\nCLI options often accept comma-separated or delimited values such as `--tags frontend,backend` or `--ports 80:443:8080`. Currently, authors must write custom `ParamType` subclasses or callback handlers to split delimited strings into collections. Adding `split_delimiter` to `click.option` allows options to automatically split values by a given delimiter and convert individual items.\n\n```python\n@click.command()\n@click.option(\"--ports\", split_delimiter=\":\", type=int)\n@click.option(\"--tags\", split_delimiter=\",\", multiple=True)\ndef cli(ports, tags):\n    # cli([\"--ports\", \"80:443\", \"--tags\", \"web,api\", \"--tags\", \"db\"])\n    # ports -> (80, 443)\n    # tags  -> (\"web\", \"api\", \"db\")\n```\n\n## Public API\n\n```python\n# src/click/decorators.py\ndef option(\n    *param_decls: str,\n    cls: type[Option] | None = None,\n    split_delimiter: str | None = None,\n    **attrs: t.Any,\n) -> t.Callable[[FC], FC]:\n    ...\n```\n\n## Rules\n\n- **R1.** When `split_delimiter` is passed to `click.option` as a non-empty string, each string value provided for the option (via command line or string default) is split using `value.split(split_delimiter)`. If `type` is specified, each substring is converted using that type. When the option is provided, the callback receives the converted items as a `tuple`; if the option is omitted and no default is set, the callback receives `None`.\n- **R2.** When `split_delimiter` is used together with `multiple=True` on `click.option`, each occurrence of the option on the command line is split and converted per R1, and all resulting elements are merged in command-line order into a single flat `tuple`. If the option is omitted from the command line and no default is set, the callback receives an empty tuple `()`.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "parsing",
+   "text": "When `split_delimiter` is passed to `click.option` as a non-empty string, each string value provided for the option (via command line or string default) is split using `value.split(split_delimiter)`. If `type` is specified, each substring is converted using that type. When the option is provided, the callback receives the converted items as a `tuple`; if the option is omitted and no default is set, the callback receives `None`."
+  },
+  {
+   "id": "R2",
+   "kind": "cross-parameter",
+   "text": "When `split_delimiter` is used together with `multiple=True` on `click.option`, each occurrence of the option on the command line is split and converted per R1, and all resulting elements are merged in command-line order into a single flat `tuple`. If the option is omitted from the command line and no default is set, the callback receives an empty tuple `()`."
+  }
+ ],
+ "api_sketch": "```python\n# src/click/decorators.py\ndef option(\n    *param_decls: str,\n    cls: type[Option] | None = None,\n    split_delimiter: str | None = None,\n    **attrs: t.Any,\n) -> t.Callable[[FC], FC]:\n    ...\n```"
+}
+</contract>
+
+<reference_patch>
+diff --git a/src/click/decorators.py b/src/click/decorators.py
+index 0c7b6c4..adb66bd 100644
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -350,19 +350,22 @@ def argument(
+ 
+ 
+ def option(
+-    *param_decls: str, cls: type[Option] | None = None, **attrs: t.Any
++    *param_decls: str,
++    cls: type[Option] | None = None,
++    split_delimiter: str | None = None,
++    **attrs: t.Any,
+ ) -> t.Callable[[FC], FC]:
+     """Attaches an option to the command.  All positional arguments are
+     passed as parameter declarations to :class:`Option`; all keyword
+-    arguments are forwarded unchanged (except ``cls``).
++    arguments are forwarded unchanged (except ``cls`` and ``split_delimiter``).
+     This is equivalent to creating an :class:`Option` instance manually
+     and attaching it to the :attr:`Command.params` list.
+ 
+-    For the default option class, refer to :class:`Option` and
+-    :class:`Parameter` for descriptions of parameters.
+-
+     :param cls: the option class to instantiate.  This defaults to
+                 :class:`Option`.
++    :param split_delimiter: If provided as a non-empty string, each string
++        value provided for the option is split using this delimiter and each
++        substring is converted using the option's type.
+     :param param_decls: Passed as positional arguments to the constructor of
+         ``cls``.
+     :param attrs: Passed as keyword arguments to the constructor of ``cls``.
+@@ -370,8 +373,73 @@ def option(
+     if cls is None:
+         cls = Option
+ 
++    option_cls = cls
++
++    if isinstance(split_delimiter, str) and split_delimiter:
++        delimiter = split_delimiter
++
++        class _SplitOption(cls):  # type: ignore[valid-type, misc]
++            split_delimiter: str | None = delimiter
++
++            def __init__(self, *args: t.Any, **kwargs: t.Any) -> None:
++                self.split_delimiter = delimiter
++                super().__init__(*args, **kwargs)
++
++            def type_cast_value(self, ctx: Context, value: t.Any) -> t.Any:
++                def _convert(item: t.Any) -> t.Any:
++                    if self.type is not None:
++                        return self.type(item, self, ctx)
++                    return item
++
++                try:
++                    if self.multiple:
++                        if value is None or (
++                            isinstance(value, (tuple, list)) and len(value) == 0
++                        ):
++                            return ()
++
++                        if isinstance(value, str):
++                            occurrences = [value]
++                        elif isinstance(value, (tuple, list)):
++                            occurrences = list(value)
++                        else:
++                            occurrences = [value]
++
++                        result = []
++                        for occurrence in occurrences:
++                            if isinstance(occurrence, str):
++                                for part in occurrence.split(delimiter):
++                                    result.append(_convert(part))
++                            elif isinstance(occurrence, (tuple, list)):
++                                for sub in occurrence:
++                                    if isinstance(sub, str):
++                                        for part in sub.split(delimiter):
++                                            result.append(_convert(part))
++                                    else:
++                                        result.append(_convert(sub))
++                            else:
++                                result.append(_convert(occurrence))
++                        return tuple(result)
++
++                    if value is None:
++                        return None
++
++                    if isinstance(value, str):
++                        return tuple(_convert(part) for part in value.split(delimiter))
++
++                    if isinstance(value, (tuple, list)):
++                        return tuple(_convert(part) for part in value)
++
++                    return tuple([_convert(value)])
++                except Exception:
++                    if ctx is not None and ctx.resilient_parsing:
++                        return None
++                    raise
++
++        option_cls = _SplitOption
++
+     def decorator(f: FC) -> FC:
+-        _param_memo(f, cls(param_decls, **attrs))
++        _param_memo(f, option_cls(param_decls, **attrs))
+         return f
+ 
+     return decorator
+
+</reference_patch>
+
+Answer with one JSON object matching the response schema. No prose outside it.

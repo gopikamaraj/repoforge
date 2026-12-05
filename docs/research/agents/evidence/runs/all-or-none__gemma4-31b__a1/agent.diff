@@ -1,0 +1,71 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..e54b61f 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1047,11 +1047,9 @@ class Command:
+         no_args_is_help: bool = False,
+         hidden: bool = False,
+         deprecated: bool | str = False,
++        all_or_none: list[list[str]] | str | None = None,
+     ) -> None:
+-        #: the name the command thinks it has.  Upon registering a command
+-        #: on a :class:`Group` the group will default the command name
+-        #: with this information.  You should instead use the
+-        #: :class:`Context`\'s :attr:`~Context.info_name` attribute.
++        self.all_or_none = all_or_none
+         self.name = name
+ 
+         if context_settings is None:
+@@ -1395,6 +1393,52 @@ class Command:
+ 
+         ctx.args = args
+         ctx._opt_prefixes.update(parser._opt_prefixes)
++        if self.all_or_none:
++            groups = self.all_or_none
++            if isinstance(groups, str):
++                groups = [[groups]]
++            elif not isinstance(groups, (list, tuple)) or (len(groups) > 0 and isinstance(groups[0], str)):
++                groups = [groups]
++            
++            supplied = set()
++            params_list = self.get_params(ctx)
++            param_to_idx = {p.name: i for i, p in enumerate(params_list)}
++            for param in params_list:
++                if ctx.get_parameter_source(param.name) < ParameterSource.DEFAULT_MAP:
++                    supplied.add(param.name)
++            
++            failures = []
++            for group in groups:
++                group_supplied = [name for name in group if name in supplied]
++                group_missing = [name for name in group if name not in supplied]
++                if group_supplied and group_missing:
++                    given = min(group_supplied, key=lambda x: param_to_idx[x])
++                    missing = min(group_missing, key=lambda x: param_to_idx[x])
++                    failures.append((given, missing))
++            
++            if failures:
++                # Sort by min index then max index of the two options
++                failures.sort(key=lambda x: (min(param_to_idx[x[0]], param_to_idx[x[1]]), 
++                                            max(param_to_idx[x[0]], param_to_idx[x[1]])))
++                given, missing = failures[0]
++                
++                # Get the option strings for 'given'
++                given_param = next(p for p in params_list if p.name == given)
++                given_opts = " / ".join(f"'{opt}'" for opt in given_param.opts)
++                missing_param = next(p for p in params_list if p.name == missing)
++                missing_opts = " / ".join(f"'{opt}'" for opt in missing_param.opts)
++                
++                # Wait, the requirement says: {missing} is the earliest-declared option... written the same way
++                # and {given} is ... written as its option strings in single quotes joined by ' / '.
++                # Let's check what "written the same way" means for {missing}.
++                # Probably it means the same as {given}, but let me re-read.
++                # "{missing} is the earliest-declared option of the group that was not supplied, written the same way"
++                # This probably refers to the format used for {given}.
++                
++                raise UsageError(
++                    f"Option {missing_opts} is required when option {given_opts} is used.",
++                    ctx=ctx
++                )
+         return args
+ 
+     def invoke(self, ctx: Context) -> t.Any:

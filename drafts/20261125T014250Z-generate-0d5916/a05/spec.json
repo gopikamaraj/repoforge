@@ -1,0 +1,36 @@
+{
+  "task_id": "cross-command-type-validation",
+  "title": "Add click.ChoiceType for cross-command validation",
+  "description": "Implement a new parameter type `click.ChoiceType` that allows a parameter to be validated against a set of allowed values. Additionally, implement a feature where if this type is used in a subcommand,",
+  "goal": "Add a new parameter type `click.ChoiceType` that validates input against a predefined set of strings. Furthermore, allow this type to be used in conjunction with `Context.invoke` to ensure that if a value is passed via a parent context, it is still validated against the subcommand's allowed choices.",
+  "api_sketch": "click.ChoiceType(choices: list[str], case_sensitive: bool = True)",
+  "rules": [
+    {
+      "id": "R1",
+      "kind": "cross-command",
+      "text": "If a subcommand uses `click.ChoiceType(choices=['a', 'b'])` and is invoked via `ctx.invoke` or `ctx.forward` with a value `'c'`, the execution must fail with a `click.BadParameterError` containing the message 'invalid choice: c (choose from a, b)'."
+    },
+    {
+      "id": "R2",
+      "kind": "error-format",
+      "text": "When `click.ChoiceType(choices=['apple', 'banana'], case_sensitive=False)` receives the input 'APPLE', it must succeed and return 'apple' (or the original string if case-insensitivity only affects validation). If it receives 'cherry', it must raise `click.BadParameterError` with the message 'invalid choice: cherry (choose from apple, banana)'."
+    }
+  ],
+  "new_public_names": [
+    "click.ChoiceType"
+  ],
+  "touch_points": [
+    "src/click/parser.py",
+    "src/click/core.py"
+  ],
+  "guard_note": "Existing parameter types like `click.STRING` or `click.INT` must continue to function normally without any changes to their validation logic.",
+  "difficulty": "medium",
+  "expert_time_estimate_min": 60,
+  "junior_time_estimate_min": 120,
+  "keywords": [
+    "parsing",
+    "validation",
+    "subcommands",
+    "types"
+  ]
+}

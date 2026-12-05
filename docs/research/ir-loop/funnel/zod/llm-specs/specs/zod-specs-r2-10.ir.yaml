@@ -1,0 +1,36 @@
+# Research candidate zod-specs-r2-10 (llm-specs); counted = false. Do not edit: regenerate from the decision log.
+schema_version: repoforge-ir/1
+api:
+- {doc: 'If True, validation failures return an error object.', kind: new_parameter, name: return_error, owner: Option,
+  signature: 'Option(..., return_error=True)', value_type: bool}
+command:
+  params:
+  - api_args: {return_error: true}
+    decls: [--timeout]
+    kind: option
+    name: timeout
+    type: int
+id: validation-error-return
+kind: feature
+ops:
+- {id: t_cli, op: read_source, param: timeout, source: cli}
+- after: [t_cli]
+  id: t_src
+  op: resolve_precedence
+  order: [cli]
+  param: timeout
+- after: [t_src]
+  id: t_val
+  on_error: t_err
+  op: validate
+  param: timeout
+  predicate: {kind: range, max: 60, min: 1}
+- error_class: bad_parameter
+  fields: {value: raw.repr}
+  id: t_err
+  op: format_error
+  template: Timeout {value} is out of range.
+summary: Configures the validator to return an error object upon failure instead of raising a system exception.
+title: Return error type for validation results
+provenance: search
+repo: {adapter: zod, commit: b500a2ee95134f81d74da7911d7378dd2853d042, tag: ''}

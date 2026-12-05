@@ -1,0 +1,83 @@
+"""Run one command under a memory guard (owner's rule for FB1/FB2).
+
+- Logs available RAM every 10 s (and at every harbor start/stop) to <log>.
+- If available RAM drops below 2 GB: lets the harbor run that is in progress finish, then stops the command's whole
+  process tree before the next harbor run starts, and exits 99 ("paused").
+- Otherwise exits with the command's own exit code.
+
+    python guarded.py <log> -- <command ...>
+"""
+
+from __future__ import annotations
+
+import ctypes
+import subprocess
+import sys
+import time
+from datetime import datetime
+
+LIMIT_GB = 2.0
+
+
+class MEMSTAT(ctypes.Structure):
+    _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+
+def mem() -> tuple[float, float]:
+    m = MEMSTAT()
+    m.dwLength = ctypes.sizeof(MEMSTAT)
+    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+    return m.ullTotalPhys / 2**30, m.ullAvailPhys / 2**30
+
+
+def harbor_running() -> bool:
+    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq harbor.exe", "/NH"], capture_output=True, text=True).stdout
+    return "harbor.exe" in out
+
+
+def main() -> int:
+    log = open(sys.argv[1], "a", encoding="utf-8")
+    cmd = sys.argv[sys.argv.index("--") + 1:]
+
+    def say(msg: str) -> None:
+        t, a = mem()
+        log.write(f"{datetime.now().isoformat(timespec='seconds')} RAM total {t:.1f} GB, available {a:.2f} GB: {msg}\n")
+        log.flush()
+
+    say("start " + " ".join(cmd[:3]) + " ...")
+    proc = subprocess.Popen(cmd)
+    low, was_running, last = False, False, 0.0
+    while proc.poll() is None:
+        running = harbor_running()
+        if running != was_running:
+            say("harbor run started" if running else "harbor run finished")
+            if not running and low:
+                say("available RAM was below 2 GB during the run: pausing before the next harbor run")
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+                proc.wait()
+                say("paused (exit 99)")
+                return 99
+            was_running = running
+        _t, a = mem()
+        if a < LIMIT_GB and not low:
+            low = True
+            say("available RAM below 2 GB" + (" (a harbor run is in progress: letting it finish)" if running else ""))
+            if not running:
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+                proc.wait()
+                say("paused between harbor runs (exit 99)")
+                return 99
+        if time.monotonic() - last > 10:
+            say("running" + (" (harbor)" if running else ""))
+            last = time.monotonic()
+        time.sleep(0.5)
+    say(f"command exit {proc.returncode}")
+    return proc.returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())

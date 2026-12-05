@@ -1,0 +1,38 @@
+[system]
+A test case fails against an implementation. Decide who is wrong, using ONLY the rule text.
+
+- implementation_wrong: the case's expected result follows from the rule; the implementation must change.
+- case_contradicts_rule: the case's expected result contradicts the rule text; give corrected_expect, which must be stated by the rule itself.
+- case_ambiguous: the rule does not decide this input; the case should be dropped.
+
+<expected> is what the case expects, <actual> what the implementation did. Explain in one or two sentences.
+
+[user]
+<rule>
+R1 (cross-command): given a click.Choice(['a', 1]) as the type of a click.Option(..., show_choices=False) and a click.Context, when calling option.type.get_metavar(option, ctx), then returns 'STRING|INTEGER'
+</rule>
+
+<case>
+{
+ "type": "call",
+ "setup": "from click.types import convert_type\nchoice = click.Choice(['a', 1])\noption = click.Option(['--foo'], type=choice, show_choices=False)\nctx = click.Context(click.Command('cmd'))",
+ "expr": "choice.get_metavar(option, ctx)",
+ "why": "When show_choices=False, the metavar should be a pipe-separated list of upper-cased type names of the choices ('STRING' for 'a' and 'INTEGER' for 1)."
+}
+</case>
+
+<expected>
+{
+ "value": "'STRING|INTEGER'"
+}
+</expected>
+
+<actual>
+AssertionError: expected 'STRING|INTEGER', got '[TEXT|INTEGER]'
+assert '[TEXT|INTEGER]' == 'STRING|INTEGER'
+  
+  - STRING|INTEGER
+  + [TEXT|INTEGER]
+</actual>
+
+Answer with one JSON object that matches the response schema. Nothing else.

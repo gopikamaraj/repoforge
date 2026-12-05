@@ -1,0 +1,33 @@
+# Candidate click-repair-r1-07 (freeform); counted = false. Do not edit: regenerate.
+schema_version: repoforge-ir/1
+api:
+- {doc: A mapping from input strings to external enum values., kind: new_parameter, name: enum_map, owner: Option,
+  signature: 'Option(..., enum_map={''DEBUG'': LogLevel.DEBUG})', value_type: dict}
+command:
+  params:
+  - api_args:
+      enum_map: {DEBUG: EXT_DEBUG, INFO: EXT_INFO}
+    decls: [--level]
+    kind: option
+    name: level
+    type: str
+id: foreign-enum-mapping
+kind: feature
+ops:
+- {id: lvl_cli, op: read_source, param: level, source: cli}
+- {id: lvl_cfg, op: read_source, param: level, source: config}
+- {id: lvl_def, op: read_source, param: level, source: default}
+- after: [lvl_cli, lvl_cfg, lvl_def]
+  id: lvl_res
+  op: resolve_precedence
+  order: [cli, config, default]
+  param: level
+- after: [lvl_res]
+  fn: {kind: clamp}
+  id: lvl_map
+  op: transform
+  param: level
+summary: Map command-line input strings to external enum variants via a mapping dictionary.
+title: Support Foreign Enum Values
+provenance: search
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}

@@ -1,0 +1,156 @@
+schema_version: repoforge-ir/1
+id: default-context-message
+kind: change
+title: Callable defaults can receive the context
+summary: When an option's default is a callable that accepts exactly one positional
+  parameter, click calls it with the current click.Context instead of with no arguments.
+  Callables that accept no parameter, or more than one, are still called with no arguments.
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+provenance: human-authored
+command:
+  name: cli
+  params:
+  - name: user
+    decls:
+    - --user
+    envvar: APP_USER
+  - name: mode
+    decls:
+    - --mode
+  - name: tag
+    decls:
+    - --tag
+  - name: level
+    decls:
+    - --level
+ops:
+- id: user_cli
+  op: read_source
+  param: user
+  source: cli
+- id: user_env
+  op: read_source
+  param: user
+  source: env
+- id: user_cfg
+  op: read_source
+  param: user
+  source: config
+- id: user_def
+  op: read_source
+  param: user
+  source: default
+- id: mode_cli
+  op: read_source
+  param: mode
+  source: cli
+- id: mode_cfg
+  op: read_source
+  param: mode
+  source: config
+- id: mode_def
+  op: read_source
+  param: mode
+  source: default
+- id: tag_cli
+  op: read_source
+  param: tag
+  source: cli
+- id: tag_cfg
+  op: read_source
+  param: tag
+  source: config
+- id: tag_def
+  op: read_source
+  param: tag
+  source: default
+- id: level_cli
+  op: read_source
+  param: level
+  source: cli
+- id: level_cfg
+  op: read_source
+  param: level
+  source: config
+- id: level_def
+  op: read_source
+  param: level
+  source: default
+- id: user_call
+  op: extension
+  ext: callable_default
+  param: user
+  args:
+    form: function
+    params: 1
+    returns: anonymous
+    returns_ctx: from-context
+    pass_ctx: one-param
+- id: mode_call
+  op: extension
+  ext: callable_default
+  param: mode
+  args:
+    form: object
+    params: 1
+    returns: plain-mode
+    returns_ctx: context-mode
+    text: auto mode
+    pass_ctx: one-param
+- id: tag_call
+  op: extension
+  ext: callable_default
+  param: tag
+  args:
+    form: function
+    params: 2
+    returns: no-tag
+    returns_ctx: ctx-tag
+    pass_ctx: one-param
+- id: level_call
+  op: extension
+  ext: callable_default
+  param: level
+  args:
+    form: function
+    params: 0
+    returns: low
+    pass_ctx: one-param
+- id: user_src
+  op: resolve_precedence
+  param: user
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - user_cli
+  - user_env
+  - user_cfg
+  - user_def
+- id: mode_src
+  op: resolve_precedence
+  param: mode
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - mode_cli
+  - mode_cfg
+  - mode_def
+- id: tag_src
+  op: resolve_precedence
+  param: tag
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - tag_cli
+  - tag_cfg
+  - tag_def

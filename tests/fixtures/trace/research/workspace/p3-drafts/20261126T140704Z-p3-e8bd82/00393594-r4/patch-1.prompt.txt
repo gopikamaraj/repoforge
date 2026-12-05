@@ -1,0 +1,66 @@
+[system]
+You are an expert Python developer working in an existing repository. You change the repository's source code so that it implements a specified behaviour exactly. You answer only with edit blocks in the required format, and nothing else.
+
+[user]
+# Task
+
+Change the repository so that it implements the specification below.
+
+## Instruction (rendered from the specification)
+
+# One space separates an option's help text and its deprecation label
+
+The repository is [pallets/click](https://github.com/pallets/click) at a development commit that leads to release 8.4.0. Implement the feature below in click's source code. Paths are relative to the repository root, exactly as in the `### <path>` source headers below.
+
+## Goal
+
+A deprecated option's help is its help text, one space, then (DEPRECATED) or (DEPRECATED: reason).
+
+```python
+import click
+
+@click.command()
+@click.option('--basket', help='Pack the basket.', deprecated=True)
+@click.option('--crate', help='Pack the crate.', deprecated='USE THE BOX')
+@click.option('--box', deprecated=True)
+def cli(basket, crate, box):
+    ...
+```
+
+## Public API
+
+
+## Rules
+
+1. **Precedence (basket_src).** `'--basket'` takes its value from the first of the command line, the default map, the default that supplies one (in that order); a command-line value replaces an environment value entirely, it is not merged.
+2. **Precedence (crate_src).** `'--crate'` takes its value from the first of the command line, the default map, the default that supplies one (in that order); a command-line value replaces an environment value entirely, it is not merged.
+3. **Precedence (box_src).** `'--box'` takes its value from the first of the command line, the default map, the default that supplies one (in that order); a command-line value replaces an environment value entirely, it is not merged.
+
+## Errors
+
+Every error stops the command before its callback runs. When several rules would fail, only the first failure is reported:
+
+- Rules about a single option are checked option by option: first the options in the order they first appear on the command line, then the remaining options in declaration order. For each option, its rules are checked in the order they are listed above.
+- Rules about a pair or group of options are checked after every option has been processed. If more than one pair or group fails, the reported one is the failure whose two named options come first in declaration order: compare the earlier-declared of the two options first, then the later-declared one.
+
+
+## Examples
+
+These use the example command above.
+
+- `cli` with `default_map={'basket': 'alpha'}` succeeds.
+- `cli` with `default_map={'crate': 'alpha'}` succeeds.
+- `cli` with `default_map={'box': 'alpha'}` succeeds.
+
+## Constraints
+
+- Keep all existing behaviour and the repository's existing test suite passing.
+- Do not add new dependencies.
+
+## Specification (compact)
+
+```yaml
+id: r-00393594
+kind: bugfix
+title: One space separates an option's help text and its 
+…[trimmed for the fixture]

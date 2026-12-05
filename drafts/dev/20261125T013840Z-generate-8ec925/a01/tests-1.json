@@ -1,0 +1,63 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a01",
+  "backend": "ollama",
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "6302f617f925ff54fa33cc2548402aa86653dca8aabbda1dabc7f52eee32c76a",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "0ad3cf3fa7522ed085c4bf3f82dcb7abb1081cd9b8375191db9ef34df4962274"
+  },
+  "meta": {
+    "chunks": 1417,
+    "done_reason": "stop",
+    "eval_duration_ns": 4457574000,
+    "first_token_s": 1.625,
+    "load_duration_ns": 5579700,
+    "max_gap_between_chunks_s": 1.625,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 4689227500
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 0,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "e098ea1fedb2c91d6b40c00d953cf1ef5f83a8208ca1400eed6c7d41c14cd89e",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_ensure_state_returns_false_aborts(runner):\\n    def state_provider(ctx):\\n        return False\\n\\n    @click.command()\\n    @click.ensure_state(state_provider)\\n    def my_cmd():\\n        click.echo(\\\"executed\\\")\\n\\n    result = runner.invoke(my_cmd)\\n    assert result.exit_code != 0\\n    # click.Abort usually results in exit code 1 and no output or specific message\\n    # depending on how it's caught, but the key is the callback didn't run.\\n    assert \\\"executed\\\" not in result.output\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_ensure_state_provider_raises_exception(runner):\\n    # Testing if the provider itself failing is handled or if it just propagates\\n    # The contract says if it returns False, it aborts. \\n    # If it raises, it's not returning False, but we check stability.\\n    def state_provider(ctx):\\n        raise ValueError(\\\"provider error\\\")\\n\\n    @click.command()\\n    @click.ensure_state(state_provider)\\n    def my_cmd():\\n        click.echo(\\\"executed\\\")\\n\\n    result = runner.invoke(my_cmd)\\n    assert isinstance(result.exception, ValueError)\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_ensure_state_returns_true_executes(runner):\\n    def state_provider(ctx):\\n        return True\\n\\n    @click.command()\\n    @click.ensure_state(state_provider)\\n    def my_cmd():\\n        click.echo(\\\"executed\\\")\\n\\n    result = runner.invoke(my_cmd)\\n    assert result.exit_code == 0\\n    assert \\\"executed\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_ensure_state_with_context_access(runner):\\n    # Ensure the provider actually receives the context as per contract\\n    def state_provider(ctx):\\n        return ctx.obj == \\\"allowed\\\"\\n\\n    @click.command()\\n    @click.pass_context\\n    @click.ensure_state(state_provider)\\n    def my_cmd(ctx):\\n        click.echo(\\\"executed\\\")\\n\\n    # Case 1: Context obj is correct\\n    with runner.isolated_filesystem():\\n        result = runner.invoke(my_cmd, obj=\\\"allowed\\\")\\n        assert result.exit_code == 0\\n        assert \\\"executed\\\" in result.output\\n\\n    # Case 2: Context obj is incorrect\\n    with runner.isolated_filesystem():\\n        result = runner.invoke(my_cmd, obj=\\\"denied\\\")\\n        assert result.exit_code != 0\\n        assert \\\"executed\\\" not in result.output\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_ensure_state_with_arguments(runner):\\n    def state_provider(ctx):\\n        # Check if an argument is present to decide state\\n        return ctx.params.get(\\\"check\\\") is True\\n\\n    @click.command()\\n    @click.option(\\\"--check\\\", type=bool, default=False)\\n    @click.ensure_state(state_provider)\\n    def my_cmd(check):\\n        click.echo(\\\"executed\\\")\\n\\n    # Should abort when check is False\\n    result_fail = runner.invoke(my_cmd, [--check, \\\"False\\\"])\\n    assert result_fail.exit_code != 0\\n    assert \\\"executed\\\" not in result_fail.output\\n\\n    # Should execute when check is True\\n    result_pass = runner.invoke(my_cmd, [--check, \\\"True\\\"])\\n    assert result_pass.exit_code == 0\\n    assert \\\"executed\\\" in result_pass.output\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_ensure_state_nested_commands(runner):\\n    # Ensure it works in a group context\\n    def state_provider(ctx):\\n        return ctx.parent.params.get(\\\"global_ok\\\") is True\\n\\n    @click.group()\\n    @click.option(\\\"--global-ok\\\", is_flag=True, default=False)\\n    def cli(global_ok):\\n        pass\\n\\n    @cli.command()\\n    @click.ensure_state(state_provider)\\n    def sub_cmd():\\n        click.echo(\\\"sub_executed\\\")\\n\\n    # Fail case\\n    result_fail = runner.invoke(cli, [\\\"sub-cmd\\\"])\\n    assert result_fail.exit_code != 0\\n    assert \\\"sub_executed\\\" not in result_fail.output\\n\\n    # Pass case\\n    result_pass = runner.invoke(cli, [\\\"--global-ok\\\", \\\"sub-cmd\\\"])\\n    assert result_pass.exit_code == 0\\n    assert \\\"sub_executed\\\" in result_pass.output\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_existing_click_behavior(runner):\\n    # Ensure standard commands still work without the decorator\\n    @click.command()\\n    def simple_cmd():\\n        click.echo(\\\"hello\\\")\\n\\n    result = runner.invoke(simple_cmd)\\n    assert result.exit_code == 0\\n    assert \\\"hello\\\" in result.output\"\n}",
+  "role": "tests",
+  "run_id": "20261125T013840Z-generate-8ec925",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 6.078,
+  "seed": 0,
+  "started_at": "2026-11-25T01:38:57.236655+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1276,
+  "tokens_out": 1417,
+  "try": 1
+}

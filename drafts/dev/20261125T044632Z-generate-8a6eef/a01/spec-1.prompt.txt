@@ -1,0 +1,258 @@
+[system]
+You design coding tasks for evaluating software engineers on a real open-source Python repository.
+Given a brief (the kind of task wanted) and an excerpt of the repository's public API, propose ONE new
+task that satisfies every constraint in the brief.
+
+Requirements:
+- The feature must be genuinely useful, small and self-contained, and must NOT already exist.
+- Use distinctive names for anything new (avoid generic words such as 'name', 'value', 'default').
+- Rules (R1..Rn) are the contract. Each rule states exact inputs and outputs: exact return values,
+  exact exception types and exact message strings where errors are involved. A tester who reads only
+  the rules must be able to write tests that a correct implementation passes and wrong ones fail.
+- Never mention tests, test files or test names. Do not prescribe private helper names.
+- new_public_names lists every new public name, in the forms 'pkg.Name' (new export),
+  'pkg.Class.member' (new method or attribute) or 'pkg.Class(param=)' (new keyword parameter).
+- touch_points lists the existing code an implementer must read or change
+  ('path', 'path::Symbol' or 'path::Class.method'), paths relative to the repository root.
+- The kinds of the rules must include the brief's rule_kind; the number of rules must equal the brief's
+  rule_count.
+- guard_note is ONE sentence naming existing behaviour that must keep working unchanged (for example
+  "Options without the new parameter keep their current parsing and help output."). It is not advice.
+- Prefer behaviour that is observable through return values, raised exceptions with exact messages,
+  or exact command output; avoid anything that depends on timing, the terminal or the environment.
+- <worked_examples> (if given) are tasks already accepted for this repository. They show the expected
+  precision of rules and API sketches. Do NOT reuse their features or names.
+- Name touch points precisely ('path::Class.method'); a bare path is only right for a short file.
+
+[user]
+<worked_examples>
+### Accepted task `metavar-ellipsis` (type change, area help-formatting, rule kinds output-format, boundary, compatibility, api surface changed-behaviour)
+Title: Mark repeatable options (multiple=True) with ... in help output
+
+Instruction (excerpt):
+
+## Background
+
+An option declared with `multiple=True` can be given several times (`--tag a --tag b`), but its help row looks exactly like a single-value option's:
+
+```
+  --tag TEXT  Tag to apply.
+```
+
+Readers cannot tell that the option can be repeated. Click already writes `...` after a metavar when a parameter takes several values at once (`nargs`). Use the same marker for repeatable options.
+
+## Required behaviour
+
+The marker is three dots, `...`, placed directly after the metavar with no space.
+
+1. **Repeatable options get the marker.** An option has `multiple=True` and takes a value; it is neither a flag (`is_flag`) nor a counter (`count=True`). Its metavar ends with `...`. This covers:
+   - a metavar derived from the type: `--tag TEXT...`, `--count INTEGER...`;
+   - a `click.Choice`: `--mode [fast|slow]...`;
+   - an explicit `metavar=`: with `metavar="NAME"` the help row shows `--tag NAME...`. With `metavar="X Y"`, `nargs=2` and `multiple=True`, it shows `--pt X Y...`.
+2. **Never more than one marker.** If the metavar already ends with `...`, nothing is added:
+   - an explicit `metavar="ITEM..."` stays `ITEM...`;
+   - an option with `nargs=2` and `multiple=True` and no explicit metavar shows `FLOAT...` (click already adds the marker for `nargs`), not `FLOAT......`.
+3. **The metavar itself changes, not only the help text.** `Option.make_metavar(ctx)` returns the marked form (`"TEXT..."`, `"NAME..."`, `"[a|b]..."`), so the help row and anything else that builds on `make_metavar` (such as a custom help formatter) see the same text.
+4. **Everything else stays as it is:**
+   - options without `multiple=True`, including an explicit metavar with `nargs=2` (`--pt X Y` stays unmarked) and the existing `nargs` marker (`--point FLOAT...`);
+   - flags and counters, even with `multiple=True`: `--verbose` and `--shout / --no-shout` show no metavar and no marker;
+   - arguments: their usage forms (`[FILES]...`, `SRC...`) are unchanged;
+   - parsing: repeated values are collected exactly as before.
+
+## Constraints
+
+- Keep all existing behaviour not covered above, and click's existing test suite passing.
+- Do not add new dependencies.
+
+
+### Accepted task `conflicts-with` (type feature, area core-parsing, rule kinds source-precedence, cross-parameter, ordering, error-format, api surface new-parameter)
+Title: Add mutually exclusive options to click (conflicts_with)
+
+Instruction (excerpt):
+
+## Goal
+
+Users of click often have options that must not be combined, such as `--json` and `--yaml`. Add a `conflicts_with` parameter to `click.Option`, and therefore to the `@click.option(...)` decorator, so that click rejects such combinations itself:
+
+```python
+@click.command()
+@click.option("--json", "json_", is_flag=True, conflicts_with=["yaml"])
+@click.option("--yaml", is_flag=True)
+def cli(json_, yaml): ...
+```
+
+Running `cli --json --yaml` must fail with a usage error.
+
+## Public API
+
+- `click.Option(..., conflicts_with=None)` accepts a sequence of **parameter names**: the Python identifier stored in `ctx.params` (`"json_"`), not option strings like `"--json"`.
+- A single string is treated as one name: `conflicts_with="yaml"` means the same as `conflicts_with=["yaml"]`.
+- `None` or an empty sequence means no conflicts. Options behave exactly as before.
+
+## Rules
+
+1. **Explicit values only.** Two conflicting options are an error only when **both** were supplied explicitly. A value is explicit when its `click.core.ParameterSource` is `COMMANDLINE` or `ENVIRONMENT` (an `envvar=` or `auto_envvar_prefix` variable counts).
+   - `DEFAULT`, `DEFAULT_MAP` and `PROMPT` values never count.
+   - The source decides, not the value. A flag the user typed counts as supplied even if its value is false or empty; for example `--no-json` of a `--json/--no-json` switch counts.
+2. **Symmetric.** Declaring the conflict on either option is enough. The order in which the user types the options does not matter.
+3. **Not transitive.** If `a` conflicts with `b` and with `c`, then `b` and `c` can still be used together, unless one of them declares a conflict with the other.
+4. **Error.** A conflict raises `click.UsageError` with the command's context, so the standalone exit code is 2 and the usage line is printed. The message is exactly:
+
+   ```
+   Option {first} cannot be used together with option {second}.
+   ```
+
+   - `{first}` and `{second}` are the two options in the order they are declared on the command, regardless of which one declared the conflict or the order they were typed in.
+[... instruction continues ...]
+
+### Accepted task `duration` (type feature, area types, rule kinds parsing, boundary, ordering, error-format, api surface new-type)
+Title: Add a click.Duration parameter type (1h30m -> timedelta)
+
+Instruction (excerpt):
+
+## Goal
+
+Command-line tools often take a time span: a timeout, a retry interval, a cache lifetime. Add a parameter type, `click.Duration`, that reads a compact form such as `1h30m` and gives the command a `datetime.timedelta`:
+
+```python
+from datetime import timedelta
+
+@click.command()
+@click.option("--timeout", type=click.Duration(max=timedelta(hours=1)), default="5m")
+def cli(timeout): ...
+```
+
+Running `cli --timeout 1h30m` calls `cli` with `timedelta(seconds=5400)`, unless a bound forbids the value.
+
+## Public API
+
+- `click.Duration(min=None, max=None)` is a `click.ParamType`, exported as `click.Duration` and `click.types.Duration`.
+- `min` and `max` are `datetime.timedelta` values or `None`. Both are **inclusive**.
+- The constructor raises `ValueError` in these cases:
+  - a bound is negative;
+  - a bound has a fraction of a second (non-zero microseconds);
+  - a bound is not a `timedelta`;
+  - `min` is greater than `max`.
+- The type's `name` is `"duration"`, and the metavar in help output is `DURATION` (for example `--timeout DURATION`).
+
+## Accepted values
+
+The type converts a **string** or a **`datetime.timedelta`**. Any other kind of value is invalid.
+
+For a string, leading and trailing whitespace is removed first. What remains must be one of the following:
+
+1. **A bare number:** one or more ASCII digits (`0`–`9`), read as a number of seconds. `90` means 90 seconds.
+2. **A sequence of segments:** one or more `<digits><unit>` segments written together, with no separators. Each segment is ASCII digits followed by a unit:
+   - The units are `d` (days), `h` (hours), `m` (minutes) and `s` (seconds), lowercase only.
+   - The units must appear from largest to smallest: `d`, then `h`, then `m`, then `s`.
+   - Each unit appears at most once.
+   - Any unit can be left out: `2d5s` is valid.
+   - Leading zeros are allowed (`007m`), so is zero (`0s`), and a unit's count may exceed the next unit's size (`90m`).
+   - The result is the sum of the segments.
+
+Everything else is invalid. That includes:
+- an empty or whitespace-only string;
+- whitespace inside the value (`1h 30m`);
+- signs (`-5s`, `+5s`) and decimal points (`1.5h`);
+[... instruction continues ...]
+</worked_examples>
+
+<brief>
+{
+ "area_files": [
+  "src/click/shell_completion.py"
+ ],
+ "cell": {
+  "api_surface": "new-parameter",
+  "area": "shell-completion",
+  "rule_count": 2,
+  "rule_kind": "parsing",
+  "task_type": "change"
+ },
+ "constraints": [
+  "Task type 'change': an intentional change of existing behaviour, with guard tests that pin what must stay the same (guards pass both before and after the change).",
+  "API surface 'new-parameter': add one new keyword parameter to an existing public class or function.",
+  "Area 'shell-completion': the change lives mainly in ['src/click/shell_completion.py'].",
+  "Exactly 2 numbered rule(s) R1..R2. At least one rule has kind 'parsing'. Every rule is checkable by a black-box test through the public API. The rules interact: at least one behaviour depends on two rules at once.",
+  "The task must be new: no existing public name may be reused for the new API, and it must not duplicate an existing task (listed under existing_tasks).",
+  "A competent engineer can finish it in 30-120 minutes, in fewer than about 150 changed lines.",
+  "No new dependencies, no network, no changes to the repository's existing tests."
+ ],
+ "coverage_score": 3,
+ "existing_tasks": [
+  {
+   "area": "core-parsing",
+   "id": "conflicts-with",
+   "title": "Add mutually exclusive options to click (conflicts_with)",
+   "type": "feature"
+  },
+  {
+   "area": "types",
+   "id": "duration",
+   "title": "Add a click.Duration parameter type (1h30m -> timedelta)",
+   "type": "feature"
+  },
+  {
+   "area": "error-reporting",
+   "id": "envvar-error-hint",
+   "title": "Fix: error messages omit the env var derived from auto_envvar_prefix",
+   "type": "bugfix"
+  },
+  {
+   "area": "core-context",
+   "id": "invoke-parameter-source",
+   "title": "Fix: get_parameter_source returns None after ctx.invoke / ctx.forward (add ParameterSource.INVOKE)",
+   "type": "bugfix"
+  },
+  {
+   "area": "help-formatting",
+   "id": "metavar-ellipsis",
+   "title": "Mark repeatable options (multiple=True) with ... in help output",
+   "type": "change"
+  }
+ ],
+ "index": 0,
+ "schema": "repoforge-brief/1",
+ "seed": 1,
+ "tied_cells": 80
+}
+</brief>
+
+<study_excerpt>
+Area `shell-completion`: files ['src/click/shell_completion.py']
+
+## module click.shell_completion (src/click/shell_completion.py)
+class CompletionItem(t.Generic[_ValueT_co]): Represents a completion value and metadata about the value. The default metadata is ``type`` to indicate special shell handling, and ``help`` if a shell supports showing a help string next to the value.
+    def __init__(self, value: _ValueT_co, type: str='plain', help: str | None=None, **kwargs: t.Any) -> None
+class ShellComplete: Base class for providing shell completion support. A subclass for a given shell will override attributes and methods to implement the completion instructions (``source`` and ``complete``).
+    def __init__(self, cli: Command, ctx_args: cabc.MutableMapping[str, t.Any], prog_name: str, complete_var: str) -> None
+    def func_name(self) -> str  # The name of the shell function defined by the completion script.
+    def source_vars(self) -> _SourceVarsDict  # Vars for formatting :attr:`source_template`.
+    def source(self) -> str  # Produce the shell script that defines the completion function. By default this ``%``-style formats :
+    def get_completion_args(self) -> tuple[list[str], str]  # Use the env vars defined by the shell script to return a tuple of ``args, incomplete``. This must be
+    def get_completions(self, args: list[str], incomplete: str) -> list[CompletionItem[str]]  # Determine the context and last complete command or parameter from the complete args. Call that objec
+    def format_completion(self, item: CompletionItem[str]) -> str  # Format a completion item into the form recognized by the shell script. This must be implemented by s
+    def complete(self) -> str  # Produce the completion data to send back to the shell.
+class BashComplete(ShellComplete): Shell completion for Bash.
+    def source(self) -> str
+    def get_completion_args(self) -> tuple[list[str], str]
+    def format_completion(self, item: CompletionItem[t.Any]) -> str
+class ZshComplete(ShellComplete): Shell completion for Zsh.
+    def get_completion_args(self) -> tuple[list[str], str]
+    def format_completion(self, item: CompletionItem[str]) -> str
+class FishComplete(ShellComplete): Shell completion for Fish.
+    def get_completion_args(self) -> tuple[list[str], str]
+    def format_completion(self, item: CompletionItem[str]) -> str  # .. versionchanged:: 8.4.2     Escape newlines and replace tabs with spaces in the help text to     f
+class PowerShellComplete(ShellComplete): Shell completion for PowerShell (Windows PowerShell 5.1+ and pwsh 7+).
+    def get_completion_args(self) -> tuple[list[str], str]
+    def format_completion(self, item: CompletionItem[str]) -> str
+def shell_complete(cli: Command, ctx_args: cabc.MutableMapping[str, t.Any], prog_name: str, complete_var: str, instruction: str) -> t.Literal[0, 1]  # Perform shell completion for the given CLI program.
+def add_completion_class(cls: type[_ShellCompleteT], name: str | None=None) -> type[_ShellCompleteT]  # Register a :class:`ShellComplete` subclass under the given name. The name will be provided by the co
+def get_completion_class(shell: str) -> type[ShellComplete] | None  # Look up a registered :class:`ShellComplete` subclass by the name provided by the completion instruct
+def split_arg_string(string: str) -> list[str]  # Split an argument string as with :func:`shlex.split`, but don't fail if the string is incomplete. Ig
+
+Existing test files covering these modules: ['tests/test_deprecations.py', 'tests/test_parser.py', 'tests/test_shell_completion.py']
+Names exported by the package: Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text
+</study_excerpt>
+
+Answer with one JSON object matching the response schema. No prose outside it.

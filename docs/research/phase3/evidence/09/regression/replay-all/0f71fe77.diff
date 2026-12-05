@@ -1,0 +1,46 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index c5cab15..32c4e07 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2195,6 +2195,7 @@ class Parameter(ABC):
+         self.multiple = multiple
+         self.expose_value = expose_value
+         self.default: t.Any | t.Callable[[], t.Any] | None = default
++        self._default_explicit: bool = default is not UNSET
+         self.is_eager = is_eager
+         self.metavar = metavar
+         self.envvar = envvar
+@@ -2581,6 +2582,9 @@ class Parameter(ABC):
+ 
+         :meta private:
+         """
++        _slot_value = ctx.params.get(self.name, UNSET)
++        _slot_source = ctx.get_parameter_source(self.name)
++        _slot_explicit = ctx.__dict__.setdefault("_param_default_explicit", {}).get(self.name, False)
+         with augment_usage_errors(ctx, param=self):
+             value, source = self.consume_value(ctx, opts)
+ 
+@@ -2617,14 +2621,15 @@ class Parameter(ABC):
+                 value = UNSET
+ 
+         # Add parameter's value to the context.
+-        if (
+-            self.expose_value
+-            # We skip adding the value if it was previously set by another parameter
+-            # targeting the same variable name. This prevents parameters competing for
+-            # the same name to override each other.
+-            and (self.name not in ctx.params or ctx.params[self.name] is UNSET)
+-        ):
+-            ctx.params[self.name] = value
++        if self.expose_value:
++            _win = (_slot_value is UNSET or _slot_source is None) or source < _slot_source or (source == _slot_source and not (source == ParameterSource.DEFAULT and _slot_explicit and not self._default_explicit))
++
++            if _win:
++                ctx.set_parameter_source(self.name, source)
++                ctx.params[self.name] = value
++                ctx.__dict__.setdefault("_param_default_explicit", {})[self.name] = self._default_explicit
++            elif _slot_source is not None:
++                ctx.set_parameter_source(self.name, _slot_source)
+ 
+         return value, args
+ 

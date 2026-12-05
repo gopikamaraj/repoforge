@@ -1,0 +1,12 @@
+import RepoForgeIR.Text
+import RepoForgeIR.Domain
+import RepoForgeIR.Spec
+import RepoForgeIR.Eval
+import RepoForgeIR.Ops.Declare
+import RepoForgeIR.Ops.Help
+import RepoForgeIR.Ops.Merge
+import RepoForgeIR.Laws.Basic
+import RepoForgeIR.Laws.Relations
+import RepoForgeIR.Laws.Precedence
+import RepoForgeIR.Laws.Parse
+import RepoForgeIR.Laws.Merge

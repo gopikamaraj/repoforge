@@ -1,0 +1,82 @@
+{
+  "allowed_inputs": [
+    "anchor_source",
+    "api",
+    "api_facts",
+    "error",
+    "feedback",
+    "public_cases",
+    "rules"
+  ],
+  "attempt_id": "a04",
+  "backend": "ollama",
+  "candidate": 1,
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "anchor_source": "f5c80b72b08a434a128fae0ea77b6605d29ec1138750189feef515b1d3a2576b",
+    "api": "06084f43dc9f07c73fab0f3dc20a09fcdf7ebf62b1dce246f5156955b3ec8880",
+    "api_facts": "7232826fe73300d6188cd45287a82fd79a1ff51d331acd534cb65a3021b0b852",
+    "error": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "feedback": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "public_cases": "ec6484b8905e42867ed80a8f622104639730793c33a7556c44c9936a47838567",
+    "rules": "68043a802949215d5c8887b70bba5a12be280a626775fded1073fdbd376997ba"
+  },
+  "meta": {
+    "chunks": 1056,
+    "context": {
+      "estimated_prompt_tokens": 3359,
+      "num_ctx": 65536,
+      "output_tokens": 1056,
+      "prompt_chars": 10075,
+      "prompt_tokens": 2758,
+      "used_fraction": 0.0582
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 3137091000,
+    "first_token_s": 0.797,
+    "load_duration_ns": 6331300,
+    "max_gap_between_chunks_s": 0.797,
+    "server": "primary",
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 3253576900
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 20,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 6,
+    "stream": true,
+    "temperature": 0.7,
+    "think": false
+  },
+  "output_schema_sha256": "5a7a3acee5612f001c72ae736b6f1c30863f2ecabc5918f027aa167d66fe70e6",
+  "paid": false,
+  "prompt_file": "D-reference-20.prompt.txt",
+  "prompt_sha256": "8aa1184ce216276db013eab89af08311c5dc79fd05bfc309c1a93b9a6412fde9",
+  "raw_response": "{\n \"edits\": [\n  {\n   \"path\": \"src/click/formatting.py\",\n   \"op\": \"replace_symbol\",\n   \"symbol\": \"wrap_text\",\n   \"new\": \"def wrap_text(\\n    text: str,\\n    width: int = 78,\\n    initial_indent: str = \\\"\\\",\\n    subsequent_indent: str = \\\"\\\",\\n    preserve_paragraphs: bool = False,\\n) -> str:\\n    \\\"\\\"\\\"A helper function that intelligently wraps text.  By default, it\\n    assumes that it operates on a single paragraph of text but if the\\n    `preserve_paragraphs` parameter is provided it will intelligently\\n    handle paragraphs (defined by two empty lines).\\n\\n    If paragraphs are handled, a paragraph can be prefixed with an empty\\n    line containing the ``\\\\b`` character (``\\\\x08``) to indicate that\\n    no rewrapping should happen in that block.\\n\\n    :param text: the text that should be rewrapped.\\n    :param width: the maximum width for the text.\\n    :param initial_indent: the initial indent that should be placed on the\\n                           first line as a string.\\n    :param subsequent_indent: the indent string that should be placed on\\n                              each consecutive line.\\n    :param preserve_paragraphs: if this flag is set then the wrapping will\\n                                intelligently handle paragraphs.\\n\\n    .. versionchanged:: 8.4.0\\n        Width is measured in visible characters. ANSI escape sequences in\\n        ``text``, ``initial_indent``, or ``subsequent_indent`` no longer\\n        count toward the width budget, so styled input wraps based on what\\n        the user sees instead of raw byte length.\\n    \\\"\\\"\\\"\\n    from ._textwrap import TextWrapper\\n\\n    text = text.expandtabs()\\n    wrapper = TextWrapper(\\n        width,\\n        initial_indent=initial_indent,\\n        subsequent_indent=subsequent_indent,\\n        replace_whitespace=False,\\n    )\\n    if not preserve_paragraphs:\\n        return wrapper.fill(text)\\n\\n    p: list[tuple[int, bool, str]] = []\\n    buf: list[str] = []\\n    indent = None\\n\\n    def _flush_par() -> None:\\n        if not buf:\\n            return\\n        if buf[0].strip() == \\\"\\\\b\\\":\\n            p.append((indent or 0, True, \\\"\\\\n\\\".join(buf[1:])))\\n        else:\\n            p.append((indent or 0, False, \\\" \\\".join(buf)))\\n        del buf[:]\\n\\n    for line in text.splitlines():\\n        if not line:\\n            _flush_par()\\n            indent = None\\n        else:\\n            if indent is None:\\n                orig_len = term_len(line)\\n                line = line.lstrip()\\n                indent = orig_len - term_len(line)\\n            buf.append(line)\\n    _flush_par()\\n\\n    rv = []\\n    for indent, raw, text in p:\\n        with wrapper.extra_indent(\\\" \\\" * indent):\\n            if raw:\\n                rv.append(wrapper.indent_only(text))\\n            else:\\n                rv.append(wrapper.fill(text))\\n\\n    return \\\"\\\\n\\\\n\\\".join(rv)\\n\\n\\ndef format_help_list(\\n    items: list[str], bullet: str = \\\"-\\\", indent: int = 2, width: int = 78\\n) -> str:\\n    \\\"\\\"\\\"Returns a string of wrapped, bulleted items.\\\"\\\"\\\"\\n    from ._textwrap import TextWrapper\\n\\n    lines = []\\n    for item in items:\\n        initial_indent = f\\\"{bullet} \\\"\\n        subsequent_indent = \\\" \\\" * (len(initial_indent) + indent)\\n        wrapped = wrap_text(\\n            item,\\n            width=width,\\n            initial_indent=initial_indent,\\n            subsequent_indent=subsequent_indent,\\n        )\\n        lines.append(wrapped)\\n\\n    return \\\"\\\\n\\\".join(lines)\"\n  },\n  {\n   \"path\": \"src/click/__init__.py\",\n   \"op\": \"insert_after_symbol\",\n   \"symbol\": \"from .formatting import wrap_text as wrap_text\",\n   \"new\": \"from .formatting import format_help_list\\n\"\n  }\n ]\n}",
+  "role": "D-reference",
+  "run_id": "20261125T153113Z-generate-0bb11d",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 3.938,
+  "seed": 5,
+  "started_at": "2026-11-25T16:27:22.494062+00:00",
+  "status": "ok",
+  "temperature": 0.7,
+  "timeout_s": 600.0,
+  "tokens_in": 2758,
+  "tokens_out": 1056,
+  "try": 1
+}

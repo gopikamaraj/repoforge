@@ -1,0 +1,76 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..ee2109a 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2999,6 +2999,7 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        env_presence: bool = False,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3009,6 +3010,7 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        self.env_presence: bool = env_presence
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+@@ -3056,6 +3058,8 @@ class Option(Parameter):
+ 
+         # Phase 5: validate. Raises on illegal kwarg combinations.
+         self._validate(prompt, deprecated)
++        if self.env_presence and self.envvar is None:
++            raise TypeError("'env_presence' requires 'envvar' to be set.")
+ 
+     @property
+     def is_bool_flag(self) -> bool:
+@@ -3598,20 +3602,32 @@ class Option(Parameter):
+         # Non-boolean flags are more liberal in what they accept. But a flag being a
+         # flag, its envvar value still needs to be analyzed to determine if the flag is
+         # activated or not.
+-        if self.is_flag and not self.is_bool_flag:
+-            # An exact match against ``flag_value`` (a non-bool flag always has one
+-            # explicitly set) returns it directly. Otherwise the value is analyzed as a
+-            # boolean: a truthy reading activates the flag and the function receives
+-            # ``flag_value``; a falsy reading produces ``False``; an unrecognized
+-            # reading falls through as ``None``. Folding the substitution here means
+-            # :meth:`consume_value` no longer has to repeat it in a source-checked
+-            # branch.
+-            if rv == self.flag_value:
+-                return self.flag_value
+-            parsed = types.BoolParamType.str_to_bool(rv)
+-            if parsed is None:
+-                return None
+-            return self.flag_value if parsed else False
++        if self.is_flag:
++            if getattr(self, 'env_presence', False) and not self.is_bool_flag:
++                return self.flag_activation_value
++
++            if not self.is_bool_flag:
++                # An exact match against ``flag_value`` (a non-bool flag always has one
++                # explicitly set) returns it directly. Otherwise the value is analyzed as a
++                # boolean: a truthy reading activates the flag and the function receives
++                # ``flag_value``; a falsy reading produces ``False``; an unrecognized
++                # reading falls through as ``None``. Folding the substitution here means
++                # :meth:`consume_value` no longer has to repeat it in a source-checked
++                # branch.
++                if rv == self.flag_value:
++                    return self.flag_value
++                parsed = types.BoolParamType.str_to_bool(rv)
++                if parsed is None:
++                    return None
++                return self.flag_value if parsed else False
++            else:
++                # Boolean flags are handled by the parser/consume_value logic,
++                # but we need to ensure we return the correct boolean here if
++                # it's not being handled by the env_presence logic above.
++                parsed = types.BoolParamType.str_to_bool(rv)
++                if parsed is None:
++                    return None
++                return parsed
+ 
+         # Split the envvar value if it is allowed to be repeated.
+         value_depth = (self.nargs != 1) + bool(self.multiple)

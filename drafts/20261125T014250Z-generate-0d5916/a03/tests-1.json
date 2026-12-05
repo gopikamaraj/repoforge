@@ -1,0 +1,64 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a03",
+  "backend": "ollama",
+  "chain": [
+    "ollama",
+    "gemini"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "a25599b9b31736b0abcc68e96664e3bb3fb1bf8fdea322f7f2dbf2b1946087e4",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "573de8b38c8fb2e124d143aa5169942b67bfebc978906ff7937e1c65f9591e8f"
+  },
+  "meta": {
+    "chunks": 1797,
+    "done_reason": "stop",
+    "eval_duration_ns": 5992548000,
+    "first_token_s": 0.516,
+    "load_duration_ns": 4966600,
+    "max_gap_between_chunks_s": 0.516,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 6200952900
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 1,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "6cacc405862663d222c25f769749764d9ac6c88fa8de6ffc0688ec5a4fff1ac2",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\nclass MyContextObject:\\n    pass\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_pass_obj_sets_was_accessed_on_success():\\n    pass_obj = click.make_pass_decorator(MyContextObject, track_access=True)\\n\\n    @click.command()\\n    @click.pass_obj\\n    def cmd(obj):\\n        pass\\n\\n    ctx = click.Context()\\n    obj = MyContextObject()\\n    \\n    # Simulate command execution\\n    # Since we are testing the decorator logic, we invoke the command\\n    # with the object in the context.\\n    runner = CliRunner()\\n    with runner.isolated_filesystem():\\n        # We need to trigger the command. \\n        # Because click.Context is complex, we'll use a simple command structure.\\n        @click.command()\\n        @click.pass_obj\\n        def hello(obj):\\n            click.echo(\\\"hello\\\")\\n\\n        # We use a custom runner or manual invocation to ensure the object is passed\\n        # In click, pass_obj retrieves from ctx.obj\\n        with runner.run_cli(hello, input=\\\"\\\", catch_exceptions=False) as result:\\n            # This won't work directly because runner creates its own context.\\n            # We must use the command's invoke or similar.\\n            pass\\n\\n    # Correct way to test the decorator logic directly:\\n    obj = MyContextObject()\\n    @click.command()\\n    @pass_obj\\n    def hello(obj_arg):\\n        click.echo(\\\"hi\\\")\\n\\n    runner = CliRunner()\\n    # We use the runner but we need to inject the object into the context.\\n    # The easiest way to test the decorator's effect on the object is to call the function.\\n    # However, the decorator is designed to work within a Click context.\\n    \\n    # Let's use a more direct approach for the decorator test:\\n    @click.command()\\n    @pass_obj\\n    def hello_cmd(obj_arg):\\n        pass\\n\\n    ctx = click.Context(hello_cmd)\\n    ctx.obj = obj\\n    hello_cmd.callback(ctx)\\n    \\n    assert getattr(obj, \\\"_was_accessed\\\", None) is True\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_pass_obj_does_not_set_was_accessed_if_not_called():\\n    pass_obj = click.make_pass_decorator(MyContextObject, track_access=True)\\n\\n    @click.command()\\n    @click.option(\\\"--fail\\\", is_flag=True)\\n    @pass_obj\\n    def hello_cmd(obj_arg, fail):\\n        if fail:\\n            raise click.ClickException(\\\"failed\\\")\\n        pass\\n\\n    obj = MyContextObject()\\n    runner = CliRunner()\\n    \\n    # We simulate a failure before the decorated function is reached or during it.\\n    # If the exception is raised inside the command, the decorator's logic \\n    # (which usually wraps the call) might or might not have run.\\n    # The rule says: \\\"upon successful execution... set attribute\\\".\\n    # If it fails, it's not successful.\\n\\n    @click.command()\\n    @click.pass_obj\\n    def failing_cmd(obj_arg):\\n        raise click.ClickException(\\\"error\\\")\\n\\n    # We need to manually trigger the command with the object\\n    ctx = click.Context(failing_cmd, obj=obj)\\n    try:\\n        failing_cmd.callback(ctx)\\n    except click.ClickException:\\n        pass\\n\\n    assert getattr(obj, \\\"_was_accessed\\\", None) is not True\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_pass_obj_without_track_access_does_nothing():\\n    pass_obj = click.make_pass_decorator(MyContextObject, track_access=False)\\n\\n    @click.command()\\n    @pass_obj\\n    def hello_cmd(obj_arg):\\n        pass\\n\\n    obj = MyContextObject()\\n    ctx = click.Context(hello_cmd, obj=obj)\\n    hello_cmd.callback(ctx)\\n\\n    assert not hasattr(obj, \\\"_was_accessed\\\")\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_pass_obj_ensure_true_behavior():\\n    # Testing existing 'ensure' functionality to ensure no regression\\n    pass_obj = click.make_pass_decorator(MyContextObject, ensure=True)\\n\\n    @click.command()\\n    @pass_obj\\n    def hello_cmd(obj_arg):\\n        pass\\n\\n    runner = CliRunner()\\n    # If ensure=True, and ctx.obj is None, it should raise an error.\\n    # We test this by running a command where no object is provided.\\n    # However, make_pass_decorator is usually used in a context where ctx.obj is set.\\n    # If ensure=True, click raises a MissingParameter error if ctx.obj is None.\\n    \\n    with runner.isolated_filesystem():\\n        # We can't easily use CliRunner to inject ctx.obj=None and check ensure=True\\n        # without a full app, so we test the logic directly.\\n        @click.command()\\n        @pass_obj\\n        def cmd(obj):\\n            pass\\n        \\n        ctx = click.Context(cmd, obj=None)\\n        with pytest.raises(click.exceptions.MissingParameter):\\n            cmd.callback(ctx)\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_make_pass_decorator_standard_behavior():\\n    # Ensure standard pass_obj still works without track_access\\n    pass_obj = click.make_pass_decorator(MyContextObject)\\n\\n    @click.command()\\n    @pass_obj\\n    def hello_cmd(obj_arg):\\n        click.echo(f\\\"{type(obj_arg).__name__}\\\")\\n\\n    runner = CliRunner()\\n    # We need to provide the object via context. \\n    # In a real CLI, this is done via context_settings or similar.\\n    # For a black box test of the decorator, we can use a custom command.\\n    \\n    @click.command()\\n    @pass_obj\\n    def hello_cmd(obj_arg):\\n        click.echo(\\\"success\\\")\\n\\n    # To test standard behavior via CliRunner, we'd need to wrap it in a group\\n    # that sets the object.\\n    @click.group()\\n    @click.pass_context\\n    def cli(ctx):\\n        ctx.obj = MyContextObject()\\n\\n    @cli.command()\\n    @pass_obj\\n    def hello(obj):\\n        click.echo(\\\"hello\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cli, ['hello'])\\n    assert result.exit_code == 0\\n    assert \\\"hello\\\" in result.output\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T014250Z-generate-0d5916",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 6.516,
+  "seed": 1,
+  "started_at": "2026-11-25T01:44:19.888682+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1177,
+  "tokens_out": 1797,
+  "try": 1
+}

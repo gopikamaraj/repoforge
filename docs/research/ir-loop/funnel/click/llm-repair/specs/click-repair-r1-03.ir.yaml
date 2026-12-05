@@ -1,0 +1,48 @@
+# Research candidate click-repair-r1-03 (llm-repair); counted = false. Do not edit: regenerate from the decision log.
+schema_version: repoforge-ir/1
+api:
+- {doc: Allows multiple validation rules to be applied sequentially to a single argument., kind: new_parameter,
+  name: combine_rules, owner: Argument, signature: 'click.Argument(..., combine_rules=True)', value_type: bool}
+command:
+  params:
+  - api_args: {combine_rules: true}
+    decls: []
+    kind: argument
+    name: port
+    type: int
+id: combine-multiple-argument-validation-rules
+kind: feature
+ops:
+- {id: port_cli, op: read_source, param: port, source: cli}
+- after: [port_cli]
+  id: port_res
+  op: resolve_precedence
+  order: [cli]
+  param: port
+- after: [port_res]
+  id: port_req
+  on_error: port_req_err
+  op: validate
+  param: port
+  predicate: {kind: required}
+- after: [port_req]
+  id: port_range
+  on_error: port_range_err
+  op: validate
+  param: port
+  predicate: {kind: range, max: 100, max_inclusive: true, min: 1, min_inclusive: true}
+- error_class: usage
+  fields: {}
+  id: port_req_err
+  op: format_error
+  template: 'Missing required argument: ''port''.'
+- error_class: bad_parameter
+  fields: {bound: bound.compact, value: value.str}
+  id: port_range_err
+  op: format_error
+  template: Value {value} is out of range {bound}.
+summary: A developer using click needs to apply multiple validation rules to a single command argument to ensure
+  data integrity. This would allow the command to proceed only if all specified checks pass.
+title: Combine Multiple Argument Validation Rules
+provenance: search
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}

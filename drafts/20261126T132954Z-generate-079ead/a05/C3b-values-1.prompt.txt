@@ -1,0 +1,155 @@
+[system]
+You choose inputs and exact expected results for ONE rule. Code renders the tests from <pattern>.
+
+Write one case for each kind in <required_kinds>. Each case has:
+- slots: a JSON value for EVERY slot of <pattern> (strings in JSON quotes, numbers, lists, objects, true, false, null). For a value JSON cannot express (a Python object), write {"py": "<one Python expression>"}.
+- expected: exactly one of
+  {"kind": "returns", "value": <the JSON value the expression returns>}
+  {"kind": "returns_bytes", "text": "<the returned bytes as text>"}
+  {"kind": "raises", "exception": "ValueError", "message_fragment": "<part of the message>"} (the fragment is required for the package's own exceptions and for TypeError/AttributeError, which the current code also raises for unknown names)
+  {"kind": "cli", "exit_code": 0, "output_fragment": "<part of the output>"} (cli patterns only)
+
+The expected result must follow from the rule text alone. 'boundary' is the edge of what the rule allows; 'invalid' is input the rule rejects, and it must fail because of the NEW behaviour; 'interaction' is a case where this rule and another rule in <rules> apply together. Different cases need different inputs. <example> shows the format for a different task.
+
+[user]
+<idea>
+{
+ "name": "make-env-clear",
+ "title": "Add clear parameter to CliRunner.make_env",
+ "behaviour": "CliRunner.make_env(clear=True) returns only the provided overrides, ignoring the runner's existing environment.",
+ "new_names": [
+  "click.testing.CliRunner.make_env(clear=)"
+ ],
+ "changed_names": [
+  "click.testing.CliRunner.make_env"
+ ],
+ "anchors": [
+  "src/click/testing.py::CliRunner.make_env"
+ ],
+ "rule_sketch": [
+  "When clear is True, the returned dictionary contains only the provided overrides; otherwise, it contains the runner's environment updated with overrides."
+ ],
+ "estimated_changed_lines": 5,
+ "tags": {
+  "task_type": "change",
+  "area": "testing",
+  "rule_kind": "compatibility",
+  "api_surface": "new-parameter",
+  "rule_count": 1
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.testing.CliRunner.make_env",
+  "kind": "parameter",
+  "signature": "def make_env(self, overrides: cabc.Mapping[str, str | None] | None = None, clear: bool = False) -> cabc.Mapping[str, str | None]",
+  "summary": "clear: if True, returns only the provided overrides, ignoring the existing environment"
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "compatibility",
+  "given": "a CliRunner instance and os.environ containing {'A': 'B'}",
+  "when": "runner.make_env(overrides={'C': 'D'}, clear=True)",
+  "then": "the result is `{'C': 'D'}`"
+ }
+]
+</rules>
+
+<rule>
+{
+ "id": "R1",
+ "kind": "compatibility",
+ "given": "a CliRunner instance and os.environ containing {'A': 'B'}",
+ "when": "runner.make_env(overrides={'C': 'D'}, clear=True)",
+ "then": "the result is `{'C': 'D'}`"
+}
+</rule>
+
+<pattern>
+{
+ "type": "call",
+ "setup": "import os\nfrom click.testing import CliRunner\nrunner = CliRunner()\nos.environ['A'] = 'B'\noverrides = {slot_overrides}",
+ "expr": "runner.make_env(overrides=overrides, clear={clear_flag})",
+ "command": null,
+ "args": null,
+ "input_slot": null,
+ "slots": [
+  {
+   "name": "slot_overrides",
+   "meaning": "the dictionary of environment variable overrides"
+  },
+  {
+   "name": "clear_flag",
+   "meaning": "whether to clear the existing environment"
+  }
+ ]
+}
+</pattern>
+
+<required_kinds>
+[
+ "normal",
+ "boundary"
+]
+</required_kinds>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.testing`: BytesIOCopy, CliRunner, EchoingStdin, ExceptionInfo, Result, StreamMixer, make_input_stream.
+NOT importable from `click` top level: BytesIOCopy (use click.testing.BytesIOCopy), CliRunner (use click.testing.CliRunner), EchoingStdin (use click.testing.EchoingStdin), ExceptionInfo (use click.testing.ExceptionInfo), Result (use click.testing.Result), StreamMixer (use click.testing.StreamMixer), make_input_stream (use click.testing.make_input_stream).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "cases": [
+  {
+   "kind": "normal",
+   "slots": {
+    "step": 5,
+    "value": "5"
+   },
+   "expected": {
+    "kind": "returns",
+    "value": 5
+   },
+   "why": "a value on the grid is accepted"
+  },
+  {
+   "kind": "invalid",
+   "slots": {
+    "step": 5,
+    "value": "7"
+   },
+   "expected": {
+    "kind": "raises",
+    "exception": "click.BadParameter",
+    "message_fragment": "not a multiple of 5"
+   },
+   "why": "a value off the grid is rejected"
+  },
+  {
+   "kind": "boundary",
+   "slots": {
+    "step": 5,
+    "value": "10"
+   },
+   "expected": {
+    "kind": "returns",
+    "value": 10
+   },
+   "why": "the upper bound is on the grid"
+  }
+ ]
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

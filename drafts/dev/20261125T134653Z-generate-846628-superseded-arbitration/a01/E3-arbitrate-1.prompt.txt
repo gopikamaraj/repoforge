@@ -1,0 +1,35 @@
+[system]
+A test case fails against an implementation. Decide who is wrong, using ONLY the rule text.
+
+- implementation_wrong: the case's expected result follows from the rule; the implementation must change.
+- case_contradicts_rule: the case's expected result contradicts the rule text; give corrected_expect, which must be stated by the rule itself.
+- case_ambiguous: the rule does not decide this input; the case should be dropped.
+
+<expected> is what the case expects, <actual> what the implementation did. Explain in one or two sentences.
+
+[user]
+<rule>
+R1 (cross-command): given a mock file object `S` that tracks calls to its `.flush()` method, when calling `click.echo('test', file=S, flush=True)`, then `S.flush` is called 1 time
+</rule>
+
+<case>
+{
+ "type": "call",
+ "setup": "class MockFile:\n    def __init__(self):\n        self.flushed = 0\n    def write(self, s): pass\n    def flush(self):\n        self.flushed += 1\nS = MockFile()",
+ "expr": "click.echo('test', file=S, flush=True) or S.flushed",
+ "why": "When flush=True is explicitly passed, the stream's flush method should be called exactly once."
+}
+</case>
+
+<expected>
+{
+ "value": "'，1'"
+}
+</expected>
+
+<actual>
+AssertionError: expected '，1', got 1
+assert 1 == '，1'
+</actual>
+
+Answer with one JSON object that matches the response schema. Nothing else.

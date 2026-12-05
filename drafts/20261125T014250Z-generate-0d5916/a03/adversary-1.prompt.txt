@@ -1,0 +1,77 @@
+[system]
+You write plausible WRONG implementations of a feature contract, to prove that its tests catch real
+mistakes. You see the contract and a correct reference patch. Write exactly 3 wrong patches.
+
+Requirements:
+- Each wrong patch violates EXACTLY ONE named rule (breaks_rule) in a subtle, realistic way that a careless
+  engineer could make (an off-by-one, a wrong precedence, a missing case, a slightly different message).
+  Everything else must still behave like the reference.
+- The 3 patches should break different rules where the contract has more than one rule.
+- Each patch is a list of edits applied ON TOP OF the reference patch (same edit operations as an
+  implementer: replace_symbol, insert_after_symbol, replace_text, create_file).
+- The code must still import and run; do not break unrelated behaviour.
+
+[user]
+<contract>
+{
+ "title": "Add stateful tracking to pass_obj decorator",
+ "task_type": "change",
+ "instruction": "# Add stateful tracking to pass_obj decorator\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\nIntroduce a way to verify if a decorated function actually consumed the object passed via `pass_obj` by attaching a stateful flag to the object itself.\n\n## Public API\n\nclick.make_pass_decorator(object_type: type[T], ensure: bool=False, track_access: bool=False) -> ...\n\n## Rules\n\n- **R1.** If `make_pass_decorator` is called with `track_access=True`, the resulting decorator will, upon successful execution of the decorated function, set an attribute `_was_accessed` to `True` on the object being passed. If the decorated function is never called (e.g., due to a validation error earlier in the command chain), the attribute must not be set or must remain its default state.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "state",
+   "text": "If `make_pass_decorator` is called with `track_access=True`, the resulting decorator will, upon successful execution of the decorated function, set an attribute `_was_accessed` to `True` on the object being passed. If the decorated function is never called (e.g., due to a validation error earlier in the command chain), the attribute must not be set or must remain its default state."
+  }
+ ],
+ "api_sketch": "click.make_pass_decorator(object_type: type[T], ensure: bool=False, track_access: bool=False) -> ..."
+}
+</contract>
+
+<reference_patch>
+diff --git a/src/click/decorators.py b/src/click/decorators.py
+index 0c7b6c4..da93e05 100644
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -49,7 +49,9 @@ def pass_obj(f: t.Callable[te.Concatenate[T, P], R]) -> t.Callable[P, R]:
+ 
+ 
+ def make_pass_decorator(
+-    object_type: type[T], ensure: bool = False
++    object_type: type[T],
++    ensure: bool = False,
++    track_access: bool = False,
+ ) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]:
+     """Given an object type this creates a decorator that will work
+     similar to :func:`pass_obj` but instead of passing the object of the
+@@ -71,6 +73,9 @@ def make_pass_decorator(
+     :param object_type: the type of the object to pass.
+     :param ensure: if set to `True`, a new object will be created and
+                    remembered on the context if it's not there yet.
++    :param track_access: if set to `True`, the decorator will set
++                         `_was_accessed = True` on the object if the
++                         decorated function is successfully called.
+     """
+ 
+     def decorator(f: t.Callable[te.Concatenate[T, P], R]) -> t.Callable[P, R]:
+@@ -90,7 +95,15 @@ def make_pass_decorator(
+                     " existing."
+                 )
+ 
+-            return ctx.invoke(f, obj, *args, **kwargs)
++            try:
++                result = ctx.invoke(f, obj, *args, **kwargs)
++            except Exception:
++                raise
++
++            if track_access:
++                setattr(obj, "_was_accessed", True)
++
++            return result
+ 
+         return update_wrapper(new_func, f)
+ 
+
+</reference_patch>
+
+Answer with one JSON object matching the response schema. No prose outside it.

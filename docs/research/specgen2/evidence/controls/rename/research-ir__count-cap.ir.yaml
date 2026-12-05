@@ -1,0 +1,100 @@
+schema_version: repoforge-ir/1
+id: count-cap-rename
+kind: feature
+title: Count options can cap how often they are repeated
+summary: click.Option gains zq0_m=. A count option (count=True) with zq0_m=N rejects
+  more than N occurrences on the command line with a usage error.
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+provenance: human-authored
+api:
+- kind: new_parameter
+  owner: Option
+  name: zq0_m
+  value_type: int
+  signature: click.Option(..., zq0_m=None)
+  doc: 'For a count option: the most occurrences allowed on the command line. None
+    means no limit.'
+command:
+  name: cli
+  params:
+  - name: zq1_v
+    decls:
+    - -v
+    - --zq1_v
+    count: true
+    api_args:
+      zq0_m: 3
+  - name: zq2_q
+    decls:
+    - -q
+    - --zq2_q
+    count: true
+ops:
+- id: v_cli
+  op: read_source
+  param: zq1_v
+  source: cli
+- id: v_cfg
+  op: read_source
+  param: zq1_v
+  source: config
+- id: v_def
+  op: read_source
+  param: zq1_v
+  source: default
+- id: v_src
+  op: resolve_precedence
+  param: zq1_v
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - v_cli
+  - v_cfg
+  - v_def
+- id: v_count
+  op: extension
+  ext: count_value
+  param: zq1_v
+  args:
+    range_help: hidden
+- id: v_max
+  op: validate
+  param: zq1_v
+  after:
+  - v_src
+  on_error: too_many_msg
+  predicate:
+    kind: range
+    max: 3
+    max_inclusive: true
+- id: too_many_msg
+  op: format_error
+  error_class: usage
+  template: Option {option} may be given at most {bound} times.
+  fields:
+    option: param.opts
+    bound: bound
+- id: q_cli
+  op: read_source
+  param: zq2_q
+  source: cli
+- id: q_cfg
+  op: read_source
+  param: zq2_q
+  source: config
+- id: q_def
+  op: read_source
+  param: zq2_q
+  source: default
+- id: q_count
+  op: extension
+  ext: count_value
+  param: zq2_q
+  args:
+    range_help: hidden
+unexpressed: []

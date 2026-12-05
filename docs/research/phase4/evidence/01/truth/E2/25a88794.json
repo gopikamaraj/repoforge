@@ -1,0 +1,77 @@
+{
+ "id": "25a88794",
+ "set": "E2",
+ "spec": "specs/click/p3-dev/25a88794.ir.yaml",
+ "commit": "25a88794c10bb35e62802171af6346f9791da0f7",
+ "parent": "e79c2b47aa5b456e6c70f980ecf0f883447eb340",
+ "truth": {
+  "upstream": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Parameter.type_cast_value",
+    "kind": "edit",
+    "lines": [
+     1950,
+     1951,
+     1949,
+     1952,
+     1957
+    ],
+    "code": [
+     "return tuple(self.type(x or (), self, ctx) for x in value or ())",
+     "return self.type(value or (), self, ctx)",
+     "return tuple(self.type(x, self, ctx) for x in value)",
+     "return self.type(value, self, ctx)",
+     "return tuple(_convert(x, level - 1) for x in value)"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/core.py",
+    "qualname": "Parameter.type_cast_value.<locals>._convert",
+    "kind": "edit",
+    "lines": [
+     1956
+    ],
+    "code": [
+     "return tuple(_convert(x, level - 1) for x in value or ())"
+    ],
+    "imports_only": false
+   }
+  ],
+  "phase3_model": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Parameter.consume_value",
+    "kind": "edit",
+    "lines": [
+     1933,
+     1934
+    ],
+    "code": [
+     "source = ParameterSource.DEFAULT",
+     "if value is not None:"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/core.py",
+    "qualname": "Parameter.get_default",
+    "kind": "edit",
+    "lines": [
+     1914
+    ],
+    "code": [
+     "if rv is None:",
+     "if self.multiple:",
+     "return ()",
+     "if self.nargs != 1:",
+     "return None"
+    ],
+    "imports_only": false
+   }
+  ]
+ },
+ "upstream_diff": "diff --git a/CHANGES.rst b/CHANGES.rst\nindex af2ec10..4866943 100644\n--- a/CHANGES.rst\n+++ b/CHANGES.rst\n@@ -127,6 +127,10 @@ Unreleased\n     value did not come from the command line args. :issue:`1649`\n -   Added ``ParameterSource.PROMPT`` to track parameter values that were\n     prompted for. :issue:`1649`\n+-   Options with ``nargs`` > 1 no longer raise an error if a default is\n+    not given. Parameters with ``nargs`` > 1 default to ``None``, and\n+    parameters with ``multiple=True`` or ``nargs=-1`` default to an\n+    empty tuple. :issue:`472`\n \n \n Version 7.1.2\ndiff --git a/src/click/core.py b/src/click/core.py\nindex ddd9990..39f99fb 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -142,6 +142,9 @@ class ParameterSource(enum.Enum):\n \n     .. versionchanged:: 8.0\n         Use :class:`~enum.Enum` and drop the ``validate`` method.\n+\n+    .. versionchanged:: 8.0\n+        Added the ``PROMPT`` value.\n     \"\"\"\n \n     COMMANDLINE = enum.auto()\n@@ -735,6 +738,10 @@ class Context:\n \n         :param name: The name of the parameter.\n         :rtype: ParameterSource\n+\n+        .. versionchanged:: 8.0\n+            Returns ``None`` if the parameter was not provided from any\n+            source.\n         \"\"\"\n         return self._parameter_source.get(name)\n \n@@ -1781,6 +1788,15 @@ class Parameter:\n         be removed in 8.1, until then it will be wrapped to match the\n         new requirements.\n \n+    .. versionchanged:: 8.0\n+        For ``multiple=True, nargs>1``, the default must be a list of\n+        tuples.\n+\n+    .. versionchanged:: 8.0\n+        Setting a default is no longer required for ``nargs>1``, it will\n+        default to ``None``. ``multiple=True`` or ``nargs=-1`` will\n+        default to ``()``.\n+\n     .. versionchanged:: 7.1\n         Empty environment variables are ignored rather than taking the\n         empty string value. This makes it possible for scripts to clear\n@@ -1939,6 +1955,9 @@ class Parameter:\n         This automatically handles things like `nargs` and `multiple` as\n         well as composite types.\n         \"\"\"\n+        if value is None:\n+            return () if self.multiple or self.nargs == -1 else None\n+\n         if self.type.is_composite:\n             if self.nargs <= 1:\n                 raise TypeError(\n@@ -1946,14 +1965,17 @@ class Parameter:\n                     f\" been set to {self.nargs}. This is not supported;\"\n                     \" nargs needs to be set to a fixed value > 1.\"\n                 )\n+\n             if self.multiple:\n-                return tuple(self.type(x or (), self, ctx) for x in value or ())\n-            return self.type(value or (), self, ctx)\n+                return tuple(self.type(x, self, ctx) for x in value)\n+\n+            return self.type(value, self, ctx)\n \n         def _convert(value, level):\n             if level == 0:\n                 return self.type(value, self, ctx)\n-            return tuple(_convert(x, level - 1) for x in value or ())\n+\n+            return tuple(_convert(x, level - 1) for x in value)\n \n         return _convert(value, (self.nargs != 1) + bool(self.multiple))\n \n",
+ "phase3_patch": "docs/research/phase3/evidence/06/replay/25a88794.diff"
+}

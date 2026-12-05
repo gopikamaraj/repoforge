@@ -1,0 +1,78 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..029f597 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -33,6 +33,7 @@ from .exceptions import BadOptionUsage as BadOptionUsage
+ from .exceptions import BadParameter as BadParameter
+ from .exceptions import ClickException as ClickException
+ from .exceptions import FileError as FileError
++from .exceptions import MissingPrerequisite as MissingPrerequisite
+ from .exceptions import MissingParameter as MissingParameter
+ from .exceptions import NoSuchCommand as NoSuchCommand
+ from .exceptions import NoSuchOption as NoSuchOption
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..29bd693 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -319,6 +319,61 @@ class BadOptionUsage(UsageError):
+         super().__init__(message, ctx)
+         self.option_name = option_name
+ 
++class MissingPrerequisite(UsageError):
++    """An exception that signals a missing prerequisite for a parameter.
++
++    This is useful when implementing CLI commands with interdependent options,
++    such as --format requiring --output, or --cert requiring --key.
++
++    :param param_name: the name of the parameter that has missing prerequisites.
++    :param prerequisites: the names of the required parameters that are missing.
++    :param message: optionally an explicit message to use instead of the default.
++    :param ctx: optionally the context that caused this error.  Click will
++                fill in the context automatically in some situations.
++    """
++
++    param_name: t.Final[str]
++    prerequisites: t.Final[tuple[str, ...]]
++
++    def __init__(
++        self,
++        param_name: str,
++        prerequisites: str | cabc.Sequence[str],
++        message: str | None = None,
++        ctx: Context | None = None,
++    ) -> None:
++        # Normalize prerequisites to a tuple
++        if isinstance(prerequisites, str):
++            if not prerequisites:
++                raise ValueError("At least one prerequisite must be provided.")
++            prerequisites_tuple = (prerequisites,)
++        elif isinstance(prerequisites, cabc.Sequence):
++            if len(prerequisites) == 0:
++                raise ValueError("At least one prerequisite must be provided.")
++            prerequisites_tuple = tuple(prerequisites)
++        else:
++            raise TypeError(
++                "prerequisites must be a string or sequence of strings, "
++                f"got {type(prerequisites).__name__}"
++            )
++
++        # Store the attributes
++        self.param_name = param_name
++        self.prerequisites = prerequisites_tuple
++        
++        # Generate default message if not provided
++        if message is None:
++            formatted_prereqs = ", ".join(self.prerequisites)
++            message = _("Missing prerequisite for '{param_name}': {formatted_prereqs}").format(
++                param_name=param_name, formatted_prereqs=formatted_prereqs
++            )
++
++        # Initialize the parent class
++        super().__init__(message, ctx)
++
++    def format_message(self) -> str:
++        return self.message
++
+ 
+ class BadArgumentUsage(UsageError):
+     """Raised if an argument is generally supplied but the use of the argument

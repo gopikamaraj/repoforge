@@ -1,0 +1,362 @@
+[system]
+You propose ONE small new task for an existing Python library. Engineers will implement it.
+
+Fill the JSON fields:
+- name: a short slug; title: a short title.
+- behaviour: one line saying what the library will do that it does not do today.
+- new_names: the new public names, written as 'click.Name', 'click.mod.Name', 'click.Class.member' or 'click.mod.func(param=)'. Empty if only existing behaviour changes.
+- changed_names: existing public names whose behaviour changes (may be empty).
+- anchors: 1-3 anchor ids, copied exactly from <anchors>, of the code that changes.
+- rule_sketch: 1-3 short sentences, each a precise, testable rule.
+- estimated_changed_lines: a small number (at most 80).
+- tags: copy every value from <brief> exactly.
+
+The idea must be small, useful, NEW (not in the library and not in <existing_tasks>), and must fit <brief>. Use only names listed in <api_facts>; new names must not exist yet. <example> shows the format for a different task.
+
+[user]
+<brief>
+{
+ "api_surface": "changed-behaviour",
+ "area": "core-context",
+ "rule_count": 1,
+ "rule_kind": "cross-parameter",
+ "task_type": "change",
+ "constraints": [
+  "Task type 'change': an intentional change of existing behaviour, with guard tests that pin what must stay the same (guards pass both before and after the change).",
+  "API surface 'changed-behaviour': change what existing public API does; add no new public names unless unavoidable.",
+  "Area 'core-context': the change lives mainly in ['src/click/core.py', 'src/click/globals.py'].",
+  "Exactly 1 numbered rule(s) R1..R1. At least one rule has kind 'cross-parameter'. Every rule is checkable by a black-box test through the public API.",
+  "The task must be new: no existing public name may be reused for the new API, and it must not duplicate an existing task (listed under existing_tasks).",
+  "A competent engineer can finish it in 30-120 minutes, in fewer than about 150 changed lines.",
+  "No new dependencies, no network, no changes to the repository's existing tests."
+ ]
+}
+</brief>
+
+<anchors>
+### anchor src/click/core.py::CommandCollection (56 lines)
+```python
+class CommandCollection(Group):
+    """A :class:`Group` that looks up subcommands on other groups. If a command
+    is not found on this group, each registered source is checked in order.
+    Parameters on a source are not added to this group, and a source's callback
+    is not invoked when invoking its commands. In other words, this "flattens"
+    commands in many groups into this one group.
+
+    :param name: The name of the group command.
+    :param sources: A list of :class:`Group` objects to look up commands from.
+    :param kwargs: Other arguments passed to :class:`Group`.
+
+    .. versionchanged:: 8.2
+        This is a subclass of ``Group``. Commands are looked up first on this
+        group, then each of its sources.
+    """
+
+    sources: list[Group]
+
+    def __init__(
+        self,
+        name: str | None = None,
+        sources: list[Group] | None = None,
+        **kwargs: t.Any,
+    ) -> None:
+        super().__init__(name, **kwargs)
+        #: The list of registered groups.
+        self.sources = sources or []
+
+    def add_source(self, group: Group) -> None:
+        """Add a group as a source of commands."""
+        self.sources.append(group)
+
+    def get_command(self, ctx: Context, cmd_name: str) -> Command | None:
+        rv = super().get_command(ctx, cmd_name)
+
+        if rv is not None:
+            return rv
+
+        for source in self.sources:
+            rv = source.get_command(ctx, cmd_name)
+
+            if rv is not None:
+                if self.chain:
+                    _check_nested_chain(self, cmd_name, rv)
+
+                return rv
+
+        return None
+
+    def list_commands(self, ctx: Context) -> list[str]:
+        rv: set[str] = set(super().list_commands(ctx))
+
+        for source in self.sources:
+            rv.update(source.list_commands(ctx))
+
+        return sorted(rv)
+```
+
+### anchor src/click/globals.py::get_current_context (22 lines)
+```python
+def get_current_context(silent: bool = False) -> Context | None:
+    """Returns the current click context.  This can be used as a way to
+    access the current context object from anywhere.  This is a more implicit
+    alternative to the :func:`pass_context` decorator.  This function is
+    primarily useful for helpers such as :func:`echo` which might be
+    interested in changing its behavior based on the current context.
+
+    To push the current context, :meth:`Context.scope` can be used.
+
+    .. versionadded:: 5.0
+
+    :param silent: if set to `True` the return value is `None` if no context
+                   is available.  The default behavior is to raise a
+                   :exc:`RuntimeError`.
+    """
+    try:
+        return t.cast("Context", _local.stack[-1])
+    except (AttributeError, IndexError) as e:
+        if not silent:
+            raise RuntimeError("There is no active click context.") from e
+
+    return None
+```
+
+### anchor src/click/core.py::ParameterSource (37 lines)
+```python
+class ParameterSource(enum.IntEnum):
+    """This is an :class:`~enum.IntEnum` that indicates the source of a
+    parameter's value.
+
+    Use :meth:`click.Context.get_parameter_source` to get the
+    source for a parameter by name.
+
+    Members are ordered from most explicit to least explicit source.
+    This allows comparison to check if a value was explicitly provided:
+
+    .. code-block:: python
+
+        source = ctx.get_parameter_source("port")
+        if source < click.ParameterSource.DEFAULT_MAP:
+            ...  # value was explicitly set
+
+    .. versionchanged:: 8.3.3
+        Use :class:`~enum.IntEnum` and reorder members from most to
+        least explicit. Supports comparison operators.
+
+    .. versionchanged:: 8.0
+        Use :class:`~enum.Enum` and drop the ``validate`` method.
+
+    .. versionchanged:: 8.0
+        Added the ``PROMPT`` value.
+    """
+
+    PROMPT = enum.auto()
+    """Used a prompt to confirm a default or provide a value."""
+    COMMANDLINE = enum.auto()
+    """The value was provided by the command line args."""
+    ENVIRONMENT = enum.auto()
+    """The value was provided with an environment variable."""
+    DEFAULT_MAP = enum.auto()
+    """Used a default provided by :attr:`Context.default_map`."""
+    DEFAULT = enum.auto()
+    """Used the default specified by the parameter."""
+```
+
+### anchor src/click/core.py::Argument (104 lines)
+```python
+class Argument(Parameter):
+    """Arguments are positional parameters to a command.  They generally
+    provide fewer features than options but can have infinite ``nargs``
+    and are required by default.
+
+    All parameters are passed onwards to the constructor of :class:`Parameter`.
+
+    :param help: the help string.
+
+    .. versionchanged:: 8.5.0
+        Added the ``help`` parameter.
+    """
+
+    param_type_name = "argument"
+
+    def __init__(
+        self,
+        param_decls: cabc.Sequence[str],
+        required: bool | None = None,
+        help: str | None = None,
+        **attrs: t.Any,
+    ) -> None:
+        # Auto-detect the requirement status of the argument if not explicitly set.
+        if required is None:
+            # The argument gets automatically required if it has no explicit default
+            # value set and is setup to match at least one value.
+            if attrs.get("default", UNSET) is UNSET:
+                required = attrs.get("nargs", 1) > 0
+            # If the argument has a default value, it is not required.
+            else:
+                required = False
+
+        if "multiple" in attrs:
+            raise TypeError("__init__() got an unexpected keyword argument 'multiple'.")
+
+        super().__init__(param_decls, required=required, help=help, **attrs)
+
+    @property
+    def human_readable_name(self) -> str:
+        if self.metavar is not None:
+            return self.metavar
+        return self.name.upper()
+
+    def make_metavar(self, ctx: Context) -> str:
+        if self.metavar is not None:
+            return self.metavar
+        var = self.type.get_metavar(param=self, ctx=ctx)
+        if not var:
+            var = self.name.upper()
+        # Types like ``Choice`` and ``DateTime`` already surround their metavar
+        # with square brackets to enumerate the allowed values. Reuse those
+        # outer brackets as the optional-argument indicator instead of wrapping
+        # the metavar in a second pair, which would produce ``[[a|b|c]]``.
+        already_bracketed = var.startswith("[") and var.endswith("]")
+        if self.deprecated:
+            var += "!"
+        if not self.required and not already_bracketed:
+            var = f"[{var}]"
+        if self.nargs != 1:
+            var += "..."
+        return var
+
+    def _parse_decls(
+        self, decls: cabc.Sequence[str], expose_value: bool
+    ) -> tuple[str, list[str], list[str]]:
+        if not decls:
+            if not expose_value:
+                return "", [], []
+            raise TypeError("Argument is marked as exposed, but does not have a name.")
+        if len(decls) == 1:
+            name = arg = decls[0]
+            name = name.replace("-", "_").lower()
+        else:
+            raise TypeError(
+                _(
+                    "Arguments take exactly one parameter declaration, got"
+                    " {length}: {decls}."
+                ).format(length=len(decls), decls=decls)
+            )
+        return name, [arg], []
+
+    def get_usage_pieces(self, ctx: Context) -> list[str]:
+        return [self.make_metavar(ctx)]
+
+    def get_help_record(self, ctx: Context) -> tuple[str, str]:
+        """Returns the argument's help row: its metavar and its help text.
+
+        Unlike :meth:`Option.get_help_record`, this never returns ``None``. An
+        argument cannot be hidden, so an undocumented one still gets a row, with
+        an empty description.
+
+        .. versionchanged:: 8.5.1
+            Always returns a tuple. It used to return ``None`` when ``help`` was
+            not set.
+        """
+        return self.make_metavar(ctx), self.help or ""
+
+    def get_error_hint(self, ctx: Context | None) -> str:
+        if ctx is not None:
+            return f"'{self.make_metavar(ctx)}'"
+        return f"'{self.human_readable_name}'"
+
+    def add_to_parser(self, parser: _OptionParser, ctx: Context) -> None:
+        parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)
+```
+
+### anchor src/click/core.py::Context.get_help (5 lines)
+```python
+    def get_help(self) -> str:
+        """Helper method to get formatted help page for the current
+        context and command.
+        """
+        return self.command.get_help(self)
+```
+</anchors>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.core`: Argument, Command, CommandCollection, Context, F, Group, Option, Parameter, ParameterSource, V, augment_usage_errors, batch, iter_params_for_processing.
+Importable from `click.globals`: get_current_context, pop_context, push_context, resolve_color_default.
+NOT importable from `click` top level: F (use click.core.F), V (use click.core.V), augment_usage_errors (use click.core.augment_usage_errors), batch (use click.core.batch), iter_params_for_processing (use click.core.iter_params_for_processing), pop_context (use click.globals.pop_context), push_context (use click.globals.push_context), resolve_color_default (use click.globals.resolve_color_default).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<existing_tasks>
+[
+ {
+  "id": "conflicts-with",
+  "title": "Add mutually exclusive options to click (conflicts_with)"
+ },
+ {
+  "id": "duration",
+  "title": "Add a click.Duration parameter type (1h30m -> timedelta)"
+ },
+ {
+  "id": "envvar-error-hint",
+  "title": "Fix: error messages omit the env var derived from auto_envvar_prefix"
+ },
+ {
+  "id": "format-help-list",
+  "title": "Add click.formatting.format_help_list for bulleted help text"
+ },
+ {
+  "id": "format-test-result",
+  "title": "Add format_result helper in click.testing for test diagnostics"
+ },
+ {
+  "id": "missing-prerequisite-error",
+  "title": "Add click.MissingPrerequisite exception for cross-parameter dependency validation"
+ },
+ {
+  "id": "pass-meta-key-factory",
+  "title": "Let pass_meta_key create and store a missing meta value via meta_factory"
+ },
+ {
+  "id": "invoke-parameter-source",
+  "title": "Fix: get_parameter_source returns None after ctx.invoke / ctx.forward (add ParameterSource.INVOKE)"
+ },
+ {
+  "id": "metavar-ellipsis",
+  "title": "Mark repeatable options (multiple=True) with ... in help output"
+ }
+]
+</existing_tasks>
+
+<example>
+{
+ "name": "range-step",
+ "title": "Add a step to click.Range",
+ "behaviour": "Range(min, max, step=n) accepts only values min, min+n, min+2n, ...",
+ "new_names": [
+  "click.types.Range(step=)"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/types.py::Range"
+ ],
+ "rule_sketch": [
+  "values not on the step grid fail with BadParameter"
+ ],
+ "estimated_changed_lines": 20,
+ "tags": {
+  "task_type": "feature",
+  "area": "types",
+  "rule_kind": "boundary",
+  "api_surface": "new-parameter",
+  "rule_count": 1
+ }
+}
+</example>
+
+<error>
+Your previous answer was rejected by automatic checks. Fix exactly these problems and answer again:
+- ollama try 1: output failed schema validation: empty response
+</error>
+
+Answer with one JSON object that matches the response schema. Nothing else.

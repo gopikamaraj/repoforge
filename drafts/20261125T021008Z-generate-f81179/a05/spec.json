@@ -1,0 +1,40 @@
+{
+  "task_id": "inherited-option",
+  "title": "Add click.InheritedOption to inherit option values from parent command contexts",
+  "description": "Provide an Option subclass that inherits its value and parameter source from ancestor command contexts when not explicitly passed on the command line.",
+  "goal": "In multi-level Click CLIs (such as a group with subcommands), users frequently want subcommands to share common options with parent groups (such as `--format`, `--config`, or `--verbose`) without re-specifying them or having parent values ignored when commands are dispatched. Standard Click options on subcommands do not inherit parsed values from parent contexts. `InheritedOption` solves this by inspecting ancestor contexts when an option is omitted on the subcommand.\n\n```python\nimport click\n\n@click.group()\n@click.option('--output', default='out.txt')\ndef cli(output):\n    pass\n\n@cli.command()\n@click.option('--output', cls=click.InheritedOption)\ndef build(output):\n    click.echo(f'Writing to {output}')\n```\n\nRunning `cli --output custom.txt build` produces `Writing to custom.txt`, while running `cli --output custom.txt build --output override.txt` allows the subcommand to override it.",
+  "api_sketch": "```python\n# src/click/decorators.py and exported in src/click/__init__.py\nfrom .core import Option, Context\nimport typing as t\n\nclass InheritedOption(Option):\n    \"\"\"An Option that inherits its value from the nearest ancestor context\n    where the parameter was set, unless explicitly provided on the command line.\n    \"\"\"\n    def handle_parse_result(\n        self, ctx: Context, opts: t.Mapping[str, t.Any], args: list[str]\n    ) -> tuple[t.Any, list[str]]: ...\n```",
+  "rules": [
+    {
+      "id": "R1",
+      "kind": "cross-command",
+      "text": "When a parameter using `cls=InheritedOption` is not provided in the command-line options for the current command, it searches ancestor contexts in bottom-up order (`ctx.parent`, `ctx.parent.parent`, etc.). If an ancestor context has `self.name` in its `params` with a value other than `None`, the current command inherits that value and adopts that ancestor's parameter source via `ctx.set_parameter_source(self.name, ancestor_source)`. If no ancestor defines `self.name` with a non-`None` value, or if `ctx.parent` is `None`, standard default processing applies."
+    },
+    {
+      "id": "R2",
+      "kind": "source-precedence",
+      "text": "When a parameter using `cls=InheritedOption` is explicitly passed on the command line of the current command, its command-line value takes precedence over any values in ancestor contexts, and its parameter source is set to `ParameterSource.COMMANDLINE`. If neither the command line nor any ancestor provides a non-`None` value, and the option's default is used, its parameter source is set to `ParameterSource.DEFAULT`."
+    }
+  ],
+  "new_public_names": [
+    "click.InheritedOption",
+    "click.decorators.InheritedOption"
+  ],
+  "touch_points": [
+    "src/click/decorators.py",
+    "src/click/__init__.py"
+  ],
+  "guard_note": "Options using the default `Option` class must keep their existing parsing, default assignment, and parameter source behaviors unchanged.",
+  "difficulty": "medium",
+  "expert_time_estimate_min": 35,
+  "junior_time_estimate_min": 75,
+  "keywords": [
+    "option",
+    "inheritance",
+    "decorators",
+    "context",
+    "subcommand",
+    "group",
+    "parameter-source"
+  ]
+}

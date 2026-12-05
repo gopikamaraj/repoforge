@@ -1,0 +1,109 @@
+[system]
+You write guard cases: existing behaviour of a Python library that must NOT change when <idea> is implemented.
+
+Write 2-3 cases, kind 'guard', that use only EXISTING public API (names in <api_facts>; never the new names in <api>), each pinning current behaviour of the names in <changed> without the new feature. Expected results must be exactly what the library returns today; prefer simple, certain behaviour. A guard must check what the code produces: if a call returns None, make expr return its output instead (e.g. `click.echo('x', file=out) or out.getvalue()`). Same case format as <example>.
+
+[user]
+<idea>
+{
+ "name": "command-pass-extra-args",
+ "title": "Allow passing extra arguments to command callback",
+ "behaviour": "Command.invoke(ctx) passes unparsed positional arguments to the callback as a keyword argument 'extra_args' if pass_extra_args=True.",
+ "new_names": [
+  "click.Command.__init__(pass_extra_args=)"
+ ],
+ "changed_names": [
+  "click.Command.invoke"
+ ],
+ "anchors": [
+  "src/click/core.py::Command.__init__",
+  "src/click/core.py::Command.invoke"
+ ],
+ "rule_sketch": [
+  "If pass_extra_args is True, the callback receives an extra_args keyword argument containing the unparsed positional arguments (ctx.args)."
+ ],
+ "estimated_changed_lines": 12,
+ "tags": {
+  "task_type": "change",
+  "area": "core-parsing",
+  "rule_kind": "parsing",
+  "api_surface": "new-parameter",
+  "rule_count": 1
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.Command.__init__",
+  "kind": "parameter",
+  "signature": "def __init__(self, name: str | None, context_settings: cabc.MutableMapping[str, t.Any] | None = None, callback: t.Callable[..., t.Any] | None = None, params: list[Parameter] | None = None, help: str | None = None, epilog: str | None = None, short_help: str | None = None, options_metavar: str | None = \"[OPTIONS]\", add_help_option: bool = True, no_args_is_help: bool = False, hidden: bool = False, deprecated: bool | str = False, pass_extra_args: bool = False) -> None",
+  "summary": "pass_extra_args: if True, unparsed positional arguments are passed to the callback as a keyword argument 'extra_args'."
+ },
+ {
+  "name": "click.Command.invoke",
+  "kind": "method",
+  "signature": "def invoke(self, ctx: Context) -> t.Any",
+  "summary": "Given a context, this invokes the attached callback (if it exists) in the right way, optionally passing extra arguments."
+ }
+]
+</api>
+
+<changed>
+[
+ "click.Command.invoke"
+]
+</changed>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.core`: Argument, Command, CommandCollection, Context, F, Group, Option, Parameter, ParameterSource, V, augment_usage_errors, batch, iter_params_for_processing.
+Importable from `click.parser`: V.
+NOT importable from `click` top level: F (use click.core.F), V (use click.core.V), augment_usage_errors (use click.core.augment_usage_errors), batch (use click.core.batch), iter_params_for_processing (use click.core.iter_params_for_processing), V (use click.parser.V).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<style_examples>
+# from tests/test_options.py
+def test_multiple_default_type():
+    opt = click.Option(["-a"], multiple=True, default=(1, 2))
+    assert opt.nargs == 1
+    assert opt.multiple
+    assert opt.type is click.INT
+    ctx = click.Context(click.Command("test"))
+    assert opt.get_default(ctx) == (1, 2)
+
+# from tests/test_arguments.py
+def test_nargs_mismatch_with_tuple_type():
+    with pytest.raises(ValueError, match="nargs.*must be 2.*but it was 3"):
+
+        @click.command()
+        @click.argument("test", type=(str, int), nargs=3)
+        def cli(_):
+            pass
+</style_examples>
+
+<example>
+{
+ "cases": [
+  {
+   "kind": "guard",
+   "type": "call",
+   "setup": "t = click.Range(0, 10)",
+   "expr": "t.convert('7', None, None)",
+   "expect": {
+    "value": "7"
+   },
+   "why": "without the new parameter Range behaves as before"
+  }
+ ]
+}
+</example>
+
+<error>
+Your previous answer was rejected by automatic checks. Fix exactly these problems and answer again:
+- case G-guard-1: a guard expecting None pins nothing; make expr return what the code produces, e.g. `f(..., file=out) or out.getvalue()`
+</error>
+
+Answer with one JSON object that matches the response schema. Nothing else.

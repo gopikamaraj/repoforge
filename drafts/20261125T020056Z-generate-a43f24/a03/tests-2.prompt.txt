@@ -1,0 +1,158 @@
+[system]
+You write black-box pytest tests for a feature contract in a Python repository. You see only the contract,
+not any implementation. Write ONE complete test module.
+
+Requirements:
+- Import only pytest, the standard library and the package under test, and use only its PUBLIC API.
+- The new API does not exist yet when the tests are first run. Never import a NEW name at module level
+  ('from pkg import new_thing' makes the whole module fail to import); write 'import pkg' and use
+  pkg.new_thing inside each test, so each test fails on its own.
+- Copy the `rule` function from <harness> into the module after the imports (do not import it from
+  anywhere; there is no harness module), then decorate EVERY test with
+  @rule("<rule id>", "<case kind>") (one or more), using the rule ids and kinds from <required_cases>.
+  Every required (rule, kind) pair must be covered by at least one test. Guard tests use @rule("*", "guard")
+  and check existing behaviour that must NOT change; they must pass before and after the change.
+- Each test asserts exact values or exact messages from the contract. No test may pass when the feature is
+  missing, except guard tests.
+- Guard tests may only rely on existing behaviour you can be sure of from <public_api> (signatures and
+  docstrings at the current version). Keep them simple: the existing API called WITHOUT the new feature
+  behaves as before. If you are not sure what the current output is, compare two calls instead of
+  hard-coding an exact string.
+- Prefer many small tests (10-25) with descriptive names. Plain functions only, no classes.
+- Deterministic: no network, no sleeping, no randomness, no files outside tmp_path.
+- If a CLI is involved, use the package's own test runner.
+- Only assert what the contract states. If the contract does not fix a detail, do not test it.
+
+Notes for this repository:
+- Drive commands with click.testing.CliRunner().invoke(cli, [args]).
+- A command's return value is NOT printed; a command must call click.echo(...) to produce output.
+- With CliRunner, a click.ClickException (or subclass) sets exit_code 1 (UsageError/BadParameter: 2) and its message appears in result.output; any other exception is caught and stored in result.exception with exit_code 1, and its message is NOT in result.output.
+- Prefer calling public functions and methods directly where the contract allows it.
+
+[user]
+<contract>
+{
+ "title": "Add silent mode to termui functions",
+ "task_type": "change",
+ "instruction": "# Add silent mode to termui functions\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\nIntroduce a way to suppress all terminal output/interaction for UI functions without changing the underlying logic or return values, useful for automated environments or testing.\n\n## Public API\n\nclick.termui.prompt(..., silent: bool = False)\nclick.termui.confirm(..., silent: bool = False)\nclick.termui.pause(..., silent: bool = False)\nclick.termui.progressbar(..., silent: bool = False)\n\n## Rules\n\n- **R1.** If `click.termui.prompt` is called with `silent=True`, it must not print the prompt text to the provided file (defaulting to stdout), but it must still return the user's input (simulated via input redirection).\n- **R2.** If `click.termui.pause` is called with `silent=True`, it must not print the `info` message to the terminal, but it must still wait for a keypress before returning.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "state",
+   "text": "If `click.termui.prompt` is called with `silent=True`, it must not print the prompt text to the provided file (defaulting to stdout), but it must still return the user's input (simulated via input redirection)."
+  },
+  {
+   "id": "R2",
+   "kind": "state",
+   "text": "If `click.termui.pause` is called with `silent=True`, it must not print the `info` message to the terminal, but it must still wait for a keypress before returning."
+  }
+ ],
+ "api_sketch": "click.termui.prompt(..., silent: bool = False)\nclick.termui.confirm(..., silent: bool = False)\nclick.termui.pause(..., silent: bool = False)\nclick.termui.progressbar(..., silent: bool = False)"
+}
+</contract>
+
+<required_cases>
+[
+ {
+  "rule": "R1",
+  "kind": "normal"
+ },
+ {
+  "rule": "R1",
+  "kind": "boundary"
+ },
+ {
+  "rule": "R2",
+  "kind": "normal"
+ },
+ {
+  "rule": "R2",
+  "kind": "boundary"
+ },
+ {
+  "rule": "R1",
+  "kind": "interaction"
+ },
+ {
+  "rule": "R2",
+  "kind": "interaction"
+ },
+ {
+  "rule": "*",
+  "kind": "guard"
+ }
+]
+</required_cases>
+
+<public_api>
+Area `termui`: files ['src/click/termui.py', 'src/click/utils.py']
+
+## module click.termui (src/click/termui.py)
+def hidden_prompt_func(prompt: str) -> str
+def prompt(text: str, default: V | str | None=None, hide_input: bool=False, confirmation_prompt: bool | str=False, type: ParamType[V, str] | type[V] | None=None, value_proc: t.Callable[[str], V] | None=None, prompt_suffix: str=': ', show_default: bool | str=True, err: bool=False, show_choices: bool=True) -> V  # Prompts a user for input.  This is a convenience function that can be used to prompt a user for inpu
+def confirm(text: str, default: bool | None=False, abort: bool=False, prompt_suffix: str=': ', show_default: bool=True, err: bool=False) -> bool  # Prompts for confirmation (yes/no question).
+def get_pager_file(color: bool | None=None) -> t.ContextManager[t.TextIO]  # Context manager.
+def echo_via_pager(text_or_generator: cabc.Iterable[str] | t.Callable[[], cabc.Iterable[str]] | str, color: bool | None=None) -> None  # This function takes a text and shows it via an environment specific pager on stdout.
+def progressbar(iterable: cabc.Iterable[V] | None=None, length: int | None=None, label: str | None=None, hidden: bool=False, show_eta: bool=True, show_percent: bool | None=None, show_pos: bool=False, item_show_func: t.Callable[[V | None], str | None] | None=None, fill_char: str='#', empty_char: str='-', bar_template: str='%(label)s  [%(bar)s]  %(info)s', info_sep: str='  ', width: int=36, file: t.TextIO | None=None, color: bool | None=None, update_min_steps: int=1) -> ProgressBar[V]  # This function creates an iterable context manager that can be used to iterate over something while s
+def clear() -> None  # Clears the terminal screen.  This will have the effect of clearing the whole visible space of the te
+def style(text: t.Any, fg: int | tuple[int, int, int] | str | None=None, bg: int | tuple[int, int, int] | str | None=None, bold: bool | None=None, dim: bool | None=None, underline: bool | None=None, overline: bool | None=None, italic: bool | None=None, blink: bool | None=None, reverse: bool | None=None, strikethrough: bool | None=None, reset: bool=True) -> str  # Styles a text with ANSI styles and returns the new string.  By default the styling is self contained
+def unstyle(text: str) -> str  # Removes ANSI styling information from a string.  Usually it's not necessary to use this function as 
+def secho(message: t.Any | None=None, file: t.IO[t.AnyStr] | None=None, nl: bool=True, err: bool=False, color: bool | None=None, **styles: t.Any) -> None  # This function combines :func:`echo` and :func:`style` into one call.  As such the following two call
+def edit(text: str | bytes | bytearray | None=None, editor: str | None=None, env: cabc.Mapping[str, str] | None=None, require_save: bool=True, extension: str='.txt', filename: str | os.PathLike[str] | cabc.Iterable[str | os.PathLike[str]] | None=None) -> str | bytes | bytearray | None  # Edits the given text in the defined editor.  If an editor is given (should be the full path to the e
+def launch(url: str, wait: bool=False, locate: bool=False) -> int  # This function launches the given URL (or filename) in the default viewer application for this file t
+def getchar(echo: bool=False) -> str  # Fetches a single character from the terminal and returns it.  This will always return a unicode char
+def raw_terminal() -> AbstractContextManager[int]
+def pause(info: str | None=None, err: bool=False) -> None  # This command stops execution and waits for the user to press any key to continue.  This is similar t
+
+## module click.utils (src/click/utils.py)
+def make_str(value: t.Any) -> str  # Converts a value into a valid string.
+def echo(message: object=None, file: t.IO[t.Any] | None=None, nl: bool=True, err: bool=False, color: bool | None=None) -> None  # Print a message and newline to stdout or a file. This should be used instead of :func:`print` becaus
+def open_file(filename: str | os.PathLike[str], mode: str='r', encoding: str | None=None, errors: str | None='strict', lazy: bool=False, atomic: bool=False) -> t.IO[t.Any]  # Open a file, with extra behavior to handle ``'-'`` to indicate a standard stream, lazy open on write
+def format_filename(filename: str | bytes | os.PathLike[str] | os.PathLike[bytes], shorten: bool=False) -> str  # Format a filename as a string for display. Ensures the filename can be displayed by replacing any in
+def get_app_dir(app_name: str, roaming: bool=True, force_posix: bool=False) -> str  # Returns the config folder for the application.  The default behavior is to return whatever is most a
+
+Existing test files covering these modules: ['tests/test_abort_interrupt.py', 'tests/test_arguments.py', 'tests/test_basic.py', 'tests/test_chain.py', 'tests/test_command_decorators.py', 'tests/test_commands.py', 'tests/test_context.py', 'tests/test_custom_classes.py', 'tests/test_defaults.py', 'tests/test_formatting.py', 'tests/test_normalization.py', 'tests/test_options.py', 'tests/test_shell_completion.py', 'tests/test_stream_lifecycle.py', 'tests/test_termui.py', 'tests/test_testing.py', 'tests/test_utils/test_confirm.py', 'tests/test_utils/test_echo.py', 'tests/test_utils/test_echo_via_pager.py', 'tests/test_utils/test_format_filename.py', 'tests/test_utils/test_open_file.py', 'tests/test_utils/test_prompt.py', 'tests/test_utils/test_style.py']
+Names exported by the package: Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text
+</public_api>
+
+<harness>
+def rule(rule_id, kind):
+    """RepoForge coverage tag: the contract rule and case kind this test pins (checked statically)."""
+
+    def tag(fn):
+        fn.repoforge_rules = getattr(fn, "repoforge_rules", ()) + ((rule_id, kind),)
+        return fn
+
+    return tag
+
+</harness>
+
+<feedback>
+Your previous answer was rejected by automatic checks. Fix every problem:
+- these tests fail against an implementation written independently from the contract. Re-read the contract and fix any test that expects something the contract does not say:
+test_pause_silent_mode_waits_for_input: FAILED (ASSERTION): AssertionError: Expected 'getchar' to have been called once. Called 0 times.
+test_prompt_silent_mode_suppresses_output: FAILED (MISSING_API): TypeError: prompt() got an unexpected keyword argument 'silent'
+test_prompt_silent_mode_with_confirmation: FAILED (MISSING_API): TypeError: prompt() got an unexpected keyword argument 'silent'
+test_prompt_silent_mode_with_custom_file: FAILED (MISSING_API): TypeError: prompt() got an unexpected keyword argument 'silent'
+test_prompt_silent_mode_with_default_value: FAILED (MISSING_API): TypeError: prompt() got an unexpected keyword argument 'silent'
+test_prompt_silent_mode_with_empty_input: FAILED (MISSING_API): TypeError: prompt() got an unexpected keyword argument 'silent'
+test_prompt_silent_mode_with_hide_input: FAILED (MISSING_API): TypeError: prompt() got an unexpected keyword argument 'silent'
+test_prompt_silent_mode_with_type_conversion: FAILED (MISSING_API): TypeError: prompt() got an unexpected keyword argument 'silent'
+
+E       TypeError: prompt() got an unexpected keyword argument 'silent'
+E           AssertionError: Expected 'getchar' to have been called once. Called 0 times.
+E       TypeError: prompt() got an unexpected keyword argument 'silent'
+E       TypeError: prompt() got an unexpected keyword argument 'silent'
+E       TypeError: prompt() got an unexpected keyword argument 'silent'
+E       TypeError: prompt() got an unexpected keyword argument 'silent'
+FAILED ::test_prompt_silent_mode_suppresses_output - TypeError: prompt() got ...
+FAILED ::test_prompt_silent_mode_with_empty_input - TypeError: prompt() got a...
+FAILED ::test_prompt_silent_mode_with_custom_file - TypeError: prompt() got a...
+FAILED ::test_pause_silent_mode_waits_for_input - AssertionError: Expected 'g...
+FAILED ::test_prompt_silent_mode_with_default_value - TypeError: prompt() got...
+FAILED ::test_prompt_silent_mode_with_confirmation - TypeError: prompt() got ...
+FAILED ::test_prompt_silent_mode_with_type_conversion - TypeError: prompt() g...
+FAILED ::test_prompt_silent_mode_with_hide_input - TypeError: prompt() got an...
+</feedback>
+
+Answer with one JSON object matching the response schema. No prose outside it.

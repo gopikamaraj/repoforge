@@ -1,0 +1,129 @@
+[system]
+You write plausible WRONG implementations of a feature contract, to prove that its tests catch real
+mistakes. You see the contract and a correct reference patch. Write exactly 3 wrong patches.
+
+Requirements:
+- Each wrong patch violates EXACTLY ONE named rule (breaks_rule) in a subtle, realistic way that a careless
+  engineer could make (an off-by-one, a wrong precedence, a missing case, a slightly different message).
+  Everything else must still behave like the reference.
+- The 3 patches should break different rules where the contract has more than one rule.
+- Each patch is a list of edits applied ON TOP OF the reference patch, as WHOLE replacement blocks:
+  replace_symbol with the COMPLETE new source of a function, method or class (start from its source in
+  <source>, which is the code AFTER the reference patch, and change only the lines needed for the mistake),
+  insert_after_symbol or create_file. Never a diff or a partial snippet.
+- The code must still import and run; do not break unrelated behaviour.
+
+[user]
+<contract>
+{
+ "title": "Let pass_meta_key create and store a missing meta value via meta_factory",
+ "task_type": "change",
+ "instruction": "# Let pass_meta_key create and store a missing meta value via meta_factory\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\n`click.decorators.pass_meta_key(key)` builds a decorator that passes `ctx.meta[key]` as the first argument. Today the decorated callback fails with a bare `KeyError` if no earlier code has set that key. Plugins and shared resources (caches, HTTP sessions, registries) are usually created lazily, so every caller has to write a pre-seeding callback first. With the new keyword-only `meta_factory`, the decorator can create the value on first use. It stores the value in the shared `Context.meta` so that later callbacks in the same invocation reuse the same object.\n\n```python\nfrom click.decorators import pass_meta_key\n\npass_cache = pass_meta_key(\"myapp.cache\", meta_factory=dict)\n\n@click.group()\n@pass_cache\ndef cli(cache):\n    cache[\"seen\"] = 1\n\n@cli.command()\n@pass_cache\ndef show(cache):\n    click.echo(cache[\"seen\"])   # same dict as the group got -> prints 1\n```\n\n## Public API\n\n```python\n# src/click/decorators.py\ndef pass_meta_key(\n    key: str,\n    *,\n    doc_description: str | None = None,\n    meta_factory: t.Callable[[], t.Any] | None = None,\n) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]: ...\n```\n`meta_factory` is keyword-only and defaults to `None`. When it is `None`, the current behaviour is kept exactly. No new exports are added.\n\n## Rules\n\n- **R1.** For a callback decorated with `pass_meta_key(key, meta_factory=fn)` and run inside an invoked command, these cases apply:\n(a) If `key` is not in `ctx.meta`, the decorator calls `fn()` once with no arguments. It stores the result at `ctx.meta[key]` and passes that object as the callback's first argument. After the invocation, `ctx.meta[key]` is that same object (`is`-identical).\n(b) If `key` is already in `ctx.meta`, `fn` is not called and the existing value is passed unchanged. This includes a stored value of `None`.\n(c) `Context.meta` is shared between parent and child contexts. So when a group callback and a subcommand callback both use the same decorator in one invocation (`cli sub`), `fn` is called exactly once in total, and both callbacks receive the identical object.\n(d) If `fn()` raises, the exception propagates unchanged and `key` is not added to `ctx.meta`.\n(e) With `meta_factory=None` (the default), a missing key still raises `KeyError(key)` as before. A present key is passed through as before.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "state",
+   "text": "For a callback decorated with `pass_meta_key(key, meta_factory=fn)` and run inside an invoked command, these cases apply:\n(a) If `key` is not in `ctx.meta`, the decorator calls `fn()` once with no arguments. It stores the result at `ctx.meta[key]` and passes that object as the callback's first argument. After the invocation, `ctx.meta[key]` is that same object (`is`-identical).\n(b) If `key` is already in `ctx.meta`, `fn` is not called and the existing value is passed unchanged. This includes a stored value of `None`.\n(c) `Context.meta` is shared between parent and child contexts. So when a group callback and a subcommand callback both use the same decorator in one invocation (`cli sub`), `fn` is called exactly once in total, and both callbacks receive the identical object.\n(d) If `fn()` raises, the exception propagates unchanged and `key` is not added to `ctx.meta`.\n(e) With `meta_factory=None` (the default), a missing key still raises `KeyError(key)` as before. A present key is passed through as before."
+  }
+ ],
+ "api_sketch": "```python\n# src/click/decorators.py\ndef pass_meta_key(\n    key: str,\n    *,\n    doc_description: str | None = None,\n    meta_factory: t.Callable[[], t.Any] | None = None,\n) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]: ...\n```\n`meta_factory` is keyword-only and defaults to `None`. When it is `None`, the current behaviour is kept exactly. No new exports are added."
+}
+</contract>
+
+<reference_patch>
+diff --git a/src/click/decorators.py b/src/click/decorators.py
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -98,7 +98,10 @@
+ 
+ 
+ def pass_meta_key(
+-    key: str, *, doc_description: str | None = None
++    key: str,
++    *,
++    doc_description: str | None = None,
++    meta_factory: t.Callable[[], t.Any] | None = None,
+ ) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]:
+     """Create a decorator that passes a key from
+     :attr:`click.Context.meta` as the first argument to the decorated
+@@ -108,6 +111,9 @@
+     :param doc_description: Description of the object being passed,
+         inserted into the decorator's docstring. Defaults to "the 'key'
+         key from Context.meta".
++    :param meta_factory: If given and ``key`` is not present in
++        ``Context.meta``, this is called with no arguments to create the
++        value, which is stored in ``Context.meta`` before being passed.
+ 
+     .. versionadded:: 8.0
+     """
+@@ -115,7 +121,13 @@
+     def decorator(f: t.Callable[te.Concatenate[T, P], R]) -> t.Callable[P, R]:
+         def new_func(*args: P.args, **kwargs: P.kwargs) -> R:
+             ctx = get_current_context()
+-            obj = ctx.meta[key]
++            meta = ctx.meta
++
++            if meta_factory is not None and key not in meta:
++                value = meta_factory()
++                meta[key] = value
++
++            obj = meta[key]
+             return ctx.invoke(f, obj, *args, **kwargs)
+ 
+         return update_wrapper(new_func, f)
+
+</reference_patch>
+
+<source>
+### src/click/decorators.py
+```python
+# --- pass_meta_key (complete, after the reference patch) ---
+def pass_meta_key(
+    key: str,
+    *,
+    doc_description: str | None = None,
+    meta_factory: t.Callable[[], t.Any] | None = None,
+) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]:
+    """Create a decorator that passes a key from
+    :attr:`click.Context.meta` as the first argument to the decorated
+    function.
+
+    :param key: Key in ``Context.meta`` to pass.
+    :param doc_description: Description of the object being passed,
+        inserted into the decorator's docstring. Defaults to "the 'key'
+        key from Context.meta".
+    :param meta_factory: If given and ``key`` is not present in
+        ``Context.meta``, this is called with no arguments to create the
+        value, which is stored in ``Context.meta`` before being passed.
+
+    .. versionadded:: 8.0
+    """
+
+    def decorator(f: t.Callable[te.Concatenate[T, P], R]) -> t.Callable[P, R]:
+        def new_func(*args: P.args, **kwargs: P.kwargs) -> R:
+            ctx = get_current_context()
+            meta = ctx.meta
+
+            if meta_factory is not None and key not in meta:
+                value = meta_factory()
+                meta[key] = value
+
+            obj = meta[key]
+            return ctx.invoke(f, obj, *args, **kwargs)
+
+        return update_wrapper(new_func, f)
+
+    if doc_description is None:
+        doc_description = f"the {key!r} key from :attr:`click.Context.meta`"
+
+    decorator.__doc__ = (
+        f"Decorator that passes {doc_description} as the first argument"
+        " to the decorated function."
+    )
+    return decorator
+```
+
+(symbols in src/click/decorators.py include: pass_context, pass_obj, make_pass_decorator, pass_meta_key, command, command, command, command, command, group, group, group, group, group, _param_memo, argument, option, confirmation_option, password_option, version_option, custom_version_option, help_option)
+</source>
+
+Answer with one JSON object matching the response schema. No prose outside it.

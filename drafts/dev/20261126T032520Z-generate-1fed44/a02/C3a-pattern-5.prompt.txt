@@ -1,0 +1,117 @@
+[system]
+You design how tests call the code for ONE rule. Code fills in the values and writes the tests; you only write the pattern.
+
+Write one pattern for <rule>:
+- type 'call': setup (Python statements, may be empty) and expr, ONE Python expression that exercises the rule and evaluates to the result to check. Use {slot} placeholders for the inputs that vary between cases, and declare each slot in 'slots'. Assignments, `with` and loops go in setup. To check printed output, write to `io.StringIO()` in setup (`import io` there) and make expr return its value, e.g. `click.echo({text}, file=out) or out.getvalue()`. To check an object, make expr return plain data (a string, number, list or dict), e.g. `[x.value for x in ...]` or `str(...)`.
+- type 'cli' (only when the rule is about a command line): command (Python code that defines a command named `cli`, may contain {slot}s) and args (argv items, each a literal or '{slot}'); input_slot names the slot sent to stdin, if any.
+
+Use the package as `click.<name>` with names from <api_facts> or the new API in <api>. Never patch or mock the code under test: the tests must run the real code. <example> shows the format for a different task; <style_examples> show how this library's own tests look.
+
+[user]
+<idea>
+{
+ "name": "datetime-iso-only",
+ "title": "Make DateTime default to ISO 8601 only if no formats are provided",
+ "behaviour": "If DateTime is initialized without explicit formats, it will only attempt to parse ISO 8601 formats instead of the current list of three formats.",
+ "new_names": [],
+ "changed_names": [
+  "click.DateTime"
+ ],
+ "anchors": [
+  "src/click/types.py::DateTime"
+ ],
+ "rule_sketch": [
+  "If formats is None, the default list should only contain ISO 8601 compatible formats (e.g., '%Y-%m-%dT%H:%M:%S' and '%Y-%m-%d').",
+  "Providing an explicit list of formats must still use that list."
+ ],
+ "estimated_changed_lines": 5,
+ "tags": {
+  "task_type": "change",
+  "area": "types",
+  "rule_kind": "cross-command",
+  "api_surface": "changed-behaviour",
+  "rule_count": 1
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.DateTime",
+  "kind": "class",
+  "signature": "class DateTime(ParamType[datetime])",
+  "summary": "The DateTime type now defaults to ISO 8601 formats only if no explicit formats are provided."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "cross-command",
+  "given": "click.DateTime()",
+  "when": "converting '27-10-2023'",
+  "then": "it raises click.exceptions.BadParameter with a message containing 'invalid datetime format'"
+ }
+]
+</rules>
+
+<rule>
+{
+ "id": "*",
+ "kind": "guard",
+ "given": "existing behaviour of click.DateTime",
+ "when": "it is used WITHOUT the new feature (no new names, parameters or values)",
+ "then": "the result is exactly what the library returns today"
+}
+</rule>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.types`: BOOL, BoolParamType, Choice, CompositeParamType, DateTime, DateTimeInfoDict, FLOAT, File, FileInfoDict, FloatParamType, FloatRange, FuncParamType, INT, IntParamType, IntRange, OptionHelpExtra, ParamType, ParamTypeInfoDict, Path, PathInfoDict, STRING, StringParamType, Tuple, TupleInfoDict, UNPROCESSED, UUID, UUIDParameterType, UnprocessedParamType, convert_type.
+NOT importable from `click` top level: BoolParamType (use click.types.BoolParamType), CompositeParamType (use click.types.CompositeParamType), DateTimeInfoDict (use click.types.DateTimeInfoDict), FileInfoDict (use click.types.FileInfoDict), FloatParamType (use click.types.FloatParamType), FuncParamType (use click.types.FuncParamType), IntParamType (use click.types.IntParamType), OptionHelpExtra (use click.types.OptionHelpExtra), ParamTypeInfoDict (use click.types.ParamTypeInfoDict), PathInfoDict (use click.types.PathInfoDict), StringParamType (use click.types.StringParamType), TupleInfoDict (use click.types.TupleInfoDict), UUIDParameterType (use click.types.UUIDParameterType), UnprocessedParamType (use click.types.UnprocessedParamType), convert_type (use click.types.convert_type).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<style_examples>
+# from tests/test_types/test_Choice.py
+def test_choice_get_invalid_choice_message():
+    choice = click.Choice(["a", "b", "c"])
+    message = choice.get_invalid_choice_message("d", ctx=None)
+    assert message == "'d' is not one of 'a', 'b', 'c'."
+
+# from tests/test_types/test_FloatRange.py
+def test_float_range_no_clamp_open():
+    with pytest.raises(TypeError):
+        click.FloatRange(0, 1, max_open=True, clamp=True)
+
+    sneaky = click.FloatRange(0, 1, max_open=True)
+    sneaky.clamp = True
+
+    with pytest.raises(RuntimeError):
+        sneaky.convert("1.5", None, None)
+</style_examples>
+
+<example>
+{
+ "pattern": {
+  "type": "call",
+  "setup": "t = click.Range(0, 10, step={step})",
+  "expr": "t.convert({value}, None, None)",
+  "slots": [
+   {
+    "name": "step",
+    "meaning": "the grid step"
+   },
+   {
+    "name": "value",
+    "meaning": "the text to convert"
+   }
+  ]
+ }
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

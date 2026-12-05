@@ -1,0 +1,82 @@
+# Specgen decisions (SG-D1 …)
+
+Branch `research/specgen` = `research/lean` + `research/phase5` (merged: `MERGE_NOTES.md`).
+
+- **SG-D1. Generated Lean files no longer depend on the worktree.**
+  - The Lean generator wrote the spec's absolute path into each module header, so the bytes depended on the worktree. That made the determinism test fail on this branch.
+  - Headers now hold the repository-relative path, and `.gitattributes` keeps `lean/**` at LF (this repo checks out CRLF).
+  - All 15 Lean tasks were regenerated and re-checked.
+- **SG-D2. The merge resolved documentation conflicts only.** Both ADRs and both limitation sections are kept, and the Lean ADR is renumbered ADR-R6. No code conflict needed a choice.
+- **SG-D3. The shape space is what the code rung can build.**
+  - A shape is a target parameter, the class that gains the keyword and 1–3 catalogue rules.
+  - **Targets:** a text, integer, repeated or count option; a single or variadic argument.
+  - **Owner:** the parameter's class, or `Parameter` for both options and arguments.
+  - **Rules:**
+    - `validate` range min/max, length min/max, regex;
+    - `transform` lower, strip, clamp;
+    - a help item showing the keyword.
+  - These are exactly the rules for which the code rung has a way to create code: Phase 5's kinds new-kwarg, check-attr, transform-attr and help-append (`INVENTORY.md` §2).
+  - Order is canonical: a transform first, a help item last, independent checks sorted.
+  - Size bound: 3 rules. Only feature / new-parameter cells have shapes.
+- **SG-D4. A Claude Code session chose the lexicon, not code.**
+  - The slot *options* are listed by code from fixed tables: per-rule name stems, parameter names, boundary limits, regex patterns, units, error classes, message templates and help templates.
+  - Those tables were written by the Claude Code session that ran this phase, following the library's naming patterns (`max_*`, `min_*`, `*_pattern`, verbs). They are a disclosed input, like the catalogue and the bindings.
+  - Novelty (SG-D6) then removes any name the library already has.
+- **SG-D5. Interaction uses the four-way definition.**
+  - Two rules a, b interact on an input when neither is irrelevant given the other. From the outcomes full, without a, without b, and without both, it is not the case that (full = −b and −a = −ab), nor that (full = −a and −b = −ab).
+  - For 2–3-rule shapes, every rule needs a partner.
+  - The first version required one input to change under both single drops. That missed `lower` then `pattern`, where the check's verdict depends on whether `lower` ran first.
+  - With this definition, two independent bounds do not interact, and a transform followed by a check does.
+- **SG-D6. Novelty and contamination.** A keyword name passes only if all three hold:
+  - it is not an identifier in the package at the pin (`git grep -w`);
+  - it never appears in an added or removed line under `src/` in any upstream commit (`git log --all -G` on the full history clone, 3,418 commits);
+  - no existing task already declares it.
+- **SG-D7. The duplicate filter uses two measures with threshold 0.5.**
+  - **IR structure:** the Jaccard of labelled rule nodes, their edges and the parameter domain. It rejects only an identical structure (1.0), because structure ignores where code lands.
+  - **Predicted touched sites (D7):** the functions of the first candidate of each needed kind, in the candidate generator's own order (`advisor.run.generate`, no model), against the functions every existing reference touches (`packaging.variation.measure`). It rejects at ≥ 0.5.
+  - **Accuracy of the prediction:** it matches Phase 5's count-cap and variadic-min exactly, and value-pattern apart from its `import re`; it is approximate for strip-length.
+  - **Not done:** the code rung is never steered away from a site to escape D7. That would be gaming the measure, which the prompt rules out.
+- **SG-D8. Feasibility is reported, never used to reject.** It records the code kind or binding per op, and Lean coverage.
+- **SG-D9. Debug sessions take extra pipeline arguments** (`start.args`, for `--advisor <ranker>`). Every earlier start passes none, so nothing else changes.
+- **SG-D10. The code rung runs as in Phase 5's Stage 4.**
+  - References go through the advisor rung with the run's ranker: `--advisor model` in the model run.
+  - Mutants are answered in code: `ADVISOR_MUTANT_RANKER=heuristic`, `ADVISOR_MUTANT_WRITER=0`.
+  - `ADVISOR_COMPILES=40`, with the strict gate in the loop (`ADVISOR_STRICT=1`).
+  - One call log for the run (`ADVISOR_CALLS_LOG`), so its line count is the run's call count.
+- **SG-D11. Lean now models `transform`** (lower, strip, clamp), as the interpreter does:
+  - it is skipped on a missing value;
+  - it maps over the items of a `multiple` parameter only;
+  - lower and strip touch text only, and clamp touches an int that is not a bool.
+  - Every surviving shape is a transform, so without this no generated task could be certified.
+- **SG-D12. The duplicate gate runs after Harbor, on the real reference.**
+  - It uses both of Phase 5's measures, function level (D7) and changed line, with threshold 0.5 for each.
+  - It compares against every contract in the repository and every task generated earlier in the run.
+  - A task that passes is copied byte for byte into `contracts/<adapter>/specgen/<id>/`.
+- **SG-D13. Shape recall** compares `filters.structure`, i.e. labelled rule nodes, edges and domain with names and values ignored, against every enumerated shape of every cell, before and after the filters. A miss is classified as: task type or surface not produced, an op outside the catalogue, over the size bound, or filtered.
+- **SG-D14. How a generated spec's provenance is recorded.**
+  - The IR's `provenance` field allows only `deterministic`, `search`, `unresolved` or `human-authored`, so a generated spec says `deterministic`.
+  - That it was *generated* is recorded in three places: the spec's header comment (run, attempt, shape, ranker), the decision log next to the run, and the run's `attempts.json`.
+- **SG-D15. Spec files and decision logs are named by attempt (`NN-<id>`) inside the run directory.**
+  - The first layout named them by keyword. In the counted model run, four attempts chose `trim` and two chose `case_fold`, so later files overwrote earlier ones.
+  - Each session kept the exact spec it ran, and those copies were restored into `runs/<run>/specs/` (see that run's `NOTE.md`). Four of the six decision logs were lost.
+  - A spec is copied into `specs/<adapter>/specgen/` only when its task passes the duplicate gate.
+  - A keyword used by a task accepted earlier in the run is no longer offered.
+- **SG-D16. The site prediction is conservative: every site the code rung could choose.**
+  - **What went wrong:** the counted run showed the SG-D7 prediction, the first candidate of each kind, was wrong for all six attempts.
+    - For a transform, the generator lists about 35 sites, starting with `type_cast_value`, `Parameter.process_value` and `Option.process_value`.
+    - The model ranks them, and the first that passes the tests wins. It picked `Parameter.process_value` every time, where the prediction assumed `type_cast_value`.
+  - **The fix:** the filter takes the first `SITE_OPTIONS = 3` distinct sites of each needed kind, in generator order, and scores every combination. It rejects when any combination reaches 0.5. The detail records the best and the worst combination.
+  - **Effect:** over the 70 shapes that reach the duplicate filter, the best combination is below 0.5 for all 70, and the worst for only 8. Those 8 are help-item shapes whose IR structure is identical to argument-hint. With this filter, 0 of 214 shapes pass.
+  - **Not done:** the rung is not restricted to the low-scoring sites. That would make tasks look different without making them different (SG-D7).
+- **SG-D17. `repoforge specgen replay <session>`** rebuilds a session's spec with no model.
+  - It finds the run, attempt and decision log in the spec's header.
+  - It re-enumerates the cell, applies the same novelty pruning and checks every recorded list against the list code produces now (`choose.replay`).
+  - It renders with the recorded header and compares bytes, and exits 1 on any difference.
+  - For the first run's overwritten logs (SG-D15), it rebuilds from the shape and choices in `attempts.json` and says so in its `method` field.
+- **SG-D18. The rankers are compared on the counted run's own lists.**
+  - Each attempt's cell and offered shape list (`survivors`, in order) are rebuilt in code. The model, heuristic and random rankers (seed 20261201) then answer the same questions (`scripts/research/sg_rankers.py`).
+  - No ranker's choice was sent through Harbor again, because every listed shape fails the duplicate rule (SG-D16) whichever ranker picks it. The comparison is of choices, validity and agreement, not of task yield.
+- **SG-D19. The owner chose to stop at the negative result rather than extend the IR.**
+  - The one surface with untouched functions is a keyword on a type class (for example `click.Path(..., trim=True)` coded in `Path.convert`). It needs a core IR change (a type-owned API keyword through `type_args`), plus changes to the test renderer, instruction and code rung.
+  - It would give at most about one unique task per type class.
+  - On 29 Nov the owner chose to write up the result instead. It is listed as the next step.

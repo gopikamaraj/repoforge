@@ -1,0 +1,168 @@
+[system]
+You choose inputs and exact expected results for ONE rule. Code renders the tests from <pattern>.
+
+Write one case for each kind in <required_kinds>. Each case has:
+- slots: a JSON value for EVERY slot of <pattern> (strings in JSON quotes, numbers, lists, objects, true, false, null). For a value JSON cannot express (a Python object), write {"py": "<one Python expression>"}.
+- expected: exactly one of
+  {"kind": "returns", "value": <the JSON value the expression returns>}
+  {"kind": "returns_bytes", "text": "<the returned bytes as text>"}
+  {"kind": "raises", "exception": "ValueError", "message_fragment": "<part of the message>"} (the fragment is required for the package's own exceptions and for TypeError/AttributeError, which the current code also raises for unknown names)
+  {"kind": "cli", "exit_code": 0, "output_fragment": "<part of the output>"} (cli patterns only)
+
+The expected result must follow from the rule text alone. 'boundary' is the edge of what the rule allows; 'invalid' is input the rule rejects, and it must fail because of the NEW behaviour; 'interaction' is a case where this rule and another rule in <rules> apply together. Different cases need different inputs. <example> shows the format for a different task.
+
+[user]
+<idea>
+{
+ "name": "comma-separated",
+ "title": "Add click.CommaSeparated parameter type",
+ "behaviour": "click.CommaSeparated(type) parses comma-separated values into a list of the specified type.",
+ "new_names": [
+  "click.CommaSeparated"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/core.py::Argument"
+ ],
+ "rule_sketch": [
+  "click.CommaSeparated(click.INT).convert(\"1, 2, 3\", None, None) returns a list.",
+  "click.CommaSeparated(click.INT).convert(\"1, 2, 3\", None, None) contains only integers.",
+  "click.CommaSeparated(click.INT).convert(\"1, a, 3\", None, None) raises BadParameter."
+ ],
+ "estimated_changed_lines": 15,
+ "tags": {
+  "task_type": "feature",
+  "area": "core-parsing",
+  "rule_kind": "parsing",
+  "api_surface": "new-type",
+  "rule_count": 3
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.CommaSeparated",
+  "kind": "class",
+  "signature": "class CommaSeparated(ParamType)",
+  "summary": "A parameter type that parses comma-separated values into a list of the specified type."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "parsing",
+  "given": "click.CommaSeparated(click.INT)",
+  "when": "converting '1,2,3'",
+  "then": "returns [1, 2, 3]"
+ },
+ {
+  "id": "R2",
+  "kind": "parsing",
+  "given": "click.CommaSeparated(click.FLOAT)",
+  "when": "converting '1.5, 2.5, 3.5'",
+  "then": "returns [1.5, 2.5, 3.5]"
+ },
+ {
+  "id": "R3",
+  "kind": "parsing",
+  "given": "click.CommaSeparated(click.INT)",
+  "when": "converting '1, a, 3'",
+  "then": "raises BadParameter with a message containing 'a is not a valid integer'"
+ }
+]
+</rules>
+
+<rule>
+{
+ "id": "R1",
+ "kind": "parsing",
+ "given": "click.CommaSeparated(click.INT)",
+ "when": "converting '1,2,3'",
+ "then": "returns [1, 2, 3]"
+}
+</rule>
+
+<pattern>
+{
+ "type": "call",
+ "setup": "t = click.CommaSeparated(click.INT)",
+ "expr": "t.convert({value}, None, None)",
+ "command": null,
+ "args": null,
+ "input_slot": null,
+ "slots": [
+  {
+   "name": "value",
+   "meaning": "the comma-separated string to convert"
+  }
+ ]
+}
+</pattern>
+
+<required_kinds>
+[
+ "normal",
+ "boundary",
+ "invalid",
+ "interaction"
+]
+</required_kinds>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.core`: Argument, Command, CommandCollection, Context, F, Group, Option, Parameter, ParameterSource, V, augment_usage_errors, batch, iter_params_for_processing.
+Importable from `click.parser`: V.
+NOT importable from `click` top level: F (use click.core.F), V (use click.core.V), augment_usage_errors (use click.core.augment_usage_errors), batch (use click.core.batch), iter_params_for_processing (use click.core.iter_params_for_processing), V (use click.parser.V).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "cases": [
+  {
+   "kind": "normal",
+   "slots": {
+    "step": 5,
+    "value": "5"
+   },
+   "expected": {
+    "kind": "returns",
+    "value": 5
+   },
+   "why": "a value on the grid is accepted"
+  },
+  {
+   "kind": "invalid",
+   "slots": {
+    "step": 5,
+    "value": "7"
+   },
+   "expected": {
+    "kind": "raises",
+    "exception": "click.BadParameter",
+    "message_fragment": "not a multiple of 5"
+   },
+   "why": "a value off the grid is rejected"
+  },
+  {
+   "kind": "boundary",
+   "slots": {
+    "step": 5,
+    "value": "10"
+   },
+   "expected": {
+    "kind": "returns",
+    "value": 10
+   },
+   "why": "the upper bound is on the grid"
+  }
+ ]
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

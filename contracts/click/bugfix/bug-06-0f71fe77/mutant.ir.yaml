@@ -1,0 +1,232 @@
+id: r-0f71fe77
+kind: bugfix
+title: Feature-switch groups arbitrate their shared parameter by source, then by explicit default
+summary: Several flag_value options may share one parameter name. A value from a more explicit source wins; when
+  both come from the default, an option with an explicit default= wins over one whose default was derived; remaining
+  ties are last-wins.
+repo:
+  adapter: click
+  commit: 0f71fe771ceefd5715b3b375c9b2e3a701c0648e
+target:
+  repo: click
+  version: 8.4.0
+command:
+  params:
+  - name: without_a
+    decls:
+    - --without-a
+    kind: flag
+    flag_value: false
+    dest: feat_a
+  - name: with_a
+    decls:
+    - --with-a
+    kind: flag
+    default: true
+    flag_value: true
+    dest: feat_a
+  - name: with_b
+    decls:
+    - --with-b
+    kind: flag
+    default: true
+    flag_value: true
+    dest: feat_b
+  - name: without_b
+    decls:
+    - --without-b
+    kind: flag
+    flag_value: false
+    dest: feat_b
+  - name: with_c
+    decls:
+    - --with-c
+    kind: flag
+    default: true
+    flag_value: true
+    dest: feat_c
+  - name: without_c
+    decls:
+    - --without-c
+    kind: flag
+    default: false
+    flag_value: false
+    dest: feat_c
+ops:
+- id: wa_cli
+  op: read_source
+  param: without_a
+  source: cli
+- id: wa_cfg
+  op: read_source
+  param: without_a
+  source: config
+- id: wa_def
+  op: read_source
+  param: without_a
+  source: default
+- id: wa_src
+  after:
+  - wa_cli
+  - wa_cfg
+  - wa_def
+  op: resolve_precedence
+  param: without_a
+  order:
+  - cli
+  - config
+  - default
+- id: ya_cli
+  op: read_source
+  param: with_a
+  source: cli
+- id: ya_cfg
+  op: read_source
+  param: with_a
+  source: config
+- id: ya_def
+  op: read_source
+  param: with_a
+  source: default
+- id: ya_src
+  after:
+  - ya_cli
+  - ya_cfg
+  - ya_def
+  op: resolve_precedence
+  param: with_a
+  order:
+  - cli
+  - config
+  - default
+- id: yb_cli
+  op: read_source
+  param: with_b
+  source: cli
+- id: yb_cfg
+  op: read_source
+  param: with_b
+  source: config
+- id: yb_def
+  op: read_source
+  param: with_b
+  source: default
+- id: yb_src
+  after:
+  - yb_cli
+  - yb_cfg
+  - yb_def
+  op: resolve_precedence
+  param: with_b
+  order:
+  - cli
+  - config
+  - default
+- id: wb_cli
+  op: read_source
+  param: without_b
+  source: cli
+- id: wb_cfg
+  op: read_source
+  param: without_b
+  source: config
+- id: wb_def
+  op: read_source
+  param: without_b
+  source: default
+- id: wb_src
+  after:
+  - wb_cli
+  - wb_cfg
+  - wb_def
+  op: resolve_precedence
+  param: without_b
+  order:
+  - cli
+  - config
+  - default
+- id: yc_cli
+  op: read_source
+  param: with_c
+  source: cli
+- id: yc_cfg
+  op: read_source
+  param: with_c
+  source: config
+- id: yc_def
+  op: read_source
+  param: with_c
+  source: default
+- id: yc_src
+  after:
+  - yc_cli
+  - yc_cfg
+  - yc_def
+  op: resolve_precedence
+  param: with_c
+  order:
+  - cli
+  - config
+  - default
+- id: wc_cli
+  op: read_source
+  param: without_c
+  source: cli
+- id: wc_cfg
+  op: read_source
+  param: without_c
+  source: config
+- id: wc_def
+  op: read_source
+  param: without_c
+  source: default
+- id: wc_src
+  after:
+  - wc_cli
+  - wc_cfg
+  - wc_def
+  op: resolve_precedence
+  param: without_c
+  order:
+  - cli
+  - config
+  - default
+- id: feat_a_slot
+  after:
+  - wa_src
+  - ya_src
+  op: merge
+  dest: feat_a
+  params:
+  - without_a
+  - with_a
+  policy: first-wins
+  by_source: true
+- id: feat_b_slot
+  after:
+  - yb_src
+  - wb_src
+  op: merge
+  dest: feat_b
+  params:
+  - with_b
+  - without_b
+  policy: first-wins
+  by_source: true
+- id: feat_c_slot
+  after:
+  - yc_src
+  - wc_src
+  op: merge
+  dest: feat_c
+  params:
+  - with_c
+  - without_c
+  policy: first-wins
+  by_source: true
+unexpressed:
+- rule: Envvar members of a group (test_bool_flag_group_competition_with_envvar)
+  why: 'Not encoded in this spec: env activation of flag_value options is the separate flag-activation capability.'
+- rule: A duplicated option name warns 'used more than once'
+  why: Declaration-time behaviour (Stage 4), not arbitration.
+schema_version: repoforge-ir/1

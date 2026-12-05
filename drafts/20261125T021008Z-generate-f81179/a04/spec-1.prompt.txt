@@ -1,0 +1,120 @@
+[system]
+You design coding tasks for evaluating software engineers on a real open-source Python repository.
+Given a brief (the kind of task wanted) and an excerpt of the repository's public API, propose ONE new
+task that satisfies every constraint in the brief.
+
+Requirements:
+- The feature must be genuinely useful, small and self-contained, and must NOT already exist.
+- Use distinctive names for anything new (avoid generic words such as 'name', 'value', 'default').
+- Rules (R1..Rn) are the contract. Each rule states exact inputs and outputs: exact return values,
+  exact exception types and exact message strings where errors are involved. A tester who reads only
+  the rules must be able to write tests that a correct implementation passes and wrong ones fail.
+- Never mention tests, test files or test names. Do not prescribe private helper names.
+- new_public_names lists every new public name, in the forms 'pkg.Name' (new export),
+  'pkg.Class.member' (new method or attribute) or 'pkg.Class(param=)' (new keyword parameter).
+- touch_points lists the existing code an implementer must read or change
+  ('path', 'path::Symbol' or 'path::Class.method'), paths relative to the repository root.
+- The kinds of the rules must include the brief's rule_kind; the number of rules must equal the brief's
+  rule_count.
+- guard_note is ONE sentence naming existing behaviour that must keep working unchanged (for example
+  "Options without the new parameter keep their current parsing and help output."). It is not advice.
+- Prefer behaviour that is observable through return values, raised exceptions with exact messages,
+  or exact command output; avoid anything that depends on timing, the terminal or the environment.
+
+[user]
+<brief>
+{
+ "schema": "repoforge-brief/1",
+ "index": 3,
+ "seed": 2,
+ "cell": {
+  "task_type": "feature",
+  "area": "testing",
+  "rule_kind": "output-format",
+  "api_surface": "new-function",
+  "rule_count": 1
+ },
+ "coverage_score": 6,
+ "tied_cells": 4,
+ "area_files": [
+  "src/click/testing.py"
+ ],
+ "constraints": [
+  "Task type 'feature': a new capability: without the change the new public API does not exist, so every behaviour test fails with a missing name, an unexpected keyword argument or a failed assertion.",
+  "API surface 'new-function': add one new public function or method.",
+  "Area 'testing': the change lives mainly in ['src/click/testing.py'].",
+  "Exactly 1 numbered rule(s) R1..R1. At least one rule has kind 'output-format'. Every rule is checkable by a black-box test through the public API.",
+  "The task must be new: no existing public name may be reused for the new API, and it must not duplicate an existing task (listed under existing_tasks).",
+  "A competent engineer can finish it in 30-120 minutes, in fewer than about 150 changed lines.",
+  "No new dependencies, no network, no changes to the repository's existing tests."
+ ],
+ "existing_tasks": [
+  {
+   "id": "conflicts-with",
+   "title": "Add mutually exclusive options to click (conflicts_with)",
+   "type": "feature",
+   "area": "core-parsing"
+  },
+  {
+   "id": "duration",
+   "title": "Add a click.Duration parameter type (1h30m -> timedelta)",
+   "type": "feature",
+   "area": "types"
+  },
+  {
+   "id": "envvar-error-hint",
+   "title": "Fix: error messages omit the env var derived from auto_envvar_prefix",
+   "type": "bugfix",
+   "area": "error-reporting"
+  },
+  {
+   "id": "invoke-parameter-source",
+   "title": "Fix: get_parameter_source returns None after ctx.invoke / ctx.forward (add ParameterSource.INVOKE)",
+   "type": "bugfix",
+   "area": "core-context"
+  },
+  {
+   "id": "metavar-ellipsis",
+   "title": "Mark repeatable options (multiple=True) with ... in help output",
+   "type": "change",
+   "area": "help-formatting"
+  }
+ ]
+}
+</brief>
+
+<study_excerpt>
+Area `testing`: files ['src/click/testing.py']
+
+## module click.testing (src/click/testing.py)
+class EchoingStdin: 
+    def __init__(self, input: t.BinaryIO, output: t.BinaryIO) -> None
+    def read(self, n: int=-1) -> bytes
+    def read1(self, n: int=-1) -> bytes
+    def readline(self, n: int=-1) -> bytes
+    def readlines(self) -> list[bytes]
+class BytesIOCopy(io.BytesIO): Patch ``io.BytesIO`` to let the written stream be copied to another.
+    def __init__(self, copy_to: io.BytesIO) -> None
+    def flush(self) -> None
+    def write(self, b: ReadableBuffer) -> int
+class StreamMixer: Mixes `<stdout>` and `<stderr>` streams.
+    def __init__(self) -> None
+class Result: Holds the captured result of an invoked CLI script.
+    def __init__(self, runner: CliRunner, stdout_bytes: bytes, stderr_bytes: bytes, output_bytes: bytes, return_value: t.Any, exit_code: int, exception: BaseException | None, exc_info: ExceptionInfo | None=None) -> None
+    def output(self) -> str  # The terminal output as unicode string, as the user would see it.
+    def stdout(self) -> str  # The standard output as unicode string.
+    def stderr(self) -> str  # The standard error as unicode string.
+class CliRunner: The CLI runner provides functionality to invoke a Click command line script for unittesting purposes in a isolated environment.  This only works in single-threaded systems without any concurrency as it changes the global interpreter state.
+    def __init__(self, charset: str='utf-8', env: cabc.Mapping[str, str | None] | None=None, echo_stdin: bool=False, catch_exceptions: bool=True, capture: CaptureMode='sys') -> None
+    def get_default_prog_name(self, cli: Command) -> str  # Given a command object it will return the default program name for it.  The default is the `name` at
+    def make_env(self, overrides: cabc.Mapping[str, str | None] | None=None) -> cabc.Mapping[str, str | None]  # Returns the environment overrides for invoking a script.
+    def isolation(self, input: str | bytes | t.IO[t.Any] | None=None, env: cabc.Mapping[str, str | None] | None=None, color: bool=False) -> cabc.Generator[tuple[io.BytesIO, io.BytesIO, io.BytesIO]]  # A context manager that sets up the isolation for invoking of a command line tool.  This sets up `<st
+    def invoke(self, cli: Command, args: str | cabc.Sequence[str] | None=None, input: str | bytes | t.IO[t.Any] | None=None, env: cabc.Mapping[str, str | None] | None=None, catch_exceptions: bool | None=None, color: bool=False, **extra: t.Any) -> Result  # Invokes a command in an isolated environment.  The arguments are forwarded directly to the command l
+    def isolated_filesystem(self, temp_dir: str | os.PathLike[str] | None=None) -> cabc.Generator[str]  # A context manager that creates a temporary directory and changes the current working directory to it
+def make_input_stream(input: str | bytes | t.IO[t.Any] | None, charset: str) -> t.BinaryIO
+
+Existing test files covering these modules: ['tests/test_context.py', 'tests/test_options.py', 'tests/test_stream_lifecycle.py', 'tests/test_testing.py']
+Names exported by the package: Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text
+</study_excerpt>
+
+Answer with one JSON object matching the response schema. No prose outside it.

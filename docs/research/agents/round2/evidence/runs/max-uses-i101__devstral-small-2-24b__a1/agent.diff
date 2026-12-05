@@ -1,0 +1,126 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..3b693bd 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2561,6 +2561,10 @@ class Parameter(ABC):
+                 value = default_value
+                 source = ParameterSource.DEFAULT
+ 
++            # Validate max_size for explicit sources
++            if self.max_size is not None and source in (ParameterSource.COMMANDLINE, ParameterSource.ENVIRONMENT):
++                self._validate_max_size(ctx, value, source)
++
+         return value, source
+ 
+     def type_cast_value(self, ctx: Context, value: t.Any) -> t.Any:
+@@ -2979,6 +2983,8 @@ class Option(Parameter):
+     show_default: bool | str | None
+     show_choices: bool
+     show_envvar: bool
++    max_size: int | None
++    size_floor: int | None
+ 
+     def __init__(
+         self,
+@@ -2999,6 +3005,8 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        max_size: int | None = None,
++        size_floor: int | None = None,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3053,6 +3061,8 @@ class Option(Parameter):
+         self.show_default = show_default
+         self.show_choices = show_choices
+         self.show_envvar = show_envvar
++        self.max_size = max_size
++        self.size_floor = size_floor
+ 
+         # Phase 5: validate. Raises on illegal kwarg combinations.
+         self._validate(prompt, deprecated)
+@@ -3216,6 +3226,8 @@ class Option(Parameter):
+             flag_value=self.flag_activation_value,
+             count=self.count,
+             hidden=self.hidden,
++            max_size=self.max_size if self.max_size is not None else None,
++            size_floor=self.size_floor if self.size_floor is not None else None,
+         )
+         return info_dict
+ 
+@@ -3678,6 +3690,10 @@ class Option(Parameter):
+             value = self.prompt_for_value(ctx)
+             source = ParameterSource.PROMPT
+ 
++            # Validate max_size for explicit sources
++            if self.max_size is not None and source in (ParameterSource.COMMANDLINE, ParameterSource.ENVIRONMENT):
++                self._validate_max_size(ctx, value, source)
++
+         return value, source
+ 
+     def process_value(self, ctx: Context, value: t.Any) -> t.Any:
+@@ -3691,8 +3707,61 @@ class Option(Parameter):
+ 
+             return value
+ 
+-        # in the normal case, rely on Parameter.process_value
+-        return super().process_value(ctx, value)
++        result = super().process_value(ctx, value)
++        
++        # Validate size_floor after all processing is done
++        if self.size_floor is not None and result is not UNSET:
++            self._validate_size_floor(ctx, result)
++        
++        return result
++
++    def _count_explicit_values(self, ctx: Context, value: t.Any, source: ParameterSource) -> int:
++        """Count values from command line or environment variable.
++        
++        Returns the count of values that would be limited by max_size.
++        Only counts values from COMMANDLINE or ENVIRONMENT sources.
++        """
++        if source in (ParameterSource.COMMANDLINE, ParameterSource.ENVIRONMENT):
++            # Count the actual items
++            try:
++                return len(value) if isinstance(value, (list, tuple)) else 1
++            except TypeError:
++                # Not iterable, treat as single value
++                return 1
++        return 0
++
++    def _validate_max_size(self, ctx: Context, value: t.Any, source: ParameterSource) -> None:
++        """Validate that the number of explicit values doesn't exceed max_size."""
++        if self.max_size is not None and value is not UNSET:
++            count = self._count_explicit_values(ctx, value, source)
++            if count > self.max_size:
++                from .exceptions import UsageError
++                raise UsageError(
++                    _("got {count} characters or items, but at most {limit} are allowed.").format(
++                        count=count, limit=self.max_size
++                    )
++                )
++
++    def _validate_size_floor(self, ctx: Context, value: t.Any) -> None:
++        """Validate that the final number of values meets size_floor."""
++        if self.size_floor is not None and value is not UNSET:
++            # Count all values including defaults
++            try:
++                count = len(value) if isinstance(value, (list, tuple)) else 1
++            except TypeError:
++                # Not iterable, treat as single value
++                count = 1
++            
++            if count < self.size_floor:
++                from .exceptions import BadParameter
++                raise BadParameter(
++                    _("got {count} characters or items, but at least {limit} are required.").format(
++                        count=count, limit=self.size_floor
++                    ),
++                    ctx=ctx,
++                    param=self
++                )
++
+ 
+ 
+ class Argument(Parameter):

@@ -1,0 +1,113 @@
+schema_version: repoforge-ir/1
+id: strip-length-value
+kind: feature
+title: String options can strip surrounding whitespace and require a minimum length
+summary: click.Option gains strip_whitespace= and min_length=. An option declared
+  with strip_whitespace=True removes leading and trailing whitespace from its value,
+  whichever source it came from (command line, environment variable, default map or
+  default). An option declared with min_length=N rejects a value shorter than N characters,
+  and the length is measured after stripping.
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+provenance: human-authored
+api:
+- kind: new_parameter
+  owner: Option
+  name: strip_whitespace
+  value_type: bool
+  signature: click.Option(..., strip_whitespace=False)
+  doc: Remove leading and trailing whitespace from the option's string value, from
+    every source.
+- kind: new_parameter
+  owner: Option
+  name: min_length
+  value_type: int
+  binds: length.min
+  signature: click.Option(..., min_length=None)
+  doc: The fewest characters the option's string value may have (after stripping).
+    None means no minimum.
+command:
+  name: cli
+  params:
+  - name: user
+    decls:
+    - -u
+    - --user
+    default: '  guest  x'
+    envvar: APP_USER
+    api_args:
+      strip_whitespace: true
+      min_length: 5
+  - name: tag
+    decls:
+    - --tag
+    default: ' x x'
+ops:
+- id: u_cli
+  op: read_source
+  param: user
+  source: cli
+- id: u_env
+  op: read_source
+  param: user
+  source: env
+- id: u_cfg
+  op: read_source
+  param: user
+  source: config
+- id: u_def
+  op: read_source
+  param: user
+  source: default
+- id: u_src
+  op: resolve_precedence
+  param: user
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - u_cli
+  - u_env
+  - u_cfg
+  - u_def
+- id: u_strip
+  op: transform
+  param: user
+  after:
+  - u_src
+  fn:
+    kind: strip
+- id: u_len
+  op: validate
+  param: user
+  after:
+  - u_strip
+  on_error: too_short_msg
+  predicate:
+    kind: length
+    min: 5
+    min_inclusive: true
+- id: too_short_msg
+  op: format_error
+  error_class: bad_parameter
+  template: '''{value}'' is shorter than {limit} characters.'
+  fields:
+    value: value.str
+    limit: limit
+- id: t_cli
+  op: read_source
+  param: tag
+  source: cli
+- id: t_cfg
+  op: read_source
+  param: tag
+  source: config
+- id: t_def
+  op: read_source
+  param: tag
+  source: default
+unexpressed: []

@@ -1,0 +1,85 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..c41140c 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2352,6 +2352,7 @@ class Parameter(ABC):
+         | None = None,
+         deprecated: bool | str = False,
+         help: str | None = None,
++        envvar_first: bool = False,
+     ) -> None:
+         self.name, self.opts, self.secondary_opts = self._parse_decls(
+             param_decls or (), expose_value
+@@ -2382,6 +2383,7 @@ class Parameter(ABC):
+         self.envvar = envvar
+         self._custom_shell_complete = shell_complete
+         self.deprecated = deprecated
++        self.envvar_first = envvar_first
+ 
+         if help:
+             help = inspect.cleandoc(help)
+@@ -2528,21 +2530,40 @@ class Parameter(ABC):
+ 
+         :meta private:
+         """
+-        # Collect from the parse the value passed by the user to the CLI.
+-        value = opts.get(self.name, UNSET)
+-        # If the value is set, it means it was sourced from the command line by the
+-        # parser, otherwise it left unset by default.
+-        source = (
+-            ParameterSource.COMMANDLINE
+-            if value is not UNSET
+-            else ParameterSource.DEFAULT
+-        )
+-
+-        if value is UNSET:
++        # Determine precedence order based on envvar_first flag
++        if getattr(self, 'envvar_first', False):
++            # envvar_first=True: Check environment variable first, then command line
+             envvar_value = self.value_from_envvar(ctx)
+             if envvar_value is not None:
+                 value = envvar_value
+                 source = ParameterSource.ENVIRONMENT
++            else:
++                # Collect from the parse the value passed by the user to the CLI.
++                value = opts.get(self.name, UNSET)
++                # If the value is set, it means it was sourced from the command line by the
++                # parser, otherwise it left unset by default.
++                source = (
++                    ParameterSource.COMMANDLINE
++                    if value is not UNSET
++                    else ParameterSource.DEFAULT
++                )
++        else:
++            # envvar_first=False (default): Check command line first, then environment variable
++            # Collect from the parse the value passed by the user to the CLI.
++            value = opts.get(self.name, UNSET)
++            # If the value is set, it means it was sourced from the command line by the
++            # parser, otherwise it left unset by default.
++            source = (
++                ParameterSource.COMMANDLINE
++                if value is not UNSET
++                else ParameterSource.DEFAULT
++            )
++
++            if value is UNSET:
++                envvar_value = self.value_from_envvar(ctx)
++                if envvar_value is not None:
++                    value = envvar_value
++                    source = ParameterSource.ENVIRONMENT
+ 
+         if value is UNSET:
+             default_map_value = ctx.lookup_default(self.name)
+@@ -3196,6 +3217,12 @@ class Option(Parameter):
+                 raise TypeError("'count' is not valid with 'multiple'.")
+             if self.is_flag:
+                 raise TypeError("'count' is not valid with 'is_flag'.")
++        
++        # envvar_first=True requires an envvar to be set
++        if self.envvar_first and not self.envvar:
++            raise TypeError(
++                "'envvar_first' requires 'envvar' to be set."
++            )
+ 
+     def to_info_dict(self) -> dict[str, t.Any]:
+         """

@@ -1,0 +1,59 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..3a8a315 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -34,6 +34,7 @@ from .exceptions import BadParameter as BadParameter
+ from .exceptions import ClickException as ClickException
+ from .exceptions import FileError as FileError
+ from .exceptions import MissingParameter as MissingParameter
++from .exceptions import MissingPrerequisite as MissingPrerequisite
+ from .exceptions import NoSuchCommand as NoSuchCommand
+ from .exceptions import NoSuchOption as NoSuchOption
+ from .exceptions import UsageError as UsageError
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..c4f2009 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -229,6 +229,42 @@ class MissingParameter(BadParameter):
+             return self.message
+ 
+ 
++class MissingPrerequisite(UsageError):
++    """Raised if a parameter requires other parameters that were not
++    provided.
++    """
++
++    param_name: str
++    prerequisites: tuple[str, ...]
++
++    def __init__(
++        self,
++        param_name: str,
++        prerequisites: str | cabc.Sequence[str],
++        message: str | None = None,
++        ctx: Context | None = None,
++    ) -> None:
++        if isinstance(prerequisites, str):
++            if not prerequisites:
++                raise ValueError("At least one prerequisite must be provided.")
++            prerequisites_tuple = (prerequisites,)
++        else:
++            prerequisites_tuple = tuple(prerequisites)
++            if not prerequisites_tuple:
++                raise ValueError("At least one prerequisite must be provided.")
++
++        self.param_name = param_name
++        self.prerequisites = prerequisites_tuple
++
++        if message is None:
++            message = f"Missing prerequisite for '{param_name}': {', '.join(self.prerequisites)}"
++
++        super().__init__(message, ctx)
++
++    def format_message(self) -> str:
++        return self.message
++
++
+ class NoSuchOption(UsageError):
+     """Raised if Click attempted to handle an option that does not exist.
+ 

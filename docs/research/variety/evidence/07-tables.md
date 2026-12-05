@@ -1,0 +1,13 @@
+| Task | Repo, type | Family | Verdict | Harbor matrix | Feature tests | Tier | Lean | Nearest IR distance | Shares spec with |
+|---|---|---|---|---|---|---|---|---|---|
+| `bug-01-era-prom` | click bugfix | prompt | ACCEPTED | oracle [1, 1], nop [0], 4 wrong all 0 | 56 (15 behaviour, 41 guards) | deterministic | mutant uncertified, original uncertified | 0.0 |  |
+| `zod-trim-value-min-size-value-regex` | zod feature | validation | ACCEPTED | oracle [1, 1], nop [0], 4 wrong all 0 | 108 (105 behaviour, 3 guards) | deterministic | certificate reused unchanged from the click task (reuse.json) | 0.077 | trim-value-min-size-value-regex |
+| `zod-together-with` | zod feature | cross-parameter | ACCEPTED | oracle [1, 1], nop [0], 3 wrong all 0 | 46 (43 behaviour, 3 guards) | deterministic | original certified {'case': '20/20', 'guard': '3/3', 'mutant': '3/3', 'reachability': '2/2', 'row': '40/40'} | 0.0 |  |
+| `zod-key-value` | zod feature | parsing | ACCEPTED | oracle [1, 1], nop [0], 4 wrong all 0 | 80 (80 behaviour, 0 guards) | deterministic | certificate reused unchanged from the click task (reuse.json) | 0.077 | key-value |
+| `bug-02-1b0e19f5` | click bugfix | validation | ACCEPTED | oracle [1, 1], nop [0], 2 wrong all 0 | 66 (48 behaviour, 18 guards) | deterministic | mutant uncertified, original uncertified | 0.5 |  |
+| `bug-03-1c20dc6e` | click bugfix | shared-destination merge | ACCEPTED | oracle [1, 1], nop [0], 2 wrong all 0 | 61 (14 behaviour, 47 guards) | deterministic | mutant uncertified, original uncertified | 0.25 |  |
+| `bug-04-era-flag` | click bugfix | flag activation | ACCEPTED | oracle [1, 1], nop [0], 2 wrong all 0 | 62 (30 behaviour, 32 guards) | deterministic | mutant uncertified, original partial {'case': '22/22', 'row': '40/40'} | 0.571 |  |
+| `bug-05-607316f9` | click bugfix | prompt | ACCEPTED | oracle [1, 1], nop [0], 4 wrong all 0 | 35 (7 behaviour, 28 guards) | deterministic | mutant uncertified, original uncertified | 0.0 |  |
+| `bug-06-0f71fe77` | click bugfix | shared-destination merge | ACCEPTED | oracle [1, 1], nop [0], 2 wrong all 0 | 71 (40 behaviour, 31 guards) | deterministic | mutant uncertified, original uncertified | 0.25 |  |
+| `bug-07-06847da9` | click bugfix | flag activation | ACCEPTED | oracle [1, 1], nop [0], 3 wrong all 0 | 53 (25 behaviour, 28 guards) | deterministic | mutant uncertified, original partial {'case': '13/13', 'row': '40/40'} | 0.571 |  |
+| `zod-duration` | zod feature | validation | ACCEPTED | oracle [1, 1], nop [0], 4 wrong all 0 | 168 (168 behaviour, 0 guards) | deterministic | uncertified: the existing task has no certificate (reuse.json) | 0.4 |  |

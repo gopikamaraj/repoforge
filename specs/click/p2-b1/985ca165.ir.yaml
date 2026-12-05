@@ -1,0 +1,24 @@
+# Phase 2 Stage 3 blind spec for click 985ca165, written only from the commit message and its CHANGES entry
+# (docs/research/phase2/evidence/01/read/985ca165.txt). Provenance: human-authored (this session).
+# Read: "show help text with invalid default" / CHANGES: "If a default value is invalid, it does not prevent
+# showing help text." Assumption (not stated in the message): the help record shows the declared default as given.
+schema_version: repoforge-ir/1
+id: b1-985ca165
+kind: bugfix
+title: An invalid default does not prevent showing help
+summary: An option whose declared default is not a valid value of its type still has a help record; it shows the
+  declared default.
+provenance: human-authored
+repo: {adapter: click, commit: 985ca1651be08747ce713eb52568f8c8a932131f, tag: ""}
+target: {repo: click, version: 8.0.1}
+command:
+  name: cli
+  params:
+    - {name: count, decls: ["--count"], type: int, default: many, attrs: {show_default: true, help: How many.}}
+    - {name: name, decls: ["--name"], default: x, attrs: {show_default: true, help: The name.}}
+ops:
+  - {id: help_names, op: help_fragment, slot: names}
+  - {id: help_text, op: help_fragment, slot: help}
+  - {id: help_default, op: help_fragment, slot: extra, key: default, template: "default: {value}"}
+unexpressed:
+  - {rule: "invoking the command with the invalid default still fails with a usage error", why: "builtin type errors are outside the invocation model"}

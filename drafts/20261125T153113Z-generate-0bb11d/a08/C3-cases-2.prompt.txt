@@ -1,0 +1,168 @@
+[system]
+You write test cases (inputs and exact expected results) for ONE rule of a feature. Code turns them into tests.
+
+Write one case for each kind in <required_kinds> (normal, boundary, invalid, interaction), for rule <rule>:
+- type 'call': setup (Python statements, may be empty) + expr (ONE Python expression; statements such as `with`, `for` or assignments go in setup, which can store a result in a variable that expr then names) + expect.value (a Python literal: a string needs its quotes, e.g. "'abc'") OR expect.raises (exception type) + expect.match (a fragment of the message; required for the package's own exceptions, optional for a Python builtin such as UnicodeDecodeError whose message Python writes);
+- type 'cli' (only if the rule is about a command line): setup + command (Python code that defines a command named cli) + args (list of strings) + expect.exit_code + expect.output_contains.
+- 'interaction': a case where this rule and another rule of <rules> apply together.
+
+Use the package as `click.<name>` with names from <api_facts> or the new API in <api>; import nothing. Never patch or mock the names the task adds or changes: the case must run the real code. Every case must be self-contained (define what you use in setup). The expected result must follow from the rule text alone. Different cases must use different inputs. <example> shows the format for a different task; <style_examples> show how this library's own tests look.
+
+[user]
+<idea>
+{
+ "name": "click-json",
+ "title": "Add click.JSON parameter type",
+ "behaviour": "click.JSON parses a JSON string into a Python object.",
+ "new_names": [
+  "click.JSON"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/core.py::Argument"
+ ],
+ "rule_sketch": [
+  "click.JSON().convert(value) returns the result of json.loads(value) for valid JSON strings.",
+  "click.JSON().convert(value) raises click.BadParameter for invalid JSON strings.",
+  "An Option or Argument with type=click.JSON() and multiple=True parses multiple JSON strings into a list."
+ ],
+ "estimated_changed_lines": 15,
+ "tags": {
+  "task_type": "feature",
+  "area": "core-parsing",
+  "rule_kind": "parsing",
+  "api_surface": "new-type",
+  "rule_count": 3
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.JSON",
+  "kind": "class",
+  "signature": "class JSON(ParamType)",
+  "summary": "A parameter type that parses a JSON string into a Python object."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "parsing",
+  "given": "click.JSON()",
+  "when": "converting '{\"a\": 1}'",
+  "then": "returns {'a': 1}"
+ },
+ {
+  "id": "R2",
+  "kind": "parsing",
+  "given": "click.JSON()",
+  "when": "converting 'invalid'",
+  "then": "raises click.BadParameter with a message containing 'is not a valid JSON'"
+ },
+ {
+  "id": "R3",
+  "kind": "parsing",
+  "given": "click.JSON(multiple=True)",
+  "when": "converting ['{\"a\": 1}', '{\"b\": 2}']",
+  "then": "returns [{'a': 1}, {'b': 2}]"
+ }
+]
+</rules>
+
+<rule>
+{
+ "id": "R2",
+ "kind": "parsing",
+ "given": "click.JSON()",
+ "when": "converting 'invalid'",
+ "then": "raises click.BadParameter with a message containing 'is not a valid JSON'"
+}
+</rule>
+
+<required_kinds>
+[
+ "normal",
+ "boundary",
+ "invalid",
+ "interaction"
+]
+</required_kinds>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.core`: Argument, Command, CommandCollection, Context, F, Group, Option, Parameter, ParameterSource, V, augment_usage_errors, batch, iter_params_for_processing.
+Importable from `click.parser`: V.
+NOT importable from `click` top level: F (use click.core.F), V (use click.core.V), augment_usage_errors (use click.core.augment_usage_errors), batch (use click.core.batch), iter_params_for_processing (use click.core.iter_params_for_processing), V (use click.parser.V).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<style_examples>
+# from tests/test_options.py
+def test_multiple_default_type():
+    opt = click.Option(["-a"], multiple=True, default=(1, 2))
+    assert opt.nargs == 1
+    assert opt.multiple
+    assert opt.type is click.INT
+    ctx = click.Context(click.Command("test"))
+    assert opt.get_default(ctx) == (1, 2)
+
+# from tests/test_arguments.py
+def test_nargs_mismatch_with_tuple_type():
+    with pytest.raises(ValueError, match="nargs.*must be 2.*but it was 3"):
+
+        @click.command()
+        @click.argument("test", type=(str, int), nargs=3)
+        def cli(_):
+            pass
+</style_examples>
+
+<example>
+{
+ "cases": [
+  {
+   "kind": "normal",
+   "type": "call",
+   "setup": "t = click.Range(0, 10, step=5)",
+   "expr": "t.convert('5', None, None)",
+   "expect": {
+    "value": "5"
+   },
+   "why": "a value on the grid is accepted"
+  },
+  {
+   "kind": "invalid",
+   "type": "call",
+   "setup": "t = click.Range(0, 10, step=5)",
+   "expr": "t.convert('7', None, None)",
+   "expect": {
+    "raises": "click.BadParameter",
+    "match": "not a multiple of 5"
+   },
+   "why": "a value off the grid is rejected"
+  },
+  {
+   "kind": "boundary",
+   "type": "cli",
+   "command": "@click.command()\n@click.option('--n', type=click.Range(0, 10, step=5))\ndef cli(n):\n    click.echo(n)",
+   "args": [
+    "--n",
+    "10"
+   ],
+   "expect": {
+    "exit_code": 0,
+    "output_contains": [
+     "10"
+    ]
+   },
+   "why": "the upper bound is on the grid"
+  }
+ ]
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

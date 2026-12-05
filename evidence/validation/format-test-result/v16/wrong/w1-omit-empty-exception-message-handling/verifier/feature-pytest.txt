@@ -1,0 +1,80 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.0.2, pluggy-1.6.0
+rootdir: /opt/click-tests
+configfile: pyproject.toml
+collected 12 items
+
+. ......FF....                                                           [100%]
+
+=================================== FAILURES ===================================
+_____________ test_format_result_exception_empty_message_no_output _____________
+
+    @rule("R1", "boundary")
+    def test_format_result_exception_empty_message_no_output():
+        runner = click.testing.CliRunner()
+        exc = RuntimeError()
+        assert str(exc) == ""
+        result = click.testing.Result(
+            runner=runner,
+            stdout_bytes=b"",
+            stderr_bytes=b"",
+            output_bytes=b"",
+            return_value=None,
+            exit_code=1,
+            exception=exc,
+        )
+        expected = "Exit code: 1\nException: RuntimeError\nOutput: (no output)"
+>       assert click.testing.format_result(result) == expected
+E       AssertionError: assert 'Exit code: 1...: (no output)' == 'Exit code: 1...: (no output)'
+E         
+E           Exit code: 1
+E         - Exception: RuntimeError
+E         + Exception: RuntimeError: 
+E         ?                        ++
+E           Output: (no output)
+
+/tests/test_feature.py:122: AssertionError
+____________ test_format_result_exception_empty_message_with_output ____________
+
+    @rule("R1", "boundary")
+    def test_format_result_exception_empty_message_with_output():
+        runner = click.testing.CliRunner()
+        exc = Exception()
+        assert str(exc) == ""
+        result = click.testing.Result(
+            runner=runner,
+            stdout_bytes=b"processing\n",
+            stderr_bytes=b"",
+            output_bytes=b"processing\n",
+            return_value=None,
+            exit_code=1,
+            exception=exc,
+        )
+        expected = "Exit code: 1\nException: Exception\nOutput:\nprocessing\n"
+>       assert click.testing.format_result(result) == expected
+E       AssertionError: assert 'Exit code: 1...nprocessing\n' == 'Exit code: 1...nprocessing\n'
+E         
+E           Exit code: 1
+E         - Exception: Exception
+E         + Exception: Exception: 
+E         ?                     ++
+E           Output:
+E           processing
+
+/tests/test_feature.py:140: AssertionError
+==================================== PASSES ====================================
+----------- generated xml file: /tmp/verify.pNwMd3/feature-junit.xml -----------
+=========================== short test summary info ============================
+PASSED ::test_guard_cli_runner_invoke_success
+PASSED ::test_guard_cli_runner_invoke_exception
+PASSED ::test_format_result_no_exception_no_output
+PASSED ::test_format_result_no_exception_with_output
+PASSED ::test_format_result_exception_with_message_no_output
+PASSED ::test_format_result_exception_with_message_and_output
+PASSED ::test_format_result_non_zero_exit_code_without_exception
+PASSED ::test_format_result_whitespace_only_output
+PASSED ::test_format_result_invoked_command_success
+PASSED ::test_format_result_invoked_command_exception
+FAILED ::test_format_result_exception_empty_message_no_output - AssertionErro...
+FAILED ::test_format_result_exception_empty_message_with_output - AssertionEr...
+========================= 2 failed, 10 passed in 0.11s =========================

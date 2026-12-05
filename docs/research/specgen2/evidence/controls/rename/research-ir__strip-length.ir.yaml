@@ -1,0 +1,113 @@
+schema_version: repoforge-ir/1
+id: strip-length-rename
+kind: feature
+title: String options can strip surrounding whitespace and require a minimum length
+summary: click.Option gains zq0_s= and zq1_m=. An option declared with zq0_s=True
+  removes leading and trailing whitespace from its value, whichever source it came
+  from (command line, environment variable, default map or default). An option declared
+  with zq1_m=N rejects a value shorter than N characters, and the length is measured
+  after stripping.
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+provenance: human-authored
+api:
+- kind: new_parameter
+  owner: Option
+  name: zq0_s
+  value_type: bool
+  signature: click.Option(..., zq0_s=False)
+  doc: Remove leading and trailing whitespace from the option's string value, from
+    every source.
+- kind: new_parameter
+  owner: Option
+  name: zq1_m
+  value_type: int
+  binds: length.min
+  signature: click.Option(..., zq1_m=None)
+  doc: The fewest characters the option's string value may have (after stripping).
+    None means no minimum.
+command:
+  name: cli
+  params:
+  - name: zq2_u
+    decls:
+    - -u
+    - --zq2_u
+    default: '  guest  '
+    envvar: APP_USER
+    api_args:
+      zq0_s: true
+      zq1_m: 3
+  - name: zq3_t
+    decls:
+    - --zq3_t
+    default: ' x '
+ops:
+- id: u_cli
+  op: read_source
+  param: zq2_u
+  source: cli
+- id: u_env
+  op: read_source
+  param: zq2_u
+  source: env
+- id: u_cfg
+  op: read_source
+  param: zq2_u
+  source: config
+- id: u_def
+  op: read_source
+  param: zq2_u
+  source: default
+- id: u_src
+  op: resolve_precedence
+  param: zq2_u
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - u_cli
+  - u_env
+  - u_cfg
+  - u_def
+- id: u_strip
+  op: transform
+  param: zq2_u
+  after:
+  - u_src
+  fn:
+    kind: strip
+- id: u_len
+  op: validate
+  param: zq2_u
+  after:
+  - u_strip
+  on_error: too_short_msg
+  predicate:
+    kind: length
+    min: 3
+    min_inclusive: true
+- id: too_short_msg
+  op: format_error
+  error_class: bad_parameter
+  template: '''{value}'' is shorter than {limit} characters.'
+  fields:
+    value: value.str
+    limit: limit
+- id: t_cli
+  op: read_source
+  param: zq3_t
+  source: cli
+- id: t_cfg
+  op: read_source
+  param: zq3_t
+  source: config
+- id: t_def
+  op: read_source
+  param: zq3_t
+  source: default
+unexpressed: []

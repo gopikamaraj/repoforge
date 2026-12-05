@@ -1,0 +1,79 @@
+{
+  "allowed_inputs": [
+    "api",
+    "brief",
+    "error",
+    "example",
+    "idea"
+  ],
+  "attempt_id": "a02",
+  "backend": "ollama",
+  "candidate": 0,
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "api": "c8315bdd9aac65c39261f91860bca5c2245283fa2091d18b6021620c1b9037bd",
+    "brief": "d546ae11d3ae6f82ab7541ae533ef647d205cc1da86e541e2b71771a6c2da2d8",
+    "error": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "example": "23fc9f0f086e715491694b1fd7a9cbab04d8204433476495ba55ec184b10ee0e",
+    "idea": "0ac5ff55cad71b46f47638e14098d947c2ef5038b5a2e5ac9419fd31ca7b11f6"
+  },
+  "meta": {
+    "chunks": 1838,
+    "context": {
+      "estimated_prompt_tokens": 851,
+      "num_ctx": 65536,
+      "output_tokens": 206,
+      "prompt_chars": 2550,
+      "prompt_tokens": 2634,
+      "used_fraction": 0.0433
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 3282072000,
+    "failover_reason": "primary busy with ['bge-m3:latest', 'gemma4:31b', 'gpt-oss:20b', 'qwen3-vl:latest']",
+    "first_token_s": 32.391,
+    "load_duration_ns": 362096475,
+    "max_gap_between_chunks_s": 1.688,
+    "server": "secondary",
+    "thinking": "*   Feature: `parse_completion_line` utility for shell completion.\n    *   Goal: Convert raw command line string and cursor index (`cword`) into a list of arguments (excluding program name) and an incomplete word.\n    *   API: `click.shell_completion.parse_completion_line(line: str, cword: int) -> tuple[list[str], str]`.\n    *   Rule Count: 2.\n    *   Rule Kind: `parsing`.\n\n    *   Input: `line` (string), `cword` (int).\n    *   Output: `(args, current_word)`.\n    *   Logic:\n        1.  Tokenize the line using `split_arg_string`.\n        2.  The first token is usually the program name; it should be excluded from the returned list of arguments.\n        3.  `args` = tokens[1 : cword].\n        4.  `current_word` = tokens[cword] if `cword < len(tokens)`, else `\"\"`.\n\n    *   Scenario: A standard command line with a cursor index pointing to an existing word.\n    *   Input: `line=\"myprog --option value\"`, `cword=2`.\n    *   Tokens (via `split_arg_string`): `[\"myprog\", \"--option\", \"value\"]`.\n    *   Expected result: `args = [\"--option\"]`, `current_word = \"value\"`.\n    *   Wait, let's check the index logic. If `cword=2`, and tokens are `[0, 1, 2]`, then `tokens[1:2]` is `[\"--option\"]` and `tokens[2]` is `\"value\"`. This matches.\n\n    *   Scenario: A command line where the cursor index is beyond the current number of tokens (incomplete word at the end).\n    *   Input: `line=\"myprog --option \"`, `cword=2`.\n    *   Tokens: `[\"myprog\", \"--option\"]` (assuming trailing space doesn't create a token or creates an empty one depending on `split_arg_string`). Actually, usually shell completion logic treats the cursor at the end as an empty string.\n    *   If tokens are `[\"myprog\", \"--option\"]`, and `cword=2`:\n        *   `args = tokens[1:2]` -> `[\"--option\"]`.\n        *   `current_word = tokens[2]` (out of bounds) -> `\"\"`.\n\n    *   R1 (Parsing): Basic case.\n        *   Given: `line=\"myprog --opt val\"`, `cword=2`.\n        *   When: calling `click.shell_completion.parse_completion_line(line, cword)`.\n        *   Then: it returns `(['--opt'], 'val')`.\n\n    *   R2 (Parsing): Out of bounds/incomplete word case.\n        *   Given: `line=\"myprog --opt\"`, `cword=2`.\n        *   When: calling `click.shell_completion.parse_completion_line(line, cword)`.\n        *   Then: it returns `(['--opt'], '')`.\n\n    *   Wait, let's check the \"excluding program name\" part again.\n        If tokens are `[P, A1, A2]`:\n        - If `cword=0`, `args = tokens[1:0]` -> `[]`, `current_word = P`. (Usually cword 0 is the command itself).\n        - If `cword=1`, `args = tokens[1:1]` -> `[]`, `current_word = A1`.\n        - If `cword=2`, `args = tokens[1:2]` -> `[A1]`, `current_word = A2`.\n\n    *   Let's refine R1 and R2 to be very precise.\n\n    *   R1 (Parsing):\n        Given: `line=\"myprog --option value\"`, `cword=2`\n        When: calling `click.shell_completion.parse_completion_line(\"myprog --option value\", 2)`\n        Then: it returns `(['--option'], 'value')`\n\n    *   R2 (Parsing):\n        Given: `line=\"myprog --option\"`, `cword=2`\n        When: calling `click.shell_completion.parse_completion_line(\"myprog --option\", 2)`\n        Then: it returns `(['--option'], '')`\n\n    *   Wait, what if the line is just \"myprog\"?\n        Tokens: `[\"myprog\"]`. `cword=1`.\n        `args = tokens[1:1]` -> `[]`.\n        `current_word = tokens[1]` (out of bounds) -> `\"\"`.\n\n    *   Let's double check the \"excluding program name\" requirement.\n        If `line=\"myprog arg1 arg2\"`, `cword=1`:\n        Tokens: `[\"myprog\", \"arg1\", \"arg2\"]`\n        Args: `tokens[1:1]` -> `[]`.\n        Current word: `tokens[1]` -> `\"arg1\"`.\n\n    *   Let's use a more complex example for R1 to ensure it handles quotes (since the sketch mentions `split_arg_string`).\n        `line='myprog \"quoted arg\" value'`, `cword=2`.\n        Tokens: `[\"myprog\", \"quoted arg\", \"value\"]`.\n        Args: `tokens[1:2]` -> `[\"quoted arg\"]`.\n        Current word: `\"value\"`.\n\n    *   R1 (Parsing):\n        Given: `line='myprog \"quoted arg\" value'`, `cword=2`\n        When: calling `click.shell_completion.parse_completion_line(line, cword)`\n        Then: it returns `(['quoted arg'], 'value')`\n\n    *   R2 (Parsing):\n        Given: `line='myprog \"quoted arg\" '`, `cword=2`\n        When: calling `click.shell_completion.parse_completion_line(line, cword)`\n        Then: it returns `(['quoted arg'], '')`\n\n    *   Wait, if the line is `'myprog \"quoted arg\" '` and we call with `cword=2`, does `split_arg_string` produce 2 or 3 tokens? Usually, trailing spaces are ignored unless they are inside quotes.\n        If it produces `[\"myprog\", \"quoted arg\"]`, then index 2 is out of bounds -> `\"\"`.\n\n    *   Let's check the rule sketch: \"R1: The function must use split_arg_string to tokenize... ensuring that incomplete quotes or escapes are handled as partial tokens.\"\n        If I have an open quote: `line='myprog \"incomplete'`, `cword=1`.\n        `split_arg_string` should treat `\"incomplete` as a token.\n        Tokens: `[\"myprog\", '\"incomplete']`.\n        Args: `tokens[1:1]` -> `[]`.\n        Current word: `'\"incomplete'`.\n\n    *   Let's stick to the most straightforward interpretation of \"excluding program name\" and \"cword index\".\n\n    *   R1 (Parsing): Standard case with quotes.\n        Given: `line='myprog \"quoted arg\" value'`, `cword=2`\n        When: calling `click.shell_completion.parse_completion_line(line, cword)`\n        Then: it returns `(['quoted arg'], 'value')`\n\n    *   R2 (Parsing): Cursor beyond existing tokens.\n        Given: `line='myprog \"quoted arg\"'`, `cword=2`\n        When: calling `click.shell_completion.parse_completion_line(line, cword)`\n        Then: it returns `(['quoted arg'], '')`\n\n    *   Wait, if the line is `'myprog \"quoted arg\"'`, tokens are `[\"myprog\", \"quoted arg\"]`. Length is 2. Index 2 is out of bounds. Result `('', '')`? No, `args = tokens[1:2]` which is `[\"quoted arg\"]`. Current word is `\"\"`. Correct.\n\n    *   Let's verify the rule count (2) and kind (`parsing`).",
+    "thinking_chars": 5966,
+    "total_duration_ns": 35118334211
+  },
+  "model_digest": "6316f0629137b426c9d9b853ffc4c8209589f30ee39aebede6285096c0ff47e7",
+  "model_reported": "gemma4:31b",
+  "model_requested": "gemma4:31b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 5,
+    "stream": true,
+    "temperature": 0.0,
+    "think": true
+  },
+  "output_schema_sha256": "6e37295012d3ee0dd288a15049e2523f77677e6bcdae0081271c7a79ccf85f2f",
+  "paid": false,
+  "prompt_file": "C2-rules-1.prompt.txt",
+  "prompt_sha256": "ceefa731d2b681f55f5795f8315d72d6c2680c13068803b78ea7a82278b948d4",
+  "raw_response": "{\n \"rules\": [\n  {\n   \"id\": \"R1\",\n   \"kind\": \"parsing\",\n   \"given\": \"a command line string `line='myprog \\\"quoted arg\\\" value'` and a cursor index `cword=2`\",\n   \"when\": \"calling `click.shell_completion.parse_completion_line(line, cword)`\",\n   \"then\": \"it returns `(['quoted arg'], 'value')`\"\n  },\n  {\n   \"id\": \"R2\",\n   \"kind\": \"parsing\",\n   \"given\": \"a command line string `line='myprog \\\"quoted arg\\\"'` and a cursor index `cword=2`\",\n   \"when\": \"calling `click.shell_completion.parse_completion_line(line, cword)`\",\n   \"then\": \"it returns `(['quoted arg'], '')`\"\n  }\n ]\n}",
+  "role": "C2-rules",
+  "run_id": "20261125T145120Z-generate-ef464d",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 35.672,
+  "seed": 5,
+  "started_at": "2026-11-25T15:17:19.174379+00:00",
+  "status": "ok",
+  "temperature": 0.0,
+  "timeout_s": 600.0,
+  "tokens_in": 2634,
+  "tokens_out": 206,
+  "try": 1
+}

@@ -1,0 +1,68 @@
+{
+ "id": "bb7be1f6",
+ "set": "E1",
+ "spec": "specs/click/p2-dev/bb7be1f6.ir.yaml",
+ "commit": "bb7be1f6a91f3fd1267d1a6d68771273d593f9c7",
+ "parent": "6c4a77ba24854dab793a8ff72110a0a24c403c9f",
+ "truth": {
+  "binding": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.get_default",
+    "kind": "edit",
+    "lines": [
+     2920,
+     2921
+    ],
+    "code": [
+     "if value is True and self.is_flag and not self.is_bool_flag:",
+     "if value is True and self.is_flag:"
+    ],
+    "imports_only": false
+   }
+  ],
+  "upstream": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.get_default",
+    "kind": "edit",
+    "lines": [
+     2920,
+     2921
+    ],
+    "code": [
+     "if value is True and self.is_flag and not self.is_bool_flag:",
+     "if value is True and self.is_flag:"
+    ],
+    "imports_only": false
+   }
+  ],
+  "phase3_model": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.get_default",
+    "kind": "edit",
+    "lines": [
+     2920,
+     2921
+    ],
+    "code": [
+     "if value is True and self.is_flag and not self.is_bool_flag:",
+     "if value is True and self.is_flag:"
+    ],
+    "imports_only": false
+   }
+  ]
+ },
+ "binding": {
+  "rung": "deterministic",
+  "tried": 1,
+  "units": [
+   "activate:sentinel"
+  ],
+  "unresolved": [],
+  "patch": "diff --git a/src/click/core.py b/src/click/core.py\nindex fc0adca..b2d4640 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2917,7 +2917,7 @@ class Option(Parameter):\n         \"\"\"\n         value = super().get_default(ctx, call=False)\n \n-        if value is True and self.is_flag and not self.is_bool_flag:\n+        if value is True and self.is_flag:\n             value = self.flag_value\n         elif call and callable(value):\n             value = value()\n"
+ },
+ "upstream_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex fc0adca..f0a624b 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2891,33 +2891,13 @@ class Option(Parameter):\n     def get_default(\n         self, ctx: Context, call: bool = True\n     ) -> t.Any | t.Callable[[], t.Any] | None:\n-        \"\"\"For non-boolean flag options, ``default=True`` is treated as a\n-        sentinel meaning \"activate this flag by default\" and is resolved to\n-        :attr:`flag_value`. This resolution is performed lazily here (rather\n-        than eagerly in :meth:`__init__`) to prevent callable ``flag_value``\n-        values (like classes) from being instantiated prematurely\n-        (:issue:`3121`).\n-\n-        For example, with ``--upper/--lower`` feature switches where\n-        ``flag_value=\"upper\"`` and ``default=True``, the default resolves\n-        to ``\"upper\"``.\n-\n-        .. caution::\n-            This substitution only applies to **non-boolean** flags\n-            (:attr:`is_bool_flag` is ``False``). For boolean flags, ``True`` is\n-            not a sentinel but a legitimate Python value, so ``default=True`` is\n-            returned as-is. Without this distinction, ``flag_value=False,\n-            default=True`` would silently always return ``False``, regardless of\n-            whether the flag was passed or not.\n-\n-        .. versionchanged:: 8.3\n-            ``default=True`` is no longer substituted with ``flag_value`` for\n-            boolean flags, fixing negative boolean flags like ``flag_value=False,\n-            default=True``. :issue:`3111`\n-        \"\"\"\n         value = super().get_default(ctx, call=False)\n \n-        if value is True and self.is_flag and not self.is_bool_flag:\n+        # Lazily resolve default=True to flag_value. Doing this here\n+        # (instead of eagerly in __init__) prevents callable flag_values\n+        # (like classes) from being instantiated by the callable check below.\n+        # https://github.com/pallets/click/issues/3121\n+        if value is True and self.is_flag:\n             value = self.flag_value\n         elif call and callable(value):\n             value = value()\n",
+ "phase3_patch": "docs/research/phase3/evidence/02/replay/bb7be1f6.diff"
+}

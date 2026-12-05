@@ -1,0 +1,82 @@
+{
+  "allowed_inputs": [
+    "anchor_source",
+    "api",
+    "api_facts",
+    "error",
+    "feedback",
+    "public_cases",
+    "rules"
+  ],
+  "attempt_id": "a02",
+  "backend": "ollama",
+  "candidate": 2,
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "anchor_source": "fdb039387998482740cc6668eeaf900542b0a16136ec278efea82218979f1807",
+    "api": "e85b8206fa20d384e0553ba1e79e7e47bb1095f0009bfcf8db31964cb62f1342",
+    "api_facts": "a0d87880ce236d995dfd7ef97bcb383b8c3f41faddeec879a99aa6f6d6162c96",
+    "error": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "feedback": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "public_cases": "c15a64f598a85e5bf7b78d71e9c9906482aebd6db25aa4df6090522f5d6f558f",
+    "rules": "228ab0145393a275c69f8e7307e1e30553bf8198bbe87d48f2006dcfabd1607d"
+  },
+  "meta": {
+    "chunks": 865,
+    "context": {
+      "estimated_prompt_tokens": 2833,
+      "num_ctx": 65536,
+      "output_tokens": 865,
+      "prompt_chars": 8497,
+      "prompt_tokens": 2332,
+      "used_fraction": 0.0488
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 2926865000,
+    "first_token_s": 7.329,
+    "load_duration_ns": 5269700,
+    "max_gap_between_chunks_s": 7.329,
+    "server": "primary",
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 3251001300
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 4,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 7,
+    "stream": true,
+    "temperature": 0.7,
+    "think": false
+  },
+  "output_schema_sha256": "5a7a3acee5612f001c72ae736b6f1c30863f2ecabc5918f027aa167d66fe70e6",
+  "paid": false,
+  "prompt_file": "D-reference-4.prompt.txt",
+  "prompt_sha256": "d549a5d999e41bc222bb940c731873757034fdc97c2fe80b6afde281220606b5",
+  "raw_response": "{\n \"edits\": [\n  {\n   \"path\": \"src/click/shell_completion.py\",\n   \"op\": \"insert_after_symbol\",\n   \"symbol\": \"split_arg_string\",\n   \"new\": \"def parse_completion_args(words_str: str, cword_str: str) -> tuple[list[str], str]:\\n    \\\"\\\"\\\"Split a shell completion string into a list of preceding arguments and the current incomplete token.\\n\\n    :param words_str: The full command line string.\\n    :param cword_str: The current word index (as a string).\\n\\n    .. versionchanged:: 8.2\\n        Added this function.\\n    \\\"\\\"\\\"\\n    args = split_arg_string(words_str)\\n    cword = int(cword_str)\\n\\n    if cword >= len(args):\\n        return args[:-1], \\\"\\\"\\n\\n    # If the current word is the last one and it's not empty, it's an incomplete token.\\n    # However, split_arg_string might have already swallowed the partial token if it was\\n    # at the end of the string. \\n    # We need to be careful: if the user is typing something, split_arg_string(words_str) \\n    # returns the tokens found so far.\\n    \\n    # Let's re-evaluate based on the rules.\\n    # R1: words_str='cmd \\\"arg 1\\\" arg2', cword_str='2' -> (['arg 1'], 'arg2')\\n    # args = ['cmd', 'arg 1', 'arg2']. len(args) = 3. cword = 2.\\n    # args[2] is 'arg2'. The preceding args are args[:2] = ['cmd', 'arg 1'].\\n    # Wait, R1 says (['arg 1'], 'arg2'). This means 'cmd' is not included in 'preceding arguments' if it's the command itself?\\n    # No, usually shell completion args refers to the arguments passed to the command.\\n    # Let's look at R1 again: (['arg 1'], 'arg2').\\n    # If args = ['cmd', 'arg 1', 'arg2'], then args[0] is 'cmd', args[1] is 'arg 1', args[2] is 'arg2'.\\n    # The rule says preceding args are ['arg 1']. This implies the command (index 0) is excluded.\\n\\n    # R2: words_str='cmd', cword_str='1' -> ([], '')\\n    # args = ['cmd']. len(args) = 1. cword = 1.\\n    # cword >= len(args) is true. Returns (args[:-1], \\\"\\\") -> ([], \\\"\\\"). Correct.\\n\\n    # Let's refine R1 with this logic:\\n    # args = ['cmd', 'arg 1', 'arg2']. cword = 2.\\n    # args[2] is 'arg2'. Preceding args (excluding command) = args[1:2] = ['arg 1'].\\n    # So: return args[1:cword], args[cword]\\n\\n    # Let's check R2 again: args = ['cmd']. cword = 1.\\n    # args[1:1] = []. args[1] -> IndexError. \\n    # So if cword >= len(args), return (args[1:cword], \\\"\\\").\\n\\n    if cword >= len(args):\\n        return args[1:cword], \\\"\\\"\\n\\n    return args[1:cword], args[cword]\\n\"\n  }\n ]\n}",
+  "role": "D-reference",
+  "run_id": "20261125T153113Z-generate-0bb11d",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 13.204,
+  "seed": 5,
+  "started_at": "2026-11-25T16:00:23.046354+00:00",
+  "status": "ok",
+  "temperature": 0.7,
+  "timeout_s": 600.0,
+  "tokens_in": 2332,
+  "tokens_out": 865,
+  "try": 1
+}

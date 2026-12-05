@@ -1,0 +1,55 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -39,6 +39,9 @@
+ from .exceptions import UsageError as UsageError
+ from .formatting import HelpFormatter as HelpFormatter
+ from .formatting import wrap_text as wrap_text
++
++
++
+ from .globals import get_current_context as get_current_context
+ from .termui import clear as clear
+ from .termui import confirm as confirm
+@@ -71,6 +74,7 @@
+ from .utils import format_filename as format_filename
+ from .utils import get_app_dir as get_app_dir
+ from .utils import open_file as open_file
++from .formatting import format_help_list
+ 
+ 
+ def __getattr__(name: str) -> object:
+diff --git a/src/click/formatting.py b/src/click/formatting.py
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -105,6 +105,30 @@
+                 rv.append(wrapper.fill(text))
+ 
+     return "\n\n".join(rv)
++
++
++def format_help_list(
++    items: list[str],
++    bullet: str = '-',
++    indent: int = 2,
++    width: int = 78,
++) -> str:
++    """Returns a string of wrapped, bulleted items."""
++    lines = []
++    for item in items:
++        # The first line of the item starts with the bullet and a space.
++        # Subsequent lines should be indented by 'indent' spaces relative to the bullet.
++        # The bullet itself is part of the width.
++        first_line_prefix = f"{bullet} "
++        subsequent_indent = f"{bullet}{" " * indent}"
++        wrapped = wrap_text(
++            item,
++            width=width,
++            initial_indent=first_line_prefix,
++            subsequent_indent=subsequent_indent,
++        )
++        lines.append(wrapped)
++    return "\n".join(lines)
+ 
+ 
+ class HelpFormatter:

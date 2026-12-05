@@ -1,0 +1,120 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..20780d6 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1374,6 +1374,8 @@ class Command:
+         for param in iter_params_for_processing(param_order, self.get_params(ctx)):
+             _, args = param.handle_parse_result(ctx, opts, args)
+ 
++        self._check_option_conflicts(ctx)
++
+         # We now have all parameters' values into `ctx.params`, but the data may contain
+         # the `UNSET` sentinel.
+         # Convert `UNSET` to `None` to ensure that the user doesn't see `UNSET`.
+@@ -1397,6 +1399,59 @@ class Command:
+         ctx._opt_prefixes.update(parser._opt_prefixes)
+         return args
+ 
++    def _check_option_conflicts(self, ctx: Context) -> None:
++        """Validate ``conflicts_with`` declarations and fail if two
++        conflicting options were both supplied explicitly.
++
++        .. versionadded:: 8.6.0
++        """
++        params = self.get_params(ctx)
++        order = {id(p): i for i, p in enumerate(params)}
++        options = {p.name: p for p in params if isinstance(p, Option) and p.name}
++        pairs: dict[tuple[int, int], tuple[Option, Option]] = {}
++
++        for param in params:
++            if not isinstance(param, Option):
++                continue
++
++            for other_name in param.conflicts_with:
++                other = options.get(other_name)
++
++                if other is None or other is param:
++                    raise TypeError(
++                        f"Option {param.name!r} of command {self.name!r} declares"
++                        f" a conflict with {other_name!r}, which is not another"
++                        " option of that command."
++                    )
++
++                first, second = sorted((param, other), key=lambda p: order[id(p)])
++                pairs[(order[id(first)], order[id(second)])] = (first, second)
++
++        if ctx.resilient_parsing:
++            return
++
++        explicit = (
++            ParameterSource.COMMANDLINE,
++            ParameterSource.ENVIRONMENT,
++            ParameterSource.DEFAULT_MAP,
++        )
++
++        for key in sorted(pairs):
++            first, second = pairs[key]
++
++            if (
++                ctx.get_parameter_source(first.name) in explicit  # type: ignore[arg-type]
++                and ctx.get_parameter_source(second.name) in explicit  # type: ignore[arg-type]
++            ):
++                raise UsageError(
++                    _("Option {first} cannot be used together with option {second}.")
++                    .format(
++                        first=" / ".join(f"'{o}'" for o in first.opts),
++                        second=" / ".join(f"'{o}'" for o in second.opts),
++                    ),
++                    ctx=ctx,
++                )
++
+     def invoke(self, ctx: Context) -> t.Any:
+         """Given a context, this invokes the attached callback (if it exists)
+         in the right way.
+@@ -2932,8 +2987,15 @@ class Option(Parameter):
+                                context.
+     :param help: the help string.
+     :param hidden: hide this option from help outputs.
++    :param conflicts_with: Names of other options of the same command that
++        cannot be supplied together with this one. A conflict is reported
++        only when both options were given explicitly, on the command line or
++        through an environment variable.
+     :param attrs: Other command arguments described in :class:`Parameter`.
+ 
++    .. versionchanged:: 8.6.0
++        Added the ``conflicts_with`` parameter.
++
+     .. versionchanged:: 8.4.0
+         Non-basic ``flag_value`` types (not ``str``, ``int``, ``float``, or
+         ``bool``) are passed through unchanged instead of being stringified.
+@@ -2999,6 +3061,7 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        conflicts_with: cabc.Sequence[str] | str | None = None,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3010,6 +3073,13 @@ class Option(Parameter):
+             **attrs,
+         )
+ 
++        if conflicts_with is None:
++            conflicts_with = ()
++        elif isinstance(conflicts_with, str):
++            conflicts_with = (conflicts_with,)
++
++        self.conflicts_with: tuple[str, ...] = tuple(conflicts_with)
++
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+         if prompt is True:
+@@ -3217,6 +3287,8 @@ class Option(Parameter):
+             count=self.count,
+             hidden=self.hidden,
+         )
++        if self.conflicts_with:
++            info_dict["conflicts_with"] = list(self.conflicts_with)
+         return info_dict
+ 
+     def get_default(

@@ -1,0 +1,82 @@
+# Phase 1 replay spec for click 4271fe28 "feat: new method for choice fail (#2622)".
+# Provenance: human-authored (this session), written from the commit's CHANGES entry and diff (dev set).
+# migrated by scripts/research/p2_migrate.py (preserve); target era 8.2; explicit deltas left: none
+schema_version: repoforge-ir/1
+id: r-4271fe28
+kind: feature
+title: Choice exposes its invalid-choice message as a method
+summary: Choice gains get_invalid_choice_message(value), which returns the message Choice uses when a value is not one of
+  its choices. The command-line behaviour is unchanged.
+provenance: human-authored
+repo:
+  adapter: click
+  commit: 4271fe283dc9365563aebb369ada8d20eee015a8
+  tag: ''
+api:
+- kind: new_function
+  owner: Choice
+  name: get_invalid_choice_message
+  signature: Choice.get_invalid_choice_message(value) -> str
+  returns: bad_choice
+  doc: Return the error message used when value is not one of the choices.
+command:
+  name: cli
+  params:
+  - name: color
+    decls:
+    - --color
+    type: Choice
+    type_args:
+      choices:
+      - red
+      - green
+      - blue
+ops:
+- id: color_cli
+  op: read_source
+  param: color
+  source: cli
+- id: color_cfg
+  op: read_source
+  param: color
+  source: config
+- id: color_def
+  op: read_source
+  param: color
+  source: default
+- id: color_src
+  op: resolve_precedence
+  param: color
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - color_cli
+  - color_cfg
+  - color_def
+- id: color_choice
+  op: validate
+  param: color
+  after:
+  - color_src
+  on_error: bad_choice
+  predicate:
+    kind: one_of
+    values:
+    - red
+    - green
+    - blue
+- id: bad_choice
+  op: format_error
+  error_class: bad_parameter
+  template: '{value} is not one of {choices}.'
+  fields:
+    value: raw.repr
+    choices: choices.repr
+unexpressed:
+- rule: With exactly one choice the message is singular ('{value!r} is not {choice}.')
+  why: format_error has one template; plural forms (ngettext) are not in the catalogue.
+target:
+  repo: click
+  version: 8.2.0

@@ -1,0 +1,90 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..06e0c32 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2341,6 +2341,8 @@ class Parameter(ABC):
+         default: t.Any | t.Callable[[], t.Any] | None = UNSET,
+         callback: t.Callable[[Context, Parameter, t.Any], t.Any] | None = None,
+         nargs: int | None = None,
++        size_limit: int | None = None,
++        size_floor: int | None = None,
+         multiple: bool = False,
+         metavar: str | None = None,
+         expose_value: bool = True,
+@@ -2368,6 +2370,8 @@ class Parameter(ABC):
+ 
+         self.required = required
+         self.callback = callback
++        self.size_limit = size_limit
++        self.size_floor = size_floor
+         self.nargs = nargs
+         self.multiple = multiple
+         self.expose_value = expose_value
+@@ -2785,6 +2789,30 @@ class Parameter(ABC):
+         with augment_usage_errors(ctx, param=self):
+             value, source = self.consume_value(ctx, opts)
+ 
++            if (
++                value is not UNSET and isinstance(self, Option)
++                and self.multiple
++                and source in (ParameterSource.COMMANDLINE, ParameterSource.ENVIRONMENT)
++                and self.size_limit is not None
++                and len(value) > self.size_limit
++            ):
++                raise UsageError(
++                    f"is longer than {self.size_limit} (got {len(value)}).",
++                    self,
++                )
++
++            if (
++                value is not UNSET and isinstance(self, Option)
++                and self.multiple
++                and self.size_floor is not None
++                and len(value) < self.size_floor
++            ):
++                raise BadParameter(
++                    f"got {len(value)} characters or items, but at least {self.size_floor} are required.",
++                    ctx=ctx,
++                    param=self,
++                )
++
+             # Record the source before processing so eager callbacks and type
+             # conversion can inspect it. Restored after arbitration if this
+             # option loses a feature-switch group.
+@@ -2986,6 +3014,8 @@ class Option(Parameter):
+         show_default: bool | str | None = None,
+         prompt: bool | str = False,
+         confirmation_prompt: bool | str = False,
++        size_limit: int | None = None,
++        size_floor: int | None = None,
+         prompt_required: bool = True,
+         hide_input: bool = False,
+         is_flag: bool | None = None,
+@@ -2995,9 +3025,6 @@ class Option(Parameter):
+         allow_from_autoenv: bool = True,
+         type: types.ParamType[t.Any] | t.Any | None = None,
+         help: str | None = None,
+-        hidden: bool = False,
+-        show_choices: bool = True,
+-        show_envvar: bool = False,
+         deprecated: bool | str = False,
+         **attrs: t.Any,
+     ) -> None:
+@@ -3005,6 +3032,8 @@ class Option(Parameter):
+             param_decls,
+             type=type,
+             multiple=multiple,
++            size_limit=size_limit,
++            size_floor=size_floor,
+             deprecated=deprecated,
+             help=help,
+             **attrs,
+@@ -3216,6 +3245,8 @@ class Option(Parameter):
+             flag_value=self.flag_activation_value,
+             count=self.count,
+             hidden=self.hidden,
++            size_limit=self.size_limit,
++            size_floor=self.size_floor,
+         )
+         return info_dict
+ 

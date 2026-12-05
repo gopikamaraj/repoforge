@@ -1,0 +1,105 @@
+# Phase 1 replay spec for click b36e3ede "allow multiple=True with flags".
+# Provenance: human-authored (this session), written from the commit's CHANGES entry and diff (dev set).
+# migrated by scripts/research/p2_migrate.py (preserve); target era 8.1; explicit deltas left: none
+schema_version: repoforge-ir/1
+id: r-b36e3ede
+kind: change
+title: Flags accept multiple=True and default to an empty tuple
+summary: A flag option may be declared with multiple=True. Each occurrence adds the flag's value to a tuple; with no occurrence
+  and no declared default the value is ().
+provenance: human-authored
+repo:
+  adapter: click
+  commit: b36e3ede781b388ae8135af61e83269e211acdf1
+  tag: ''
+command:
+  name: cli
+  params:
+  - name: force
+    decls:
+    - -f
+    - --force
+    kind: flag
+    multiple: true
+  - name: confirm
+    decls:
+    - -y
+    - --yes
+    secondary:
+    - -n
+    - --no
+    kind: flag
+    multiple: true
+ops:
+- id: force_cli
+  op: read_source
+  param: force
+  source: cli
+- id: force_cfg
+  op: read_source
+  param: force
+  source: config
+- id: force_def
+  op: read_source
+  param: force
+  source: default
+- id: force_src
+  op: resolve_precedence
+  param: force
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - force_cli
+  - force_cfg
+  - force_def
+- id: force_act
+  op: activate
+  param: force
+  after:
+  - force_cli
+- id: force_acc
+  op: accumulate
+  param: force
+  policy: append
+  after:
+  - force_src
+- id: confirm_cli
+  op: read_source
+  param: confirm
+  source: cli
+- id: confirm_cfg
+  op: read_source
+  param: confirm
+  source: config
+- id: confirm_def
+  op: read_source
+  param: confirm
+  source: default
+- id: confirm_src
+  op: resolve_precedence
+  param: confirm
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - confirm_cli
+  - confirm_cfg
+  - confirm_def
+- id: confirm_act
+  op: activate
+  param: confirm
+  after:
+  - confirm_cli
+- id: confirm_acc
+  op: accumulate
+  param: confirm
+  policy: append
+  after:
+  - confirm_src
+unexpressed: []
+target:
+  repo: click
+  version: 8.1.4

@@ -1,0 +1,85 @@
+[system]
+You write black-box pytest tests for a feature contract in a Python repository. You see only the contract,
+not any implementation. Write ONE complete test module.
+
+Requirements:
+- Import only pytest, the standard library and the package under test, and use only its PUBLIC API.
+- The new API does not exist yet when the tests are first run. Never import a NEW name at module level
+  ('from pkg import new_thing' makes the whole module fail to import); write 'import pkg' and use
+  pkg.new_thing inside each test, so each test fails on its own.
+- Copy the `rule` function from <harness> into the module after the imports (do not import it from
+  anywhere; there is no harness module), then decorate EVERY test with
+  @rule("<rule id>", "<case kind>") (one or more), using the rule ids and kinds from <required_cases>.
+  Every required (rule, kind) pair must be covered by at least one test. Guard tests use @rule("*", "guard")
+  and check existing behaviour that must NOT change; they must pass before and after the change.
+- Each test asserts exact values or exact messages from the contract. No test may pass when the feature is
+  missing, except guard tests.
+- Prefer many small tests (10-25) with descriptive names. Plain functions only, no classes.
+- Deterministic: no network, no sleeping, no randomness, no files outside tmp_path.
+- If a CLI is involved, use the package's own test runner.
+- Only assert what the contract states. If the contract does not fix a detail, do not test it.
+
+Notes for this repository:
+- Drive commands with click.testing.CliRunner().invoke(cli, [args]).
+- A command's return value is NOT printed; a command must call click.echo(...) to produce output.
+- With CliRunner, a click.ClickException (or subclass) sets exit_code 1 (UsageError/BadParameter: 2) and its message appears in result.output; any other exception is caught and stored in result.exception with exit_code 1, and its message is NOT in result.output.
+- Prefer calling public functions and methods directly where the contract allows it.
+
+[user]
+<contract>
+{
+ "title": "Add stateful reset capability to CliRunner",
+ "task_type": "feature",
+ "instruction": "# Add stateful reset capability to CliRunner\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the feature below in click's source code (`/app/src/click`).\n\n## Goal\n\nProvide a way for testers to explicitly ensure that a `CliRunner` instance is in a pristine state before a test execution, specifically targeting the management of internal state that might be modified by `make_env` or other setup methods.\n\n## Public API\n\nclick.testing.CliRunner.reset_state() -> None\n\n## Rules\n\n- **R1.** Calling `click.testing.CliRunner.reset_state()` must ensure that any environment variables or configuration modifications applied via `make_env` or previous `invoke` calls are cleared from the runner's internal tracking, such that a subsequent `invoke` call uses only the default state or the newly provided `env` argument.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "state",
+   "text": "Calling `click.testing.CliRunner.reset_state()` must ensure that any environment variables or configuration modifications applied via `make_env` or previous `invoke` calls are cleared from the runner's internal tracking, such that a subsequent `invoke` call uses only the default state or the newly provided `env` argument."
+  }
+ ],
+ "api_sketch": "click.testing.CliRunner.reset_state() -> None"
+}
+</contract>
+
+<required_cases>
+[
+ {
+  "rule": "R1",
+  "kind": "normal"
+ },
+ {
+  "rule": "R1",
+  "kind": "boundary"
+ }
+]
+</required_cases>
+
+<harness>
+def rule(rule_id, kind):
+    """RepoForge coverage tag: the contract rule and case kind this test pins (checked statically)."""
+
+    def tag(fn):
+        fn.repoforge_rules = getattr(fn, "repoforge_rules", ()) + ((rule_id, kind),)
+        return fn
+
+    return tag
+
+</harness>
+
+<feedback>
+Your previous answer was rejected by automatic checks. Fix every problem:
+- these tests fail against an implementation written independently from the contract. Re-read the contract and fix any test that expects something the contract does not say:
+test_reset_state_allows_new_env_to_work: FAILED (MISSING_API): TypeError: CliRunner.make_env() got an unexpected keyword argument 'MY_VAR'
+test_reset_state_clears_env_from_make_env: FAILED (MISSING_API): TypeError: CliRunner.make_env() got an unexpected keyword argument 'MY_VAR'
+test_reset_state_multiple_times: FAILED (MISSING_API): TypeError: CliRunner.make_env() got an unexpected keyword argument 'FOO'
+
+E       TypeError: CliRunner.make_env() got an unexpected keyword argument 'MY_VAR'
+E       TypeError: CliRunner.make_env() got an unexpected keyword argument 'MY_VAR'
+E       TypeError: CliRunner.make_env() got an unexpected keyword argument 'FOO'
+FAILED ::test_reset_state_clears_env_from_make_env - TypeError: CliRunner.mak...
+FAILED ::test_reset_state_allows_new_env_to_work - TypeError: CliRunner.make_...
+FAILED ::test_reset_state_multiple_times - TypeError: CliRunner.make_env() go...
+</feedback>
+
+Answer with one JSON object matching the response schema. No prose outside it.

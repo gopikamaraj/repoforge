@@ -1,0 +1,162 @@
+[system]
+You design coding tasks for evaluating software engineers on a real open-source Python repository.
+Given a brief (the kind of task wanted) and an excerpt of the repository's public API, propose ONE new
+task that satisfies every constraint in the brief.
+
+Requirements:
+- The feature must be genuinely useful, small and self-contained, and must NOT already exist.
+- Use distinctive names for anything new (avoid generic words such as 'name', 'value', 'default').
+- Rules (R1..Rn) are the contract. Each rule states exact inputs and outputs: exact return values,
+  exact exception types and exact message strings where errors are involved. A tester who reads only
+  the rules must be able to write tests that a correct implementation passes and wrong ones fail.
+- Never mention tests, test files or test names. Do not prescribe private helper names.
+- new_public_names lists every new public name, in the forms 'pkg.Name' (new export),
+  'pkg.Class.member' (new method or attribute) or 'pkg.Class(param=)' (new keyword parameter).
+- touch_points lists the existing code an implementer must read or change
+  ('path', 'path::Symbol' or 'path::Class.method'), paths relative to the repository root.
+- The kinds of the rules must include the brief's rule_kind; the number of rules must equal the brief's
+  rule_count.
+- guard_note is ONE sentence naming existing behaviour that must keep working unchanged (for example
+  "Options without the new parameter keep their current parsing and help output."). It is not advice.
+- Prefer behaviour that is observable through return values, raised exceptions with exact messages,
+  or exact command output; avoid anything that depends on timing, the terminal or the environment.
+
+[user]
+<brief>
+{
+ "schema": "repoforge-brief/1",
+ "index": 9,
+ "seed": 1,
+ "cell": {
+  "task_type": "change",
+  "area": "types",
+  "rule_kind": "cross-command",
+  "api_surface": "changed-behaviour",
+  "rule_count": 2
+ },
+ "coverage_score": 16,
+ "tied_cells": 24,
+ "area_files": [
+  "src/click/types.py"
+ ],
+ "constraints": [
+  "Task type 'change': an intentional change of existing behaviour, with guard tests that pin what must stay the same (guards pass both before and after the change).",
+  "API surface 'changed-behaviour': change what existing public API does; add no new public names unless unavoidable.",
+  "Area 'types': the change lives mainly in ['src/click/types.py'].",
+  "Exactly 2 numbered rule(s) R1..R2. At least one rule has kind 'cross-command'. Every rule is checkable by a black-box test through the public API. The rules interact: at least one behaviour depends on two rules at once.",
+  "The task must be new: no existing public name may be reused for the new API, and it must not duplicate an existing task (listed under existing_tasks).",
+  "A competent engineer can finish it in 30-120 minutes, in fewer than about 150 changed lines.",
+  "No new dependencies, no network, no changes to the repository's existing tests."
+ ],
+ "existing_tasks": [
+  {
+   "id": "conflicts-with",
+   "title": "Add mutually exclusive options to click (conflicts_with)",
+   "type": "feature",
+   "area": "core-parsing"
+  },
+  {
+   "id": "duration",
+   "title": "Add a click.Duration parameter type (1h30m -> timedelta)",
+   "type": "feature",
+   "area": "types"
+  },
+  {
+   "id": "envvar-error-hint",
+   "title": "Fix: error messages omit the env var derived from auto_envvar_prefix",
+   "type": "bugfix",
+   "area": "error-reporting"
+  },
+  {
+   "id": "invoke-parameter-source",
+   "title": "Fix: get_parameter_source returns None after ctx.invoke / ctx.forward (add ParameterSource.INVOKE)",
+   "type": "bugfix",
+   "area": "core-context"
+  },
+  {
+   "id": "metavar-ellipsis",
+   "title": "Mark repeatable options (multiple=True) with ... in help output",
+   "type": "change",
+   "area": "help-formatting"
+  }
+ ]
+}
+</brief>
+
+<study_excerpt>
+Area `types`: files ['src/click/types.py']
+
+## module click.types (src/click/types.py)
+class ParamTypeInfoDict(t.TypedDict): 
+class ParamType(t.Generic[_ValueT_co, _InputT_contra], abc.ABC): Represents the type of a parameter. Validates and converts values from the command line or Python into the correct type.
+    def to_info_dict(self) -> ParamTypeInfoDict  # Gather information that could be useful for a tool generating user-facing documentation.
+    def get_metavar(self, param: Parameter, ctx: Context) -> str | None  # Returns the metavar default for this param if it provides one.
+    def get_missing_message(self, param: Parameter, ctx: Context | None) -> str | None  # Optionally might return extra information about a missing parameter.
+    def convert(self, value: _InputT_contra, param: Parameter | None, ctx: Context | None) -> _ValueT_co  # Convert the value to the correct type. This is not called if the value is ``None`` (the missing valu
+    def split_envvar_value(self, rv: str) -> cabc.Sequence[str]  # Given a value from an environment variable this splits it up into small chunks depending on the defi
+    def fail(self, message: str, param: Parameter | None=None, ctx: Context | None=None) -> t.NoReturn  # Helper method to fail with an invalid value message.
+    def shell_complete(self, ctx: Context, param: Parameter, incomplete: str) -> list[CompletionItem]  # Return a list of :class:`~click.shell_completion.CompletionItem` objects for the incomplete value. M
+class CompositeParamType(ParamType[_ValueT_co]): 
+    def arity(self) -> int
+class FuncParamType(ParamType[_ValueT_co], t.Generic[_ValueT_contra, _ValueT_co]): 
+    def __init__(self, func: t.Callable[[_ValueT_contra], _ValueT_co]) -> None
+    def to_info_dict(self) -> FuncParamTypeInfoDict[_ValueT_contra, _ValueT_co]
+    def convert(self, value: _ValueT_contra, param: Parameter | None, ctx: Context | None) -> _ValueT_co
+class UnprocessedParamType(ParamType[t.Any]): 
+    def convert(self, value: _ValueT, param: Parameter | None, ctx: Context | None) -> _ValueT
+class StringParamType(ParamType[str]): 
+    def convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> str
+class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]): The choice type allows a value to be checked against a fixed set of supported values.
+    def __init__(self, choices: cabc.Iterable[_ValueT_co], case_sensitive: bool=True) -> None
+    def to_info_dict(self) -> ChoiceInfoDict[_ValueT_co]
+    def normalize_choice(self, choice: object, ctx: Context | None) -> str  # Normalize a choice value, used to map a passed string to a choice. Each choice must have a unique no
+    def get_metavar(self, param: Parameter, ctx: Context) -> str | None
+    def get_missing_message(self, param: Parameter, ctx: Context | None) -> str  # Message shown when no choice is passed.
+    def convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> _ValueT_co  # For a given value from the parser, normalize it and find its matching normalized value in the list o
+    def get_invalid_choice_message(self, value: t.Any, ctx: Context | None) -> str  # Get the error message when the given choice is invalid.
+    def shell_complete(self, ctx: Context, param: Parameter, incomplete: str) -> list[CompletionItem]  # Complete choices that start with the incomplete value.
+class DateTimeInfoDict(ParamTypeInfoDict): 
+class DateTime(ParamType[datetime]): The DateTime type converts date strings into `datetime` objects.
+    def __init__(self, formats: cabc.Sequence[str] | None=None)
+    def to_info_dict(self) -> DateTimeInfoDict
+    def get_metavar(self, param: Parameter, ctx: Context) -> str
+    def convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> datetime
+class IntParamType(_NumberParamTypeBase[t.SupportsInt | t.SupportsIndex, int]): 
+class IntRange(_NumberRangeBase[int, int], IntParamType): Restrict an :data:`click.INT` value to a range of accepted values. See :ref:`ranges`.
+class FloatParamType(_NumberParamTypeBase[t.SupportsFloat | t.SupportsIndex, float]): 
+class FloatRange(_NumberRangeBase[float, float], FloatParamType): Restrict a :data:`click.FLOAT` value to a range of accepted values. See :ref:`ranges`.
+    def __init__(self, min: float | None=None, max: float | None=None, min_open: bool=False, max_open: bool=False, clamp: bool=False) -> None
+class BoolParamType(ParamType[bool]): 
+    def str_to_bool(value: str | bool) -> bool | None  # Convert a string to a boolean value.
+    def convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> bool
+class UUIDParameterType(ParamType[uuid.UUID]): 
+    def convert(self, value: uuid.UUID | str, param: Parameter | None, ctx: Context | None) -> uuid.UUID
+class FileInfoDict(ParamTypeInfoDict): 
+class File(ParamType[t.IO[t.Any]]): Declares a parameter to be a file for reading or writing.  The file is automatically closed once the context tears down (after the command finished working).
+    def __init__(self, mode: str='r', encoding: str | None=None, errors: str | None='strict', lazy: bool | None=None, atomic: bool=False) -> None
+    def to_info_dict(self) -> FileInfoDict
+    def resolve_lazy_flag(self, value: str | os.PathLike[str]) -> bool
+    def convert(self, value: str | os.PathLike[str] | t.IO[t.Any], param: Parameter | None, ctx: Context | None) -> t.IO[t.Any]
+    def shell_complete(self, ctx: Context, param: Parameter, incomplete: str) -> list[CompletionItem]  # Return a special completion marker that tells the completion system to use the shell to provide file
+class PathInfoDict(ParamTypeInfoDict): 
+class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]): The ``Path`` type is similar to the :class:`File` type, but returns the filename instead of an open file. Various checks can be enabled to validate the type of file and permissions.
+    def __init__(self, exists: bool=False, file_okay: bool=True, dir_okay: bool=True, writable: bool=False, readable: bool=True, resolve_path: bool=False, allow_dash: bool=False, path_type: type[_PathT_co] | None=None, executable: bool=False) -> None
+    def to_info_dict(self) -> PathInfoDict
+    def coerce_path_result(self, value: str | os.PathLike[str]) -> _PathT_co
+    def convert(self, value: str | os.PathLike[str], param: Parameter | None, ctx: Context | None) -> _PathT_co
+    def shell_complete(self, ctx: Context, param: Parameter, incomplete: str) -> list[CompletionItem]  # Return a special completion marker that tells the completion system to use the shell to provide path
+class TupleInfoDict(ParamTypeInfoDict): 
+class Tuple(CompositeParamType[tuple[t.Any, ...]]): The default behavior of Click is to apply a type on a value directly. This works well in most cases, except for when `nargs` is set to a fixed count and different types should be used for different items.  In this case the :class:`Tuple` t…
+    def __init__(self, types: cabc.Sequence[type[t.Any] | ParamType[t.Any]]) -> None
+    def to_info_dict(self) -> TupleInfoDict
+    def name(self) -> str
+    def arity(self) -> int
+    def convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> tuple[t.Any, ...]
+class OptionHelpExtra(t.TypedDict): 
+def convert_type(ty: t.Any | None=None, default: t.Any | None=None) -> ParamType[t.Any]  # Find the most appropriate :class:`ParamType` for the given Python type. If the type isn't provided, 
+
+Existing test files covering these modules: ['tests/test_arguments.py', 'tests/test_basic.py', 'tests/test_chain.py', 'tests/test_commands.py', 'tests/test_defaults.py', 'tests/test_formatting.py', 'tests/test_info_dict.py', 'tests/test_normalization.py', 'tests/test_options.py', 'tests/test_shell_completion.py', 'tests/test_termui.py', 'tests/test_testing.py', 'tests/test_types/test_Choice.py', 'tests/test_types/test_File.py', 'tests/test_types/test_FloatRange.py', 'tests/test_types/test_FuncParamType.py', 'tests/test_types/test_IntRange.py', 'tests/test_types/test_ParamType.py', 'tests/test_types/test_Path.py', 'tests/test_types/test_convert_type.py', 'tests/test_utils/test__detect_program_name.py', 'tests/test_utils/test_open_file.py', 'tests/test_utils/test_prompt.py']
+Names exported by the package: Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text
+</study_excerpt>
+
+Answer with one JSON object matching the response schema. No prose outside it.

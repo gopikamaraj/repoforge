@@ -1,0 +1,93 @@
+[system]
+You write the exact public API of a planned change to a Python library.
+
+For every new or changed public name of <idea>, give one item:
+- name: the importable dotted path (see <api_facts> for where existing names live);
+- kind: function, method, class, parameter (a new parameter of an existing function/method) or attribute;
+- signature: one Python line, 'def name(...) -> T' or 'class Name(Base)'. For a new parameter, give the FULL new signature of the existing function, copied from <anchors> with the new parameter added (with its default);
+- summary: one short sentence.
+
+<example> shows the format for a different task.
+
+[user]
+<idea>
+{
+ "name": "help-option-indent",
+ "title": "Add help_indent to click.help_option",
+ "behaviour": "click.help_option(help_indent='  ') prefixes every line of the help output with the specified string.",
+ "new_names": [
+  "click.help_option(help_indent=)"
+ ],
+ "changed_names": [
+  "click.help_option"
+ ],
+ "anchors": [
+  "src/click/decorators.py::help_option"
+ ],
+ "rule_sketch": [
+  "If help_indent is provided, every line in the help output must be prefixed with the help_indent string.",
+  "If help_indent is provided, the indentation must be applied before any ANSI color codes in the output."
+ ],
+ "estimated_changed_lines": 10,
+ "tags": {
+  "task_type": "change",
+  "area": "decorators",
+  "rule_kind": "output-format",
+  "api_surface": "new-parameter",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<anchors>
+### src/click/decorators.py::help_option
+```python
+def help_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]:
+    """Pre-configured ``--help`` option which immediately prints the help page
+    and exits the program.
+
+    :param param_decls: One or more option names. Defaults to the single
+        value ``"--help"``.
+    :param kwargs: Extra arguments are passed to :func:`option`.
+    """
+
+    def show_help(ctx: Context, param: Parameter, value: bool) -> None:
+        """Callback that print the help page on ``<stdout>`` and exits."""
+        if value and not ctx.resilient_parsing:
+            echo(ctx.get_help(), color=ctx.color)
+            ctx.exit()
+
+    if not param_decls:
+        param_decls = ("--help",)
+
+    kwargs.setdefault("is_flag", True)
+    kwargs.setdefault("expose_value", False)
+    kwargs.setdefault("is_eager", True)
+    kwargs.setdefault("help", _("Show this message and exit."))
+    kwargs.setdefault("callback", show_help)
+
+    return option(*param_decls, **kwargs)
+```
+</anchors>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.decorators`: CmdType, FC, GrpType, R, T, argument, command, confirmation_option, custom_version_option, group, help_option, make_pass_decorator, option, pass_context, pass_meta_key, pass_obj, password_option, version_option.
+NOT importable from `click` top level: CmdType (use click.decorators.CmdType), FC (use click.decorators.FC), GrpType (use click.decorators.GrpType), R (use click.decorators.R), T (use click.decorators.T), pass_meta_key (use click.decorators.pass_meta_key).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "items": [
+  {
+   "name": "click.types.Range",
+   "kind": "parameter",
+   "signature": "def __init__(self, min: int | None = None, max: int | None = None, min_open: bool = False, max_open: bool = False, clamp: bool = False, step: int | None = None) -> None",
+   "summary": "step: only values min + k*step are accepted"
+  }
+ ]
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

@@ -1,0 +1,32 @@
+# Phase 2 Stage 6 blind spec for click af24c8de, written only from the commit message (no CHANGES entry)
+# (docs/research/phase2/evidence/01/read/af24c8de.txt). Provenance: human-authored (this session).
+# Read: "Adding support to the context to distinguish the source of a command line parameter". Assumption (not in
+# the message): the context reports, per parameter, whether its value came from the command line, the
+# environment, the default map or the default (the library's later ParameterSource names).
+schema_version: repoforge-ir/1
+id: b2-af24c8de
+kind: feature
+title: The context records where each parameter's value came from
+summary: For each parameter the context can say whether its value came from the command line, an environment
+  variable, the default map or the declared default.
+provenance: human-authored
+repo: {adapter: click, commit: af24c8de54091afe9752c4718272a9dde8746598, tag: ""}
+target: {repo: click, version: 8.0.0}
+command:
+  name: cli
+  params:
+    - {name: name, decls: ["--name"], envvar: APP_NAME, default: anon}
+    - {name: level, decls: ["--level"], type: int, default: 1}
+ops:
+  - {id: name_cli, op: read_source, param: name, source: cli}
+  - {id: name_env, op: read_source, param: name, source: env}
+  - {id: name_cfg, op: read_source, param: name, source: config}
+  - {id: name_def, op: read_source, param: name, source: default}
+  - {id: name_src, op: resolve_precedence, param: name, order: [cli, env, config, default], after: [name_cli, name_env, name_cfg, name_def]}
+  - {id: name_state, op: record_state, param: name, after: [name_src]}
+  - {id: level_cli, op: read_source, param: level, source: cli}
+  - {id: level_cfg, op: read_source, param: level, source: config}
+  - {id: level_def, op: read_source, param: level, source: default}
+  - {id: level_src, op: resolve_precedence, param: level, order: [cli, config, default], after: [level_cli, level_cfg, level_def]}
+  - {id: level_state, op: record_state, param: level, after: [level_src]}
+unexpressed: []

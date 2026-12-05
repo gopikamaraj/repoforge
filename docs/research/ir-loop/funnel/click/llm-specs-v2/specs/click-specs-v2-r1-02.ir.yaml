@@ -1,0 +1,39 @@
+# Research candidate click-specs-v2-r1-02 (llm-specs-v2); counted = false. Do not edit: regenerate from the decision log.
+schema_version: repoforge-ir/1
+api:
+- {doc: Restrict the option values to this list., kind: new_parameter, name: enum_values, owner: Option, signature: 'Option(...,
+    enum_values=[''A'', ''B''])', value_type: 'list[str]'}
+command:
+  params:
+  - api_args:
+      enum_values: [DEBUG, INFO, ERROR]
+    decls: [--log-level]
+    kind: option
+    name: log_level
+    type: str
+id: restrict-enum-values
+kind: feature
+ops:
+- {id: log_cli, op: read_source, param: log_level, source: cli}
+- after: [log_cli]
+  id: log_res
+  op: resolve_precedence
+  order: [cli]
+  param: log_level
+- after: [log_res]
+  id: log_val
+  on_error: log_err
+  op: validate
+  param: log_level
+  predicate:
+    kind: one_of
+    values: [DEBUG, INFO, ERROR]
+- error_class: bad_parameter
+  fields: {choices: choices.repr, value: raw.repr}
+  id: log_err
+  op: format_error
+  template: 'Invalid value {value}. Must be one of: {choices}.'
+summary: Use OneOf validation to restrict input values of an option to a specific set.
+title: Restrict Values to Custom Enums
+provenance: search
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}

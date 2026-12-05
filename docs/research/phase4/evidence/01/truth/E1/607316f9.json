@@ -1,0 +1,96 @@
+{
+ "id": "607316f9",
+ "set": "E1",
+ "spec": "specs/click/p2-dev/607316f9.ir.yaml",
+ "commit": "607316f9dea85ee81f8a215f5d5ae20f7f4fff71",
+ "parent": "878de46100e9c29aea9dab5b385b8116863cb5e3",
+ "truth": {
+  "binding": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.prompt_for_value",
+    "kind": "edit",
+    "lines": [
+     3170,
+     3171
+    ],
+    "code": [
+     "if isinstance(self.show_default, bool):",
+     "if self.show_default is not None:"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/termui.py",
+    "qualname": "_build_prompt",
+    "kind": "edit",
+    "lines": [
+     71
+    ],
+    "code": [
+     "if isinstance(show_default, str):",
+     "default = f\"({show_default})\""
+    ],
+    "imports_only": false
+   }
+  ],
+  "upstream": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.prompt_for_value",
+    "kind": "edit",
+    "lines": [
+     3170,
+     3169,
+     3171
+    ],
+    "code": [
+     "if isinstance(self.show_default, bool):",
+     "if self.show_default is not None:"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/termui.py",
+    "qualname": "_build_prompt",
+    "kind": "edit",
+    "lines": [
+     63,
+     64,
+     71
+    ],
+    "code": [
+     "show_default: bool = False,",
+     "show_default: bool | str = False,",
+     "if isinstance(show_default, str):",
+     "default = f\"({show_default})\""
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/termui.py",
+    "qualname": "prompt",
+    "kind": "edit",
+    "lines": [
+     91,
+     92
+    ],
+    "code": [
+     "show_default: bool = True,",
+     "show_default: bool | str = True,"
+    ],
+    "imports_only": false
+   }
+  ]
+ },
+ "binding": {
+  "rung": "deterministic",
+  "tried": 1,
+  "units": [
+   "prompt:show-default-string"
+  ],
+  "unresolved": [],
+  "patch": "diff --git a/src/click/core.py b/src/click/core.py\nindex 6dc44f3..6428f3a 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3167,7 +3167,7 @@ class Option(Parameter):\n         # If show_default is set to True/False, provide this to `prompt` as well. For\n         # non-bool values of `show_default`, we use `prompt`'s default behavior\n         prompt_kwargs: t.Any = {}\n-        if isinstance(self.show_default, bool):\n+        if self.show_default is not None:\n             prompt_kwargs[\"show_default\"] = self.show_default\n \n         return prompt(\ndiff --git a/src/click/termui.py b/src/click/termui.py\nindex 2e98a07..0e87763 100644\n--- a/src/click/termui.py\n+++ b/src/click/termui.py\n@@ -68,6 +68,8 @@ def _build_prompt(\n     prompt = text\n     if type is not None and show_choices and isinstance(type, Choice):\n         prompt += f\" ({', '.join(map(str, type.choices))})\"\n+    if isinstance(show_default, str):\n+        default = f\"({show_default})\"\n     if default is not None and show_default:\n         prompt = f\"{prompt} [{_format_default(default)}]\"\n     return f\"{prompt}{suffix}\"\n"
+ },
+ "upstream_diff": "diff --git a/CHANGES.rst b/CHANGES.rst\nindex 1c4e997..d9483d0 100644\n--- a/CHANGES.rst\n+++ b/CHANGES.rst\n@@ -21,6 +21,7 @@ Unreleased\n     ``pytest-xdist`` to detect test pollution and race conditions. :pr:`3151`\n -   Add contributor documentation for running stress tests, randomized\n     parallel tests, and Flask smoke tests. :pr:`3151` :pr:`3177`\n+-   Add support for custom ``show_default`` string in prompts. :pr:`460a142`\n \n Version 8.3.2\n -------------\ndiff --git a/src/click/core.py b/src/click/core.py\nindex 6dc44f3..2a7f3f0 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3164,10 +3164,10 @@ class Option(Parameter):\n                 default = bool(default)\n             return confirm(self.prompt, default)\n \n-        # If show_default is set to True/False, provide this to `prompt` as well. For\n-        # non-bool values of `show_default`, we use `prompt`'s default behavior\n+        # If show_default is given, provide this to `prompt` as well,\n+        # otherwise we use `prompt`'s default behavior\n         prompt_kwargs: t.Any = {}\n-        if isinstance(self.show_default, bool):\n+        if self.show_default is not None:\n             prompt_kwargs[\"show_default\"] = self.show_default\n \n         return prompt(\ndiff --git a/src/click/termui.py b/src/click/termui.py\nindex 2e98a07..9005487 100644\n--- a/src/click/termui.py\n+++ b/src/click/termui.py\n@@ -60,7 +60,7 @@ def hidden_prompt_func(prompt: str) -> str:\n def _build_prompt(\n     text: str,\n     suffix: str,\n-    show_default: bool = False,\n+    show_default: bool | str = False,\n     default: t.Any | None = None,\n     show_choices: bool = True,\n     type: ParamType | None = None,\n@@ -68,6 +68,8 @@ def _build_prompt(\n     prompt = text\n     if type is not None and show_choices and isinstance(type, Choice):\n         prompt += f\" ({', '.join(map(str, type.choices))})\"\n+    if isinstance(show_default, str):\n+        default = f\"({show_default})\"\n     if default is not None and show_default:\n         prompt = f\"{prompt} [{_format_default(default)}]\"\n     return f\"{prompt}{suffix}\"\n@@ -88,7 +90,7 @@ def prompt(\n     type: ParamType | t.Any | None = None,\n     value_proc: t.Callable[[str], t.Any] | None = None,\n     prompt_suffix: str = \": \",\n-    show_default: bool = True,\n+    show_default: bool | str = True,\n     err: bool = False,\n     show_choices: bool = True,\n ) -> t.Any:\n@@ -112,6 +114,8 @@ def prompt(\n                        convert a value.\n     :param prompt_suffix: a suffix that should be added to the prompt.\n     :param show_default: shows or hides the default value in the prompt.\n+                         If this value is a string, it shows that string\n+                         in parentheses instead of the actual value.\n     :param err: if set to true the file defaults to ``stderr`` instead of\n                 ``stdout``, the same as with echo.\n     :param show_choices: Show or hide choices if the passed type is a Choice.\n@@ -119,6 +123,9 @@ def prompt(\n                          show_choices is true and text is \"Group by\" then the\n                          prompt will be \"Group by (day, week): \".\n \n+    .. versionadded:: 8.2\n+        ``show_default`` can be a custom string.\n+\n     .. versionchanged:: 8.3.1\n         A space is no longer appended to the prompt.\n \n"
+}

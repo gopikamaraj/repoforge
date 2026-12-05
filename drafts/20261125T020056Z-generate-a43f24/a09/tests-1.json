@@ -1,0 +1,66 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "public_api",
+    "required_cases"
+  ],
+  "attempt_id": "a09",
+  "backend": "ollama",
+  "chain": [
+    "ollama",
+    "gemini"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "ba65e6c27be519861701ac5640a8212718b89dc13b678979d4ac660a81578423",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "public_api": "b80d0e0ec6b387b5c242b9fb4b99fcace85392b47066e0071dbbfa67a60640a2",
+    "required_cases": "56a2609183896c1fcc5a3661b300a2343af767166c05377dcaf84732be72336a"
+  },
+  "meta": {
+    "chunks": 1367,
+    "done_reason": "stop",
+    "eval_duration_ns": 4276120000,
+    "first_token_s": 0.734,
+    "load_duration_ns": 5453500,
+    "max_gap_between_chunks_s": 0.734,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 4609607600
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 2,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "aeff4683cd3899a4ba6a27e307519f13b12e06996f5ed2ae3e7e944f5def0fd0",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_existing_option_behavior():\\n    \\\"\\\"\\\"Ensure existing option behavior is not broken.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"--foo\\\")\\n    def cmd(foo):\\n        click.echo(f\\\"foo is {foo}\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd, [\\\"--foo\\\", \\\"bar\\\"])\\n    assert result.exit_code == 0\\n    assert \\\"foo is bar\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_mutually_exclusive_not_triggered_when_only_one_present():\\n    \\\"\\\"\\\"R1: If only the mutually exclusive param is provided, it should work.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"--a\\\", type=click.MutuallyExclusiveParameter(\\\"foo\\\"))\\n    @click.option(\\\"--foo\\\")\\n    def cmd(a, foo):\\n        click.echo(f\\\"a: {a}, foo: {foo}\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd, [\\\"--a\\\", \\\"val\\\"])\\n    assert result.exit_code == 0\\n    assert \\\"a: val, foo: None\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"invalid\\\")\\ndef test_mutually_exclusive_raises_error_when_both_present():\\n    \\\"\\\"\\\"R1: If both params are provided, raise BadParameter with specific message.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"--a\\\", type=click.MutuallyExclusiveParameter(\\\"foo\\\"))\\n    @click.option(\\\"--foo\\\")\\n    def cmd(a, foo):\\n        click.echo(\\\"success\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd, [\\\"--a\\\", \\\"val\\\", \\\"--foo\\\", \\\"val2\\\"])\\n    assert result.exit_code != 0\\n    # click.BadParameter in a command results in exit code 2 (UsageError) and message in output\\n    assert 'Parameter \\\"a\\\" cannot be used with parameter \\\"foo\\\".' in result.output\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_mutually_exclusive_with_different_param_names():\\n    \\\"\\\"\\\"R1: Verify the error message uses the correct parameter names.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"--target\\\", type=click.MutuallyExclusiveParameter(\\\"forbidden\\\"))\\n    @click.option(\\\"--forbidden\\\")\\n    def cmd(target, forbidden):\\n        pass\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd, [\\\"--target\\\", \\\"x\\\", \\\"--forbidden\\\", \\\"y\\\"])\\n    assert 'Parameter \\\"target\\\" cannot be used with parameter \\\"forbidden\\\".' in result.output\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_mutually_exclusive_works_when_forbidden_is_absent():\\n    \\\"\\\"\\\"R2: If forbidden param is not in invocation, it works normally.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"--a\\\", type=click.MutuallyExclusiveParameter(\\\"foo\\\"))\\n    @click.option(\\\"--foo\\\")\\n    def cmd(a, foo):\\n        click.echo(f\\\"a: {a}\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd, [\\\"--a\\\", \\\"val\\\"])\\n    assert result.exit_code == 0\\n    assert \\\"a: val\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"invalid\\\")\\ndef test_mutually_exclusive_works_when_forbidden_is_not_passed_at_all():\\n    \\\"\\\"\\\"R2: If forbidden param is not passed, no error.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"--a\\\", type=click.MutuallyExclusiveParameter(\\\"foo\\\"))\\n    @click.option(\\\"--foo\\\")\\n    def cmd(a, foo):\\n        click.echo(\\\"ok\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd, [\\\"--a\\\", \\\"val\\\"])\\n    assert result.exit_code == 0\\n    assert \\\"ok\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_mutually_exclusive_with_multiple_options():\\n    \\\"\\\"\\\"R2: Ensure it doesn't interfere with other unrelated options.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"--a\\\", type=click.MutuallyExclusiveParameter(\\\"foo\\\"))\\n    @click.option(\\\"--foo\\\")\\n    @click.option(\\\"--other\\\")\\n    def cmd(a, foo, other):\\n        click.echo(f\\\"{a} {foo} {other}\\\")\\n\\n    runner = CliRunner()\\n    # Case: a and other are present, foo is not. Should be fine.\\n    result = runner.invoke(cmd, [\\\"--a\\\", \\\"1\\\", \\\"--other\\\", \\\"2\\\"])\\n    assert result.exit_code == 0\\n    assert \\\"1 None 2\\\" in result.output\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T020056Z-generate-a43f24",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 5.046,
+  "seed": 2,
+  "started_at": "2026-11-25T02:05:48.165788+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 2609,
+  "tokens_out": 1367,
+  "try": 1
+}

@@ -1,0 +1,145 @@
+[system]
+Write ONE case of kind <kind> for <rule>, using <pattern>. <problem> says why it is needed: a case that already passed with the current code, a replacement for a case that had to be dropped, or a careless implementation that passes every existing case.
+
+The new case must differ from every case in <existing_cases> and must fail with the current code unless its kind is 'guard'. Same format as <example>: slots with a JSON value for every slot of <pattern>, and exactly one expected result that follows from the rule text alone.
+
+[user]
+<idea>
+{
+ "name": "command-help-prefix",
+ "title": "Add help_prefix to command",
+ "behaviour": "command(help_prefix=\"...\") prepends the prefix to the command's help text.",
+ "new_names": [
+  "click.command(help_prefix=)"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/decorators.py::command"
+ ],
+ "rule_sketch": [
+  "If help_prefix is provided to command, the string returned by cmd.get_help() must start with that prefix.",
+  "If help_prefix is provided, the string returned by cmd.get_help() must contain the original help text after the prefix."
+ ],
+ "estimated_changed_lines": 10,
+ "tags": {
+  "task_type": "change",
+  "area": "decorators",
+  "rule_kind": "output-format",
+  "api_surface": "new-parameter",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.command",
+  "kind": "parameter",
+  "signature": "def command(name: str | _AnyCallable | None = None, cls: type[CmdType] | None = None, help_prefix: str | None = None, **attrs: t.Any) -> Command | t.Callable[[_AnyCallable], Command | CmdType]",
+  "summary": "help_prefix: a string to prepend to the command's help text"
+ }
+]
+</api>
+
+<rule>
+{
+ "id": "*",
+ "kind": "guard",
+ "given": "existing behaviour of click.command",
+ "when": "it is used WITHOUT the new feature (no new names, parameters or values)",
+ "then": "the result is exactly what the library returns today"
+}
+</rule>
+
+<pattern>
+{
+ "type": "call",
+ "setup": "@click.command(help={help_text})\ndef cli():\n    pass",
+ "expr": "cli.get_help()",
+ "command": null,
+ "args": null,
+ "input_slot": null,
+ "slots": [
+  {
+   "name": "help_text",
+   "meaning": "the help text provided to the command"
+  }
+ ]
+}
+</pattern>
+
+<kind>
+guard
+</kind>
+
+<problem>
+this guard fails with the current code (TypeError: Command.get_help() missing 1 required positional argument: 'ctx'); a guard must describe what the library does today
+</problem>
+
+<existing_cases>
+[
+ {
+  "id": "G-guard-1",
+  "rule": "*",
+  "kind": "guard",
+  "visibility": "hidden",
+  "origin": "pin-repair",
+  "type": "call",
+  "setup": "@click.command(help='detailed help text')\ndef cli():\n    pass",
+  "expr": "cli.get_help()",
+  "expect": {
+   "raises": "TypeError",
+   "match": "missing 1 required positional argument: 'ctx'"
+  },
+  "why": "The current implementation of Command.get_help() requires a Context object, so calling it without arguments must fail with a TypeError as it does today in the current codebase (addressing the problem'",
+  "slots": {
+   "help_text": "detailed help text"
+  }
+ },
+ {
+  "id": "G-guard-2",
+  "rule": "*",
+  "kind": "guard",
+  "visibility": "hidden",
+  "origin": "C3b-guards",
+  "type": "call",
+  "setup": "@click.command(help=None)\ndef cli():\n    pass",
+  "expr": "cli.get_help()",
+  "expect": {
+   "value": "'Usage: cli [OPTIONS]\\n\\n  help text\\n'"
+  },
+  "why": "Without help_prefix and without help text, the command should behave exactly as it does today.",
+  "slots": {
+   "help_text": null
+  }
+ }
+]
+</existing_cases>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.decorators`: CmdType, FC, GrpType, R, T, argument, command, confirmation_option, custom_version_option, group, help_option, make_pass_decorator, option, pass_context, pass_meta_key, pass_obj, password_option, version_option.
+NOT importable from `click` top level: CmdType (use click.decorators.CmdType), FC (use click.decorators.FC), GrpType (use click.decorators.GrpType), R (use click.decorators.R), T (use click.decorators.T), pass_meta_key (use click.decorators.pass_meta_key).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "case": {
+  "kind": "invalid",
+  "slots": {
+   "step": 5,
+   "value": "7"
+  },
+  "expected": {
+   "kind": "raises",
+   "exception": "click.BadParameter",
+   "message_fragment": "not a multiple of 5"
+  },
+  "why": "a value off the grid is rejected"
+ }
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

@@ -1,0 +1,129 @@
+[system]
+You write black-box pytest tests for a feature contract in a Python repository. You see only the contract,
+not any implementation. Write ONE complete test module.
+
+Requirements:
+- Import only pytest, the standard library and the package under test, and use only its PUBLIC API.
+- The new API does not exist yet when the tests are first run. Never import a NEW name at module level
+  ('from pkg import new_thing' makes the whole module fail to import); write 'import pkg' and use
+  pkg.new_thing inside each test, so each test fails on its own.
+- Copy the `rule` function from <harness> into the module after the imports (do not import it from
+  anywhere; there is no harness module), then decorate EVERY test with
+  @rule("<rule id>", "<case kind>") (one or more), using the rule ids and kinds from <required_cases>.
+  Every required (rule, kind) pair must be covered by at least one test. Guard tests use @rule("*", "guard")
+  and check existing behaviour that must NOT change; they must pass before and after the change.
+- Each test asserts exact values or exact messages from the contract. No test may pass when the feature is
+  missing, except guard tests.
+- Prefer many small tests (10-25) with descriptive names. Plain functions only, no classes.
+- Deterministic: no network, no sleeping, no randomness, no files outside tmp_path.
+- If a CLI is involved, use the package's own test runner.
+- Only assert what the contract states. If the contract does not fix a detail, do not test it.
+
+Notes for this repository:
+- Drive commands with click.testing.CliRunner().invoke(cli, [args]).
+- A command's return value is NOT printed; a command must call click.echo(...) to produce output.
+- With CliRunner, a click.ClickException (or subclass) sets exit_code 1 (UsageError/BadParameter: 2) and its message appears in result.output; any other exception is caught and stored in result.exception with exit_code 1, and its message is NOT in result.output.
+- Prefer calling public functions and methods directly where the contract allows it.
+
+[user]
+<contract>
+{
+ "title": "Make Choice type case-insensitivity respect the command context",
+ "task_type": "change",
+ "instruction": "# Make Choice type case-insensitivity respect the command context\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\nModify the `Choice` type so that when `case_sensitive=False`, the error message for an invalid choice uses the lowercase version of the invalid input, and ensure this behavior is consistent when the choice is used within a sub-command context.\n\n## Public API\n\nThe change modifies the existing `click.Choice` class behavior. No new public names are added.\n\n## Rules\n\n- **R1.** If a `click.Choice` is configured with `case_sensitive=False`, and a user provides an invalid value 'UPPER' that does not match any choice, the resulting `click.BadParameter` exception must contain a message where the invalid value is presented as 'upper' (lowercase).\n- **R2.** When a `click.Choice` with `case_sensitive=False` is defined on a sub-command, and the parent command is invoked via `ctx.invoke`, an invalid input provided to the sub-command must still trigger the lowercase error message rule defined in R1.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "cross-command",
+   "text": "If a `click.Choice` is configured with `case_sensitive=False`, and a user provides an invalid value 'UPPER' that does not match any choice, the resulting `click.BadParameter` exception must contain a message where the invalid value is presented as 'upper' (lowercase)."
+  },
+  {
+   "id": "R2",
+   "kind": "cross-command",
+   "text": "When a `click.Choice` with `case_sensitive=False` is defined on a sub-command, and the parent command is invoked via `ctx.invoke`, an invalid input provided to the sub-command must still trigger the lowercase error message rule defined in R1."
+  }
+ ],
+ "api_sketch": "The change modifies the existing `click.Choice` class behavior. No new public names are added."
+}
+</contract>
+
+<required_cases>
+[
+ {
+  "rule": "R1",
+  "kind": "normal"
+ },
+ {
+  "rule": "R1",
+  "kind": "boundary"
+ },
+ {
+  "rule": "R2",
+  "kind": "normal"
+ },
+ {
+  "rule": "R2",
+  "kind": "boundary"
+ },
+ {
+  "rule": "R1",
+  "kind": "interaction"
+ },
+ {
+  "rule": "R2",
+  "kind": "interaction"
+ },
+ {
+  "rule": "*",
+  "kind": "guard"
+ }
+]
+</required_cases>
+
+<harness>
+def rule(rule_id, kind):
+    """RepoForge coverage tag: the contract rule and case kind this test pins (checked statically)."""
+
+    def tag(fn):
+        fn.repoforge_rules = getattr(fn, "repoforge_rules", ()) + ((rule_id, kind),)
+        return fn
+
+    return tag
+
+</harness>
+
+<feedback>
+Your previous answer was rejected by automatic checks. Fix every problem:
+- guard tests must pass on the unchanged repository but fail there: ['test_choice_case_sensitive_true_preserves_original_case']
+test_choice_case_sensitive_true_preserves_original_case: FAILED (ASSERTION): assert "'C' is not a valid choice" in "Usage: cmd [OPTIONS]\nTry 'cmd --help' for help.\n\nError: Invalid value for '--choice': 'C' is not one of 'a', 'b'.\n"
+ +  where "Usage: cmd [OPTIONS]\nTry 'cmd --help' for help.\n\nError: Invalid value for '--choice': 'C' is not one of 'a', 'b'.\n" = <Result 
+test_r1_empty_string_invalid_choice: FAILED (ASSERTION): assert "' ' is not a valid choice" in "Usage: cmd [OPTIONS]\nTry 'cmd --help' for help.\n\nError: Invalid value for '--choice': ' ' is not one of 'a', 'b'.\n"
+ +  where "Usage: cmd [OPTIONS]\nTry 'cmd --help' for help.\n\nError: Invalid value for '--choice': ' ' is not one of 'a', 'b'.\n" = <Result 
+test_r1_invalid_choice_lowercase_error: FAILED (ASSERTION): assert "'c' is not a valid choice" in "Usage: cmd [OPTIONS]\nTry 'cmd --help' for help.\n\nError: Invalid value for '--choice': 'C' is not one of 'a', 'b'.\n"
+ +  where "Usage: cmd [OPTIONS]\nTry 'cmd --help' for help.\n\nError: Invalid value for '--choice': 'C' is not one of 'a', 'b'.\n" = <Result 
+test_r1_numeric_string_input: FAILED (ASSERTION): assert "'3' is not a valid choice" in "Usage: cmd [OPTIONS]\nTry 'cmd --help' for help.\n\nError: Invalid value for '--choice': '3' is not one of '1', '2'.\n"
+ +  where "Usage: cmd [OPTIONS]\nTry 'cmd --help' for help.\n\nError: Invalid value for '--choice': '3' is not one of '1', '2'.\n" = <Result 
+test_r2_subcommand_invoke_lowercase_error: FAILED (ASSERTION): assert "'c' is not a valid choice" in "Usage: cli [OPTIONS] COMMAND [ARGS]...\nTry 'cli --help' for help.\n\nError: No such command 'sub-cmd'. Did you mean 'sub'?\n"
+ +  where "Usage: cli [OPTIONS] COMMAND [ARGS]...\nTry 'cli --help' for help.\n\nError: No such command 'sub-cmd'. Did you mean 'sub'?
+test_r2_subcommand_nested_invoke_error: FAILED (ASSERTION): assert "'z' is not a valid choice" in "Usage: cli sub [OPTIONS]\nTry 'cli sub --help' for help.\n\nError: Invalid value for '--choice': 'Z' is not one of 'a', 'b'.\n"
+ +  where "Usage: cli sub [OPTIONS]\nTry 'cli sub --help' for help.\n\nError: Invalid value for '--choice': 'Z' is not one of 'a', 'b
+test_r2_subcommand_with_multiple_options: FAILED (ASSERTION): assert "'z' is not a valid choice" in "Usage: cli sub [OPTIONS]\nTry 'cli sub --help' for help.\n\nError: Invalid value for '--choice': 'Z' is not one of 'a', 'b'.\n"
+ +  where "Usage: cli sub [OPTIONS]\nTry 'cli sub --help' for help.\n\nError: Invalid value for '--choice': 'Z' is not one of 'a', 'b
+
+E        +  where "Usage: cmd [OPTIONS]\nTry 'cmd --help' for help.\n\nError: Invalid value for '--choice': '3' is not one of '1', '2'.\n" = <Result SystemExit(2)>.output
+E       assert "'c' is not a valid choice" in "Usage: cli [OPTIONS] COMMAND [ARGS]...\nTry 'cli --help' for help.\n\nError: No such command 'sub-cmd'. Did you mean 'sub'?\n"
+E        +  where "Usage: cli [OPTIONS] COMMAND [ARGS]...\nTry 'cli --help' for help.\n\nError: No such command 'sub-cmd'. Did you mean 'sub'?\n" = <Result SystemExit(2)>.output
+E       assert "'z' is not a valid choice" in "Usage: cli sub [OPTIONS]\nTry 'cli sub --help' for help.\n\nError: Invalid value for '--choice': 'Z' is not one of 'a', 'b'.\n"
+E        +  where "Usage: cli sub [OPTIONS]\nTry 'cli sub --help' for help.\n\nError: Invalid value for '--choice': 'Z' is not one of 'a', 'b'.\n" = <Result SystemExit(2)>.output
+E       assert "'z' is not a valid choice" in "Usage: cli sub [OPTIONS]\nTry 'cli sub --help' for help.\n\nError: Invalid value for '--choice': 'Z' is not one of 'a', 'b'.\n"
+E        +  where "Usage: cli sub [OPTIONS]\nTry 'cli sub --help' for help.\n\nError: Invalid value for '--choice': 'Z' is not one of 'a', 'b'.\n" = <Result SystemExit(2)>.output
+FAILED ::test_choice_case_sensitive_true_preserves_original_case - assert "'C...
+FAILED ::test_r1_invalid_choice_lowercase_error - assert "'c' is not a valid ...
+FAILED ::test_r1_empty_string_invalid_choice - assert "' ' is not a valid cho...
+FAILED ::test_r1_numeric_string_input - assert "'3' is not a valid choice" in...
+FAILED ::test_r2_subcommand_invoke_lowercase_error - assert "'c' is not a val...
+FAILED ::test_r2_subcommand_nested_invoke_error - assert "'z' is not a valid ...
+FAILED ::test_r2_subcommand_with_multiple_options - assert "'z' is not a vali...
+</feedback>
+
+Answer with one JSON object matching the response schema. No prose outside it.

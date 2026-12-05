@@ -1,0 +1,35 @@
+{
+  "task_id": "result-stderr-only",
+  "title": "Add Result.stderr_only() to isolate stderr output",
+  "description": "The `Result` object returned by `CliRunner.invoke` exposes `output()` (combined stdout+stderr), `stdout()`, and `stderr()`. However, there is no convenience method to retrieve the stderr content as a ",
+  "goal": "Add a new method `stderr_only` to the `Result` class in `src/click/testing.py` that returns the standard error output as a string, but with any trailing newline characters stripped. This is useful for assertions where the exact trailing newline is not significant. The method must not modify the internal state of the Result object.",
+  "api_sketch": "class Result:\n    def stderr_only(self) -> str:\n        \"\"\"Return the standard error output as a string with trailing newlines stripped.\"\"\"\n        return self.stderr().rstrip('\\n')",
+  "rules": [
+    {
+      "id": "R1",
+      "kind": "parsing",
+      "text": "The method `Result.stderr_only()` must return the content of `self.stderr()` with all trailing newline characters (`\\n`) removed. If `stderr()` returns an empty string, `stderr_only()` must return an empty string. If `stderr()` returns a string with no trailing newlines, it must be returned unchanged."
+    },
+    {
+      "id": "R2",
+      "kind": "parsing",
+      "text": "The method `Result.stderr_only()` must not alter the internal `stderr_bytes` attribute of the `Result` instance. Subsequent calls to `stderr()` or `stderr_only()` must return the same value as the first call, assuming no external modification of the Result object."
+    }
+  ],
+  "new_public_names": [
+    "click.testing.Result.stderr_only"
+  ],
+  "touch_points": [
+    "src/click/testing.py::Result"
+  ],
+  "guard_note": "The existing `Result.stderr()` method must continue to return the raw stderr output including any trailing newlines, and `Result.output()` must continue to return the combined stdout and stderr output unchanged.",
+  "difficulty": "easy",
+  "expert_time_estimate_min": 15,
+  "junior_time_estimate_min": 30,
+  "keywords": [
+    "testing",
+    "result",
+    "stderr",
+    "string-processing"
+  ]
+}

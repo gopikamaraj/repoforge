@@ -1,0 +1,92 @@
+# Specgen round 2 decisions (SG2-D1 …)
+
+Branch `research/specgen2`, from `research/specgen` at `9608874`.
+
+- **SG2-D1. A function's docstring is never a candidate position.**
+  - **The bug:** `advisor.candidates.positions` skipped the docstring for `body-start`, but its walk over the function still reached the docstring's `Expr` node. A multi-line string differs from its stripped form, so the node became a `literal-stmt` position, and an insertion "before" it went above the docstring.
+  - This is why all five round-1 references put the transform above `Parameter.process_value`'s docstring, turning it into a plain string.
+  - **The fix is generic:** the docstring node is excluded, and a function whose body is only a docstring starts its body on the line after it.
+  - **Test:** `test_no_position_sits_above_or_inside_a_docstring`. It inserts a statement at every position and checks that the function still has its docstring. It fails without the fix.
+  - **Side effect:** candidate lists from before this fix lose those positions, so an advisor decision log recorded before the fix can list ids that no longer exist. This is checked and reported under Stage 0.3.
+- **SG2-D2. A Docker failure is waited out and retried, never scored** (`Run.session_with_retry`).
+  - On an `infra_error`, the run waits up to 30 min for `docker info` and then runs a new session, at most twice.
+  - Every try is kept in `tries`. An attempt whose last try still failed on infrastructure is UNVERIFIED.
+  - Funnel stages count once per attempt.
+- **SG2-D3. Round 2's runs go to `docs/research/specgen2/runs/`.** `specgen replay` searches both rounds' run folders.
+- **SG2-D4. The pre-registered measure** (`specgen/similarity.py`): S_site (round 1, unchanged), S_struct (WL depth 2 over the rule graph) and S_behav (rule-signature tokens). The rule and calibration are in `PREREG.md`.
+- **SG2-D5. Calibration bugs fixed before the freeze, each found by a control:**
+  - The rename generator renamed YAML schema keys (`name`, `tag`). It now renames values and the keys of `api_args` only.
+  - The message generator mapped a lone `.` to new text, which broke the code. It now rewords only fragments of 8 or more characters, in one pass.
+  - `S_struct` put a declared type's class name in parameter labels. It now uses `new-type`, so a rename leaves the score at 1.0.
+- **SG2-D6. The hand labels came first.** The 16 strict-flagged pairs were labelled under a stated rule and committed (`ce3caa9`) before any S_struct or S_behav score was computed.
+- **SG2-D7. The pre-registered measure failed calibration, so the strict gate is the only gate this round (binding, `PREREG.md`).**
+  - Two rename controls (duration, key-value) cannot be flagged at any τ: renaming a new class changes every touched function, so S_site is below 0.5.
+  - At the best τ that ignores those two (0.2), the measure flags 5 of 9 hand-judged distinct pairs.
+  - The pre-registered verdict at τ = 0.2 is reported beside every task, for information only.
+- **SG2-D8. A keyword can belong to a builtin parameter type class** (`Path.trim`, `Choice.trim`).
+  - **In the IR:** the keyword stays in the parameter's `api_args`, and its `new_parameter` API item has the type class as its `owner`. Validation requires the parameter's type to equal the owner.
+  - **The renderer:** it splits `api_args` into the keywords the type owns, which go to the type constructor (`click.Path(**({} if plain else {...}))`, with the fixture's `plain` switch), and the decorator's own keywords.
+  - **The instruction** shows the plain constructor call (`click.Path(trim=True)`).
+  - **Semantics are unchanged.** The interpreter and Lean run transforms and checks before the builtin conversion (Choice membership is its own `one_of` op), which is where `Path.convert` and `Choice.convert` apply them.
+- **SG2-D9. The code rung reads a type-owned keyword where it lives** (`advisor/create.py`, generic).
+  - **In the type's own methods** (`Path.convert`): `self.<kw>`.
+  - **In a parameter's method:** `getattr(getattr(self, 'type', None), '<kw>', None)`.
+  - **Ranking:** a type-owned keyword's transforms and checks rank the owner class's methods first.
+  - Keywords owned by parameter classes get exactly the code they got before, so Phase 5's candidates and replays are unchanged.
+- **SG2-D10. The enumerator has three type targets**: a Path option, a Path argument (domain text) and a Choice option (domain choice).
+  - **Choice:**
+    - The values come from code-listed sets.
+    - The type's membership check is added as a `validate:one_of` op after any transform, with the library's own message.
+    - Only `strip` applies, because `lower` already exists at the pin as `case_sensitive=False`.
+  - **No type-owned help items:** their code would sit in `Option`'s help methods reading `self.type`, a gate this rung does not have.
+- **SG2-D11. Case derivation: a stripped parameter with a membership check also gets a padded *accepted* value** (`"  fast  "`).
+  - **The bug it fixes:** the old padded case (`"  padded  "`) is rejected with or without the strip, so the reachability filter called Choice's strip dead.
+  - Parameters without a membership check get exactly the same cases as before.
+- **SG2-D12. The range measure replaces shape recall** (`range/RULES.md`, written before labelling).
+  - **Selection, by code:** new-feature entries of `CHANGES.md` (the pin has no `CHANGES.rst`) for 8.0.0–8.5.1.
+  - **Labels:** surface, op family and verdict, by this session (the person rung).
+- **SG2-D13. The adapter says how code inside a type method raises and words errors.**
+  - It does this through `raise_forms(..., where="type")` and `message_field(..., where="type")`. Inside a type method, `self` is the type and the parameter is `param`, so the forms are `self.fail(msg, param, ctx)` and `raise BadParameter(msg, ctx=ctx, param=param)`.
+  - **The bug it fixes:** the trial showed every check placed in `Path.convert` raising with `param=self`, i.e. the type. Its message never matched.
+  - The code rung skips a form whose lower-case free names are not in scope at the site.
+- **SG2-D14. Where a check goes in a type's own method.**
+  - Top-level positions come first, because a check inside one branch skips the others. The first-ranked candidate had been inside `except OSError: if not self.exists:`.
+  - Next come positions after the body's first line, because a transform of the same input goes at the body start and the IR runs it first.
+  - Then early statements, before conversion.
+  - Parameter sites rank exactly as before.
+- **SG2-D15. A context setting is a new surface.**
+  - **In the IR:** a `new_parameter` owned by `Context`, set in `command.api_args`.
+  - **The renderer:** it puts the setting into `context_settings`, behind the fixture's `plain` switch. The instruction shows `context_settings={...}`.
+  - **The plain fixture:** it drops the setting and every transform it gates.
+  - **The code rung:**
+    - `by_param` gives every parameter the command-level keywords that a class other than `Command` owns.
+    - An adapter hook, `owner_access`, says how a parameter method reaches the owner: `ctx` for the context, `self.type` for a builtin type. This moves the type access out of core.
+    - A candidate whose access expression is not in scope is skipped.
+  - **The enumerator's `ctx-text` target:**
+    - It carries transform rules only.
+    - Its owner is the Context alone.
+    - Its companion is an integer option, so the target is the command's only text parameter and its one transform op is the setting's whole effect.
+- **SG2-D16. The counted run spreads its cells, and the gate reports the pre-registered verdict for information.**
+  - **`--cells spread`:** the planner's cells are sorted by `(-rule_count, score, seeded tie-break)`. Multi-rule cells therefore come first, so the run reaches the "2–3 interacting rules" target before its budget runs out. The order is code-made and seeded, and the model only ranks within a cell.
+  - **The gate:** `duplicate_gate` is the strict round-1 gate (PREREG.md: the pre-registered measure failed calibration, so the strict gate is binding). Each verdict also carries `prereg_information_only`: S_site, S_struct and S_behav against every earlier contract, plus the τ=0.2 verdict. That field never decides.
+- **SG2-D17. A pattern's mismatch case must fail at the pattern.**
+  - **The bug:** case derivation always used `"!!"`. In the counted run's attempt 1 (strip, minimum length 3, pattern), the minimum length rejects `"!!"` first, so no committed test reached the pattern. Lean reported it: status `partial`, "reachability of token_pattern: no committed test reaches the node". None of the 6 killed mutants touched the pattern.
+  - **Why the filter missed it:** the enumerator's reachability filter accepts a rule if dropping it changes *any* derived case or any of 40 differential rows. Lean requires a committed test.
+  - **The fix:** derivation tries `"!!"` first, then longer `!` and `#` strings, and takes the first that the interpreter rejects *at the pattern op*. Specs where `"!!"` already decides (e.g. `research-ir/value-pattern` and attempt 4) get the same case as before.
+  - **Not changed:** the filter. Changing it would change which candidates earlier logs list.
+  - **What follows:** attempt 1's spec, unchanged, is re-run from its own log through the full pipeline (as Stage 0 did for round 1). The run's own result for attempt 1 is reported as it happened: not counted.
+- **SG2-D18. Novelty sees the tasks that existed when the run began, plus the run's own published keywords.**
+  - **The bug:** `specgen replay` rebuilt the novelty check from `contracts/` as it is now. After the run published three tasks, their keywords were pruned, so every logged list differed and replay failed for all 6 attempts.
+  - **The fix:** `filters.Context(before_run=run_id)` leaves out any generated spec whose header names that run or a later one; run ids start with their UTC start time. The run uses its own id, and replay uses the log's run. Replay also removes the keywords of the tasks the run published before that attempt (`Run.used_names`, rebuilt from `attempts.json`).
+  - **Result:** all 6 counted-run sessions and all 5 Stage 0 sessions replay byte-identical with no model. The run's behaviour is unchanged, because its cache already fixed each name's novelty when the name was first seen, which was before any publication.
+- **SG2-D19. A keyword-switched transform gets a guard test.**
+  - **The gap:** guard cases, which run the fixture without the new keyword, came only from inputs that the feature *rejects*. A transform-only feature therefore had no guard. That covers round 1's five strip and lower tasks, and round 2's Context task. An implementation that always strips, ignoring the keyword, passed every feature test, and Harbor would still ACCEPT, because nop and the wrong patches do not test it.
+  - **How it was found:** reading the counted tasks' test counts (`guards: 0`) while writing the report.
+  - **The fix:** for each transform op, the first of its own cases (not already a guard) whose outcome without the keyword differs from its outcome with it is added as a guard. The expected outcome is the keyword-free fixture's. For a Choice that is a rejection of the padded member, since membership is the library's own check. Existing guards and their order are unchanged.
+  - **Which counted tasks it affects:** Choice and Context. The Path task already had a guard that catches an always-strip solution (`'  qq  '` without the keyword).
+  - **Applied to:** all three counted specs, re-run unchanged from their logs through the full pipeline (`scripts/research/sg2_revalidate.py`), so every counted package comes from the same code. Round 1's packages are not rebuilt. They keep the gap, and it is recorded in KNOWN_LIMITATIONS.
+- **SG2-D20. A length check on one string value is worded in characters.**
+  - **The bug:** the instruction renderer had one wording for every `length` predicate: "must end up with at least N values", with `{count}` as "the number of values received". For `applies_to: value` (P5-D5), the check is on the characters of one value. The counted Path task's Rules section therefore misstated its own check. The Public API line, the examples and the tests were right. The hand-made Phase 5 `research-ir/strip-length` package carries the same wording and is not rebuilt.
+  - **How it was found:** reading the counted tasks' instructions while writing the report.
+  - **The fix:** for a length check on a value, the rule reads "The value of X must have at least N characters, measured after any transform described above" (the Public API and Goal describe the transform), and `{count}` reads "the number of characters in the value". Item counts keep their wording.
+  - **Applied to:** the counted Path task, re-run unchanged from its log. The Choice and Context tasks have no length rule, so their instructions are unchanged.

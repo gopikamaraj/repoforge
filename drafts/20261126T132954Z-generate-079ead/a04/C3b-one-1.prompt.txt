@@ -1,0 +1,226 @@
+[system]
+Write ONE case of kind <kind> for <rule>, using <pattern>. <problem> says why it is needed: a case that already passed with the current code, a replacement for a case that had to be dropped, or a careless implementation that passes every existing case.
+
+The new case must differ from every case in <existing_cases> and must fail with the current code unless its kind is 'guard'. Same format as <example>: slots with a JSON value for every slot of <pattern>, and exactly one expected result that follows from the rule text alone.
+
+[user]
+<idea>
+{
+ "name": "format-help-list",
+ "title": "Add click.formatting.format_help_list for bulleted help text",
+ "behaviour": "The library will provide a utility to format a list of strings into a wrapped, bulleted list suitable for help pages.",
+ "new_names": [
+  "click.formatting.format_help_list"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/formatting.py::wrap_text"
+ ],
+ "rule_sketch": [
+  "1. If an item's length exceeds the available width (width minus the length of the bullet and one space), it must be wrapped into multiple lines.",
+  "2. Each formatted item must begin with the specified bullet followed by a space, and any subsequent lines of that item must start with two spaces."
+ ],
+ "estimated_changed_lines": 15,
+ "tags": {
+  "task_type": "feature",
+  "area": "help-formatting",
+  "rule_kind": "state",
+  "api_surface": "new-function",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.formatting.format_help_list",
+  "kind": "function",
+  "signature": "def format_help_list(items: list[str], width: int = 78, bullet: str = '-') -> str",
+  "summary": "Formats a list of strings into a wrapped, bulleted list suitable for help pages."
+ }
+]
+</api>
+
+<rule>
+{
+ "id": "R2",
+ "kind": "state",
+ "given": "items=['short', 'medium length'], width=78, bullet='*'",
+ "when": "click.formatting.format_help_list(items, width, bullet)",
+ "then": "it returns '* short\\n* medium length'"
+}
+</rule>
+
+<pattern>
+{
+ "type": "call",
+ "setup": "",
+ "expr": "click.formatting.format_help_list(items={items}, width={width}, bullet='{bullet}')",
+ "command": null,
+ "args": null,
+ "input_slot": null,
+ "slots": [
+  {
+   "name": "items",
+   "meaning": "the list of strings to format"
+  },
+  {
+   "name": "width",
+   "meaning": "the maximum width for wrapping"
+  },
+  {
+   "name": "bullet",
+   "meaning": "the bullet character to use"
+  }
+ ]
+}
+</pattern>
+
+<kind>
+interaction
+</kind>
+
+<problem>
+case R2-interaction-1 had to be dropped (arbitration: ambiguous); write a different case of kind interaction that pins the rule
+</problem>
+
+<existing_cases>
+[
+ {
+  "id": "R2-normal-1",
+  "rule": "R2",
+  "kind": "normal",
+  "visibility": "public",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "",
+  "expr": "click.formatting.format_help_list(items=['short', 'medium length'], width=78, bullet='*')",
+  "expect": {
+   "value": "'* short\\n* medium length'"
+  },
+  "why": "",
+  "slots": {
+   "items": [
+    "short",
+    "medium length"
+   ],
+   "width": 78,
+   "bullet": "*"
+  }
+ },
+ {
+  "id": "R2-interaction-1",
+  "rule": "R2",
+  "kind": "interaction",
+  "visibility": "hidden",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "",
+  "expr": "click.formatting.format_help_list(items=['a very long line', 'short'], width=10, bullet='-')",
+  "expect": {
+   "value": "'- a very\\n  long line\\n- short'"
+  },
+  "why": "",
+  "slots": {
+   "items": [
+    "a very long line",
+    "short"
+   ],
+   "width": 10,
+   "bullet": "-"
+  }
+ },
+ {
+  "id": "R2-boundary-2",
+  "rule": "R2",
+  "kind": "boundary",
+  "visibility": "hidden",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "",
+  "expr": "click.formatting.format_help_list(items=['short', 'medium length'], width=77, bullet='*')",
+  "expect": {
+   "value": "'* short\\\\n* medium length'"
+  },
+  "why": "boundary input chosen by code",
+  "slots": {
+   "items": [
+    "short",
+    "medium length"
+   ],
+   "width": 77,
+   "bullet": "*"
+  }
+ },
+ {
+  "id": "R2-boundary-3",
+  "rule": "R2",
+  "kind": "boundary",
+  "visibility": "hidden",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "",
+  "expr": "click.formatting.format_help_list(items=['short', 'medium length'], width=79, bullet='*')",
+  "expect": {
+   "value": "'* short\\\\n* medium length'"
+  },
+  "why": "boundary input chosen by code",
+  "slots": {
+   "items": [
+    "short",
+    "medium length"
+   ],
+   "width": 79,
+   "bullet": "*"
+  }
+ },
+ {
+  "id": "R2-boundary-4",
+  "rule": "R2",
+  "kind": "boundary",
+  "visibility": "hidden",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "",
+  "expr": "click.formatting.format_help_list(items=[], width=78, bullet='*')",
+  "expect": {
+   "value": "''"
+  },
+  "why": "boundary input chosen by code",
+  "slots": {
+   "items": [],
+   "width": 78,
+   "bullet": "*"
+  }
+ }
+]
+</existing_cases>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.core`: Argument, Command, CommandCollection, Context, F, Group, Option, Parameter, ParameterSource, V, augment_usage_errors, batch, iter_params_for_processing.
+Importable from `click.formatting`: FORCED_WIDTH, HelpFormatter, iter_rows, join_options, measure_table, wrap_text.
+NOT importable from `click` top level: F (use click.core.F), V (use click.core.V), augment_usage_errors (use click.core.augment_usage_errors), batch (use click.core.batch), iter_params_for_processing (use click.core.iter_params_for_processing), FORCED_WIDTH (use click.formatting.FORCED_WIDTH), iter_rows (use click.formatting.iter_rows), join_options (use click.formatting.join_options), measure_table (use click.formatting.measure_table).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "case": {
+  "kind": "invalid",
+  "slots": {
+   "step": 5,
+   "value": "7"
+  },
+  "expected": {
+   "kind": "raises",
+   "exception": "click.BadParameter",
+   "message_fragment": "not a multiple of 5"
+  },
+  "why": "a value off the grid is rejected"
+ }
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

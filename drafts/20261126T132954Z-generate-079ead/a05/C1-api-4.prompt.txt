@@ -1,0 +1,151 @@
+[system]
+You write the exact public API of a planned change to a Python library.
+
+For every new or changed public name of <idea>, give one item:
+- name: the importable dotted path (see <api_facts> for where existing names live);
+- kind: function, method, class, parameter (a new parameter of an existing function/method) or attribute;
+- signature: one Python line, 'def name(...) -> T' or 'class Name(Base)'. For a new parameter, give the FULL new signature of the existing function, copied from <anchors> with the new parameter added (with its default);
+- summary: one short sentence.
+
+<example> shows the format for a different task.
+
+[user]
+<idea>
+{
+ "name": "result-label",
+ "title": "Add an optional label to Result.__repr__",
+ "behaviour": "Result.__repr__ can include an optional label: <Result my-label okay>",
+ "new_names": [
+  "click.testing.Result(label=)"
+ ],
+ "changed_names": [
+  "click.testing.Result.__repr__"
+ ],
+ "anchors": [
+  "src/click/testing.py::Result"
+ ],
+ "rule_sketch": [
+  "R1. Result.__repr__ must return the same string as before when no label is provided."
+ ],
+ "estimated_changed_lines": 10,
+ "tags": {
+  "task_type": "change",
+  "area": "testing",
+  "rule_kind": "compatibility",
+  "api_surface": "new-parameter",
+  "rule_count": 1
+ }
+}
+</idea>
+
+<anchors>
+### src/click/testing.py::Result
+```python
+class Result:
+    """Holds the captured result of an invoked CLI script.
+
+    :param runner: The runner that created the result
+    :param stdout_bytes: The standard output as bytes.
+    :param stderr_bytes: The standard error as bytes.
+    :param output_bytes: A mix of ``stdout_bytes`` and ``stderr_bytes``, as the
+        user would see  it in its terminal.
+    :param return_value: The value returned from the invoked command.
+    :param exit_code: The exit code as integer.
+    :param exception: The exception that happened if one did.
+    :param exc_info: Exception information (exception type, exception instance,
+        traceback type).
+
+    .. versionchanged:: 8.2
+        ``stderr_bytes`` no longer optional, ``output_bytes`` introduced and
+        ``mix_stderr`` has been removed.
+
+    .. versionadded:: 8.0
+        Added ``return_value``.
+    """
+
+    runner: CliRunner
+    stdout_bytes: bytes
+    stderr_bytes: bytes
+    output_bytes: bytes
+    return_value: t.Any
+    exit_code: int
+    exception: BaseException | None
+    exc_info: ExceptionInfo | None
+
+    def __init__(
+        self,
+        runner: CliRunner,
+        stdout_bytes: bytes,
+        stderr_bytes: bytes,
+        output_bytes: bytes,
+        return_value: t.Any,
+        exit_code: int,
+        exception: BaseException | None,
+        exc_info: ExceptionInfo | None = None,
+    ) -> None:
+        self.runner = runner
+        self.stdout_bytes = stdout_bytes
+        self.stderr_bytes = stderr_bytes
+        self.output_bytes = output_bytes
+        self.return_value = return_value
+        self.exit_code = exit_code
+        self.exception = exception
+        self.exc_info = exc_info
+
+    @property
+    def output(self) -> str:
+        """The terminal output as unicode string, as the user would see it.
+
+        .. versionchanged:: 8.2
+            No longer a proxy for ``self.stdout``. Now has its own independent stream
+            that is mixing `<stdout>` and `<stderr>`, in the order they were written.
+        """
+        return self.output_bytes.decode(self.runner.charset, "replace").replace(
+            "\r\n", "\n"
+        )
+
+    @property
+    def stdout(self) -> str:
+        """The standard output as unicode string."""
+        return self.stdout_bytes.decode(self.runner.charset, "replace").replace(
+            "\r\n", "\n"
+        )
+
+    @property
+    def stderr(self) -> str:
+        """The standard error as unicode string.
+
+        .. versionchanged:: 8.2
+            No longer raise an exception, always returns the `<stderr>` string.
+        """
+        return self.stderr_bytes.decode(self.runner.charset, "replace").replace(
+            "\r\n", "\n"
+        )
+
+    def __repr__(self) -> str:
+        exc_str = repr(self.exception) if self.exception else "okay"
+        return f"<{type(self).__name__} {exc_str}>"
+```
+</anchors>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.testing`: BytesIOCopy, CliRunner, EchoingStdin, ExceptionInfo, Result, StreamMixer, make_input_stream.
+NOT importable from `click` top level: BytesIOCopy (use click.testing.BytesIOCopy), CliRunner (use click.testing.CliRunner), EchoingStdin (use click.testing.EchoingStdin), ExceptionInfo (use click.testing.ExceptionInfo), Result (use click.testing.Result), StreamMixer (use click.testing.StreamMixer), make_input_stream (use click.testing.make_input_stream).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "items": [
+  {
+   "name": "click.types.Range",
+   "kind": "parameter",
+   "signature": "def __init__(self, min: int | None = None, max: int | None = None, min_open: bool = False, max_open: bool = False, clamp: bool = False, step: int | None = None) -> None",
+   "summary": "step: only values min + k*step are accepted"
+  }
+ ]
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

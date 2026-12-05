@@ -1,0 +1,57 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..b97228a 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2930,6 +2930,10 @@ class Option(Parameter):
+                                parameter will be pulled from an environment
+                                variable in case a prefix is defined on the
+                                context.
++    :param show_count_range: Show the accepted range for count options (x>=0)
++        in the help text. Only applies when ``count=True``. The range is shown
++        after the default value and before "required" if applicable. Defaults to
++        ``False``.
+     :param help: the help string.
+     :param hidden: hide this option from help outputs.
+     :param attrs: Other command arguments described in :class:`Parameter`.
+@@ -2977,6 +2981,7 @@ class Option(Parameter):
+     count: bool
+     allow_from_autoenv: bool
+     show_default: bool | str | None
++    show_count_range: bool
+     show_choices: bool
+     show_envvar: bool
+ 
+@@ -2994,6 +2999,7 @@ class Option(Parameter):
+         count: bool = False,
+         allow_from_autoenv: bool = True,
+         type: types.ParamType[t.Any] | t.Any | None = None,
++        show_count_range: bool = False,
+         help: str | None = None,
+         hidden: bool = False,
+         show_choices: bool = True,
+@@ -3051,6 +3057,7 @@ class Option(Parameter):
+ 
+         self.allow_from_autoenv = allow_from_autoenv
+         self.show_default = show_default
++        self.show_count_range = show_count_range
+         self.show_choices = show_choices
+         self.show_envvar = show_envvar
+ 
+@@ -3489,11 +3496,16 @@ class Option(Parameter):
+                 extra["default"] = default_string
+ 
+         if (
++            self.show_count_range and self.count
++        ) or (
+             isinstance(self.type, types._NumberRangeBase)
+             # skip count with default range type
+             and not (self.count and self.type.min == 0 and self.type.max is None)
+         ):
+-            range_str = self.type._describe_range()
++            if self.show_count_range and self.count:
++                range_str = "x>=0"
++            else:
++                range_str = self.type._describe_range()
+ 
+             if range_str:
+                 extra["range"] = range_str

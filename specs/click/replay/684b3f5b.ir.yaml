@@ -1,0 +1,90 @@
+# Phase 1 replay spec for click 684b3f5b "Add help parameter to arguments".
+# Provenance: human-authored (this session), from the commit's CHANGES entry and tests (dev set).
+# migrated by scripts/research/p2_migrate.py (preserve); target era 8.3.3; explicit deltas left: none
+schema_version: repoforge-ir/1
+id: r-684b3f5b
+kind: bugfix
+title: Arguments accept help and have a help record
+summary: click.Argument accepts help=; its help record is (metavar, help).
+repo:
+  adapter: click
+  commit: 684b3f5b5150761ec1c930bef300eb6169f483d8
+  tag: ''
+provenance: human-authored
+command:
+  name: cli
+  params:
+  - name: name
+    kind: argument
+    attrs:
+      help: The name to print
+  - name: count
+    decls:
+    - --count
+    type: int
+    default: 1
+    attrs:
+      help: number of greetings
+ops:
+- id: name_cli
+  op: read_source
+  param: name
+  source: cli
+- id: name_con
+  op: read_source
+  param: name
+  source: config
+- id: name_def
+  op: read_source
+  param: name
+  source: default
+- id: name_src
+  op: resolve_precedence
+  param: name
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - name_cli
+  - name_con
+  - name_def
+- id: count_cli
+  op: read_source
+  param: count
+  source: cli
+- id: count_con
+  op: read_source
+  param: count
+  source: config
+- id: count_def
+  op: read_source
+  param: count
+  source: default
+- id: count_src
+  op: resolve_precedence
+  param: count
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - count_cli
+  - count_con
+  - count_def
+- id: help_names
+  op: help_fragment
+  slot: names
+  params: &id001
+  - name
+  - count
+- id: help_text
+  op: help_fragment
+  slot: help
+  params: *id001
+unexpressed:
+- rule: --help prints a 'Positional arguments' section before 'Options' when an argument has help
+  why: 'Screen layout is the formatter''s (P1-D10): outside the help-record oracle.'
+target:
+  repo: click
+  version: 8.5.0

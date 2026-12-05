@@ -1,0 +1,48 @@
+{
+ "id": "3d3ea9c6",
+ "set": "E2",
+ "spec": "specs/click/p3-dev/3d3ea9c6.ir.yaml",
+ "commit": "3d3ea9c64420fd8978a41ce8b4db3ac2d245849c",
+ "parent": "6271cee2e8b2cf9a392377271bc9ed8345ce77c8",
+ "truth": {
+  "upstream": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Parameter.full_process_value",
+    "kind": "edit",
+    "lines": [
+     1627,
+     1633
+    ],
+    "code": [
+     "if (",
+     "not ctx.resilient_parsing",
+     "and self.nargs > 1",
+     "and self.nargs != len(value)",
+     "and isinstance(value, (tuple, list))",
+     "):",
+     "were = \"was\" if len(value) == 1 else \"were\"",
+     "ctx.fail(",
+     "f\"Argument {self.name!r} takes {self.nargs} values but\"",
+     "f\" {len(value)} {were} given.\"",
+     ")"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/parser.py",
+    "qualname": "Argument.process",
+    "kind": "edit",
+    "lines": [
+     186
+    ],
+    "code": [
+     "if self.nargs == -1 and self.obj.envvar is not None:",
+     "value = None"
+    ],
+    "imports_only": false
+   }
+  ]
+ },
+ "upstream_diff": "diff --git a/CHANGES.rst b/CHANGES.rst\nindex adb5805..d7a780d 100644\n--- a/CHANGES.rst\n+++ b/CHANGES.rst\n@@ -31,6 +31,8 @@ Unreleased\n -   The ``BOOL`` type accepts the values \"on\" and \"off\". :issue:`1629`\n -   A ``Group`` with ``invoke_without_command=True`` will always invoke\n     its result callback. :issue:`1178`\n+-   ``nargs == -1`` and ``nargs > 1`` is parsed and validated for\n+    values from environment variables and defaults. :issue:`729`\n \n \n Version 7.1.2\ndiff --git a/src/click/core.py b/src/click/core.py\nindex 9651deb..346350b 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1624,12 +1624,26 @@ class Parameter:\n \n         if value is None and not ctx.resilient_parsing:\n             value = self.get_default(ctx)\n+\n             if value is not None:\n                 ctx.set_parameter_source(self.name, ParameterSource.DEFAULT)\n \n         if self.required and self.value_is_missing(value):\n             raise MissingParameter(ctx=ctx, param=self)\n \n+        # For bounded nargs (!= -1), validate the number of values.\n+        if (\n+            not ctx.resilient_parsing\n+            and self.nargs > 1\n+            and self.nargs != len(value)\n+            and isinstance(value, (tuple, list))\n+        ):\n+            were = \"was\" if len(value) == 1 else \"were\"\n+            ctx.fail(\n+                f\"Argument {self.name!r} takes {self.nargs} values but\"\n+                f\" {len(value)} {were} given.\"\n+            )\n+\n         return value\n \n     def resolve_envvar_value(self, ctx):\ndiff --git a/src/click/parser.py b/src/click/parser.py\nindex 158abb0..b2ed7ad 100644\n--- a/src/click/parser.py\n+++ b/src/click/parser.py\n@@ -183,6 +183,10 @@ class Argument:\n                 raise BadArgumentUsage(\n                     f\"argument {self.dest} takes {self.nargs} values\"\n                 )\n+\n+        if self.nargs == -1 and self.obj.envvar is not None:\n+            value = None\n+\n         state.opts[self.dest] = value\n         state.order.append(self.obj)\n \n"
+}

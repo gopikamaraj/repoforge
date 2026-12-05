@@ -1,0 +1,174 @@
+[system]
+You write test cases (inputs and exact expected results) for ONE rule of a feature. Code turns them into tests.
+
+Write one case for each kind in <required_kinds> (normal, boundary, invalid, interaction), for rule <rule>:
+- type 'call': setup (Python statements, may be empty) + expr (ONE Python expression) + expect.value (a Python literal) OR expect.raises (exception type) + expect.match (a fragment of the message);
+- type 'cli' (only if the rule is about a command line): setup + command (Python code that defines a command named cli) + args (list of strings) + expect.exit_code + expect.output_contains.
+- 'interaction': a case where this rule and another rule of <rules> apply together.
+
+Use the package as `pkg.<name>` with names from <api_facts> or the new API in <api>; import nothing. Every case must be self-contained (define what you use in setup). The expected result must follow from the rule text alone. Different cases must use different inputs. <example> shows the format for a different task; <style_examples> show how this library's own tests look.
+
+[user]
+<idea>
+{
+ "name": "open-file-expand-user",
+ "title": "Add expand_user to open_file",
+ "behaviour": "open_file(filename, expand_user=True) expands '~' in string filenames.",
+ "new_names": [
+  "click.open_file(expand_user=)"
+ ],
+ "changed_names": [
+  "click.open_file"
+ ],
+ "anchors": [
+  "src/click/utils.py::open_file"
+ ],
+ "rule_sketch": [
+  "If expand_user is True and filename is a str, filename is expanded using os.path.expanduser.",
+  "If expand_user is True and filename is an os.PathLike, filename is not expanded."
+ ],
+ "estimated_changed_lines": 10,
+ "tags": {
+  "task_type": "change",
+  "area": "termui",
+  "rule_kind": "parsing",
+  "api_surface": "new-parameter",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.open_file",
+  "kind": "function",
+  "signature": "def open_file(filename: str | os.PathLike[str], mode: str = \"r\", encoding: str | None = None, errors: str | None = \"strict\", lazy: bool = False, atomic: bool = False, expand_user: bool = False) -> t.IO[t.Any]",
+  "summary": "Open a file, with an optional parameter to expand '~' in string filenames."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "parsing",
+  "given": "os.path.expanduser is mocked to return '/home/user/file.txt' for '~/file.txt'",
+  "when": "click.open_file('~/file.txt', expand_user=True)",
+  "then": "the returned file object's name is '/home/user/file.txt'"
+ },
+ {
+  "id": "R2",
+  "kind": "parsing",
+  "given": "path = pathlib.Path('~/file.txt')",
+  "when": "click.open_file(path, expand_user=True)",
+  "then": "the returned file object's name is '~/file.txt'"
+ }
+]
+</rules>
+
+<rule>
+{
+ "id": "R1",
+ "kind": "parsing",
+ "given": "os.path.expanduser is mocked to return '/home/user/file.txt' for '~/file.txt'",
+ "when": "click.open_file('~/file.txt', expand_user=True)",
+ "then": "the returned file object's name is '/home/user/file.txt'"
+}
+</rule>
+
+<required_kinds>
+[
+ "normal",
+ "boundary",
+ "invalid",
+ "interaction"
+]
+</required_kinds>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.termui`: V, clear, confirm, echo_via_pager, edit, get_pager_file, getchar, hidden_prompt_func, launch, pause, progressbar, prompt, raw_terminal, secho, style, unstyle, visible_prompt_func.
+Importable from `click.utils`: R, echo, format_filename, get_app_dir, make_str, open_file.
+NOT importable from `click` top level: V (use click.termui.V), hidden_prompt_func (use click.termui.hidden_prompt_func), raw_terminal (use click.termui.raw_terminal), visible_prompt_func (use click.termui.visible_prompt_func), R (use click.utils.R), make_str (use click.utils.make_str).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<style_examples>
+# from tests/test_termui.py
+def test_editor_env_passed_through():
+    with patch("subprocess.Popen") as mock_popen:
+        mock_popen.return_value.wait.return_value = 0
+        Editor(editor="vi", env={"MY_VAR": "1"}).edit_files(["f.txt"])
+
+        env = mock_popen.call_args[1].get("env")
+        assert env is not None
+        assert env["MY_VAR"] == "1"
+
+# from tests/test_utils/test_echo.py
+def test_echo_custom_file():
+    f = StringIO()
+    click.echo("hello", file=f)
+    assert f.getvalue() == "hello\n"
+
+    b = BytesIO()
+    click.echo(b"", b)
+    assert b.getvalue() == b"\n"
+</style_examples>
+
+<example>
+{
+ "cases": [
+  {
+   "kind": "normal",
+   "type": "call",
+   "setup": "t = click.Range(0, 10, step=5)",
+   "expr": "t.convert('5', None, None)",
+   "expect": {
+    "value": "5"
+   },
+   "why": "a value on the grid is accepted"
+  },
+  {
+   "kind": "invalid",
+   "type": "call",
+   "setup": "t = click.Range(0, 10, step=5)",
+   "expr": "t.convert('7', None, None)",
+   "expect": {
+    "raises": "click.BadParameter",
+    "match": "not a multiple of 5"
+   },
+   "why": "a value off the grid is rejected"
+  },
+  {
+   "kind": "boundary",
+   "type": "cli",
+   "command": "@click.command()\n@click.option('--n', type=click.Range(0, 10, step=5))\ndef cli(n):\n    click.echo(n)",
+   "args": [
+    "--n",
+    "10"
+   ],
+   "expect": {
+    "exit_code": 0,
+    "output_contains": [
+     "10"
+    ]
+   },
+   "why": "the upper bound is on the grid"
+  }
+ ]
+}
+</example>
+
+<error>
+Your previous answer was rejected by automatic checks. Fix exactly these problems and answer again:
+- case R1-normal-1: expr must be ONE Python expression: invalid syntax
+- case R1-normal-1: expect.value must be a Python literal (string, number, tuple, list, dict, True/False/None), got '/home/user/file.txt'
+- case R1-boundary-1: expect.value must be a Python literal (string, number, tuple, list, dict, True/False/None), got '~/file.txt'
+- case R1-invalid-1: expect.value must be a Python literal (string, number, tuple, list, dict, True/False/None), got '~/file.txt'
+- case R1-interaction-1: expr must be ONE Python expression: invalid syntax
+- case R1-interaction-1: expect.value must be a Python literal (string, number, tuple, list, dict, True/False/None), got '/home/user/file.txt'
+</error>
+
+Answer with one JSON object that matches the response schema. Nothing else.

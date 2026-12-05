@@ -1,0 +1,96 @@
+{
+ "id": "4271fe28",
+ "set": "E1",
+ "spec": "specs/click/replay/4271fe28.ir.yaml",
+ "commit": "4271fe283dc9365563aebb369ada8d20eee015a8",
+ "parent": "1787497713fa389435ed732c9b26274c3cdc458d",
+ "truth": {
+  "binding": [
+   {
+    "path": "src/click/types.py",
+    "qualname": "<module>",
+    "kind": "edit",
+    "lines": [
+     344
+    ],
+    "code": [
+     "def get_invalid_choice_message(self, value: t.Any) -> str:",
+     "\"\"\"Return the error message used when value is not one of the choices.\"\"\"",
+     "return _('{value} is not one of {choices}.').format(value=repr(value), choices=\", \".join(map(repr, self.choices)))"
+    ],
+    "imports_only": false
+   }
+  ],
+  "upstream": [
+   {
+    "path": "src/click/types.py",
+    "qualname": "Choice",
+    "kind": "add-method",
+    "lines": [
+     317
+    ],
+    "code": [
+     "self.fail(self.get_invalid_choice_message(value), param, ctx)",
+     "def get_invalid_choice_message(self, value: t.Any) -> str:",
+     "\"\"\"Get the error message when the given choice is invalid.",
+     ":param value: The invalid value.",
+     ".. versionadded:: 8.2",
+     "\"\"\"",
+     "return ngettext(",
+     "\"{value!r} is not {choice}.\",",
+     "\"{value!r} is not one of {choices}.\",",
+     "len(self.choices),",
+     ").format(value=value, choice=choices_str, choices=choices_str)"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/types.py",
+    "qualname": "Choice.convert",
+    "kind": "edit",
+    "lines": [
+     308,
+     309,
+     310,
+     311,
+     312,
+     313,
+     314,
+     315,
+     316,
+     307
+    ],
+    "code": [
+     "self.fail(",
+     "ngettext(",
+     "\"{value!r} is not {choice}.\",",
+     "\"{value!r} is not one of {choices}.\",",
+     "len(self.choices),",
+     ").format(value=value, choice=choices_str, choices=choices_str),",
+     "param,",
+     "ctx,",
+     ")",
+     "self.fail(self.get_invalid_choice_message(value), param, ctx)",
+     "def get_invalid_choice_message(self, value: t.Any) -> str:",
+     "\"\"\"Get the error message when the given choice is invalid.",
+     ":param value: The invalid value.",
+     ".. versionadded:: 8.2",
+     "\"\"\"",
+     "return ngettext(",
+     ").format(value=value, choice=choices_str, choices=choices_str)"
+    ],
+    "imports_only": false
+   }
+  ]
+ },
+ "binding": {
+  "rung": "deterministic",
+  "tried": 1,
+  "units": [
+   "api:get_invalid_choice_message"
+  ],
+  "unresolved": [],
+  "patch": "diff --git a/src/click/types.py b/src/click/types.py\nindex 2195f3a..3a78d6e 100644\n--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -341,6 +341,10 @@ class Choice(ParamType):\n \n         return [CompletionItem(c) for c in matched]\n \n+    def get_invalid_choice_message(self, value: t.Any) -> str:\n+        \"\"\"Return the error message used when value is not one of the choices.\"\"\"\n+        return _('{value} is not one of {choices}.').format(value=repr(value), choices=\", \".join(map(repr, self.choices)))\n+\n \n class DateTime(ParamType):\n     \"\"\"The DateTime type converts date strings into `datetime` objects.\n"
+ },
+ "upstream_diff": "diff --git a/CHANGES.rst b/CHANGES.rst\nindex 495eb2a..387f84f 100644\n--- a/CHANGES.rst\n+++ b/CHANGES.rst\n@@ -54,6 +54,8 @@ Unreleased\n -   When using ``Option.envvar`` with ``Option.flag_value``, the ``flag_value``\n     will always be used instead of the value of the environment variable.\n     :issue:`2746` :pr:`2788`\n+-   Add ``Choice.get_invalid_choice_message`` method for customizing the\n+    invalid choice message. :issue:`2621` :pr:`2622`\n \n \n Version 8.1.8\ndiff --git a/src/click/types.py b/src/click/types.py\nindex 2195f3a..354c7e3 100644\n--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -304,16 +304,21 @@ class Choice(ParamType):\n         if normed_value in normed_choices:\n             return normed_choices[normed_value]\n \n+        self.fail(self.get_invalid_choice_message(value), param, ctx)\n+\n+    def get_invalid_choice_message(self, value: t.Any) -> str:\n+        \"\"\"Get the error message when the given choice is invalid.\n+\n+        :param value: The invalid value.\n+\n+        .. versionadded:: 8.2\n+        \"\"\"\n         choices_str = \", \".join(map(repr, self.choices))\n-        self.fail(\n-            ngettext(\n-                \"{value!r} is not {choice}.\",\n-                \"{value!r} is not one of {choices}.\",\n-                len(self.choices),\n-            ).format(value=value, choice=choices_str, choices=choices_str),\n-            param,\n-            ctx,\n-        )\n+        return ngettext(\n+            \"{value!r} is not {choice}.\",\n+            \"{value!r} is not one of {choices}.\",\n+            len(self.choices),\n+        ).format(value=value, choice=choices_str, choices=choices_str)\n \n     def __repr__(self) -> str:\n         return f\"Choice({list(self.choices)})\"\n"
+}

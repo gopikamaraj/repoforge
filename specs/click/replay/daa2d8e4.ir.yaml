@@ -1,0 +1,52 @@
+# Phase 1 replay spec for click daa2d8e4 "disallow use of is_flag and multiple in option".
+# Provenance: human-authored (this session), from the CHANGES entry and the commit's tests (dev set).
+# migrated by scripts/research/p2_migrate.py (preserve); target era 8.1; explicit deltas left: none
+schema_version: repoforge-ir/1
+id: r-daa2d8e4
+kind: change
+title: An option cannot be both a flag and multiple
+summary: Declaring an option with is_flag=True and multiple=True raises TypeError("'multiple' is not valid with 'is_flag',
+  use 'count'."). count with multiple, and count with is_flag, are rejected as before.
+provenance: human-authored
+repo:
+  adapter: click
+  commit: daa2d8e44332f66f09be83a9872218fde318bb8d
+  tag: ''
+command:
+  name: cli
+  params:
+  - name: name
+    decls:
+    - --name
+ops:
+- id: count_multiple
+  op: declare_check
+  when:
+  - attr: count
+    is: true
+  - attr: multiple
+    is: true
+  error_class: TypeError
+  template: '''count'' is not valid with ''multiple''.'
+- id: count_flag
+  op: declare_check
+  when:
+  - attr: count
+    is: true
+  - attr: is_flag
+    is: true
+  error_class: TypeError
+  template: '''count'' is not valid with ''is_flag''.'
+- id: multiple_flag
+  op: declare_check
+  when:
+  - attr: multiple
+    is: true
+  - attr: is_flag
+    is: true
+  error_class: TypeError
+  template: '''multiple'' is not valid with ''is_flag'', use ''count''.'
+unexpressed: []
+target:
+  repo: click
+  version: 8.1.3

@@ -1,0 +1,78 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.0.2, pluggy-1.6.0
+rootdir: /opt/click-tests
+configfile: pyproject.toml
+collected 27 items
+
+. ..F..............F.........                                            [100%]
+
+=================================== FAILURES ===================================
+_______________ test_declared_on_later_option_only_is_symmetric ________________
+
+    def test_declared_on_later_option_only_is_symmetric():
+        @click.command()
+        @click.option("--json", "json_", is_flag=True)
+        @click.option("--yaml", is_flag=True, conflicts_with=["json_"])
+        def cli(json_, yaml):
+            click.echo("ran")
+    
+        result = CliRunner().invoke(cli, ["--yaml", "--json"])
+        assert result.exit_code == 2
+        # Options are listed in declaration order, not in the order they were typed
+        # and not by which side declared the conflict.
+>       assert conflict_message() in result.output
+E       assert "Error: Option '--json' cannot be used together with option '--yaml'." in "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Option '--yaml' cannot be used together with option '--json'.\n"
+E        +  where "Error: Option '--json' cannot be used together with option '--yaml'." = conflict_message()
+E        +  and   "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Option '--yaml' cannot be used together with option '--json'.\n" = <Result SystemExit(2)>.output
+
+/tests/test_feature.py:58: AssertionError
+_________ test_first_conflicting_pair_in_declaration_order_is_reported _________
+
+    def test_first_conflicting_pair_in_declaration_order_is_reported():
+        @click.command()
+        @click.option("--a", is_flag=True)
+        @click.option("--b", is_flag=True, conflicts_with=["d"])
+        @click.option("--c", is_flag=True, conflicts_with=["a"])
+        @click.option("--d", is_flag=True)
+        def cli(a, b, c, d):
+            pass
+    
+        result = CliRunner().invoke(cli, ["--d", "--c", "--b", "--a"])
+        assert result.exit_code == 2
+>       assert conflict_message("'--a'", "'--c'") in result.output
+E       assert "Error: Option '--a' cannot be used together with option '--c'." in "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Option '--b' cannot be used together with option '--d'.\n"
+E        +  where "Error: Option '--a' cannot be used together with option '--c'." = conflict_message("'--a'", "'--c'")
+E        +  and   "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Option '--b' cannot be used together with option '--d'.\n" = <Result SystemExit(2)>.output
+
+/tests/test_feature.py:218: AssertionError
+==================================== PASSES ====================================
+----------- generated xml file: /tmp/verify.O4xDCT/feature-junit.xml -----------
+=========================== short test summary info ============================
+PASSED ::test_both_on_command_line_is_usage_error
+PASSED ::test_order_on_command_line_does_not_change_message
+PASSED ::test_single_or_no_option_runs_normally[args0-json=False yaml=False]
+PASSED ::test_single_or_no_option_runs_normally[args1-json=True yaml=False]
+PASSED ::test_single_or_no_option_runs_normally[args2-json=False yaml=True]
+PASSED ::test_value_options_and_short_names_in_message
+PASSED ::test_secondary_flag_counts_as_explicit_regardless_of_value
+PASSED ::test_multiple_and_count_options_conflict_when_given
+PASSED ::test_environment_variable_counts_as_explicit
+PASSED ::test_auto_envvar_prefix_counts_as_explicit
+PASSED ::test_both_from_environment_conflict
+PASSED ::test_default_value_never_conflicts
+PASSED ::test_default_map_never_conflicts
+PASSED ::test_prompted_value_never_conflicts
+PASSED ::test_single_string_is_one_name
+PASSED ::test_conflicts_are_not_transitive
+PASSED ::test_callback_does_not_run_on_conflict
+PASSED ::test_invalid_conflict_name_raises_type_error[bad0]
+PASSED ::test_invalid_conflict_name_raises_type_error[bad1]
+PASSED ::test_invalid_conflict_name_raises_type_error[bad2]
+PASSED ::test_conflict_inside_group_subcommand
+PASSED ::test_help_still_works_with_conflicting_options
+PASSED ::test_resilient_parsing_skips_the_check
+PASSED ::test_make_context_raises_usage_error
+PASSED ::test_info_dict_lists_conflicts_only_when_declared
+FAILED ::test_declared_on_later_option_only_is_symmetric - assert "Error: Opt...
+FAILED ::test_first_conflicting_pair_in_declaration_order_is_reported - asser...
+========================= 2 failed, 25 passed in 0.18s =========================

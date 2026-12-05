@@ -1,0 +1,254 @@
+[system]
+You implement a small feature in an existing Python library. You see the API, the rules, public examples and the exact current source of the code to change.
+
+Return WHOLE replacement blocks, never a diff or a partial snippet:
+- replace_symbol: path, symbol (a bare name such as 'func', 'Class.method' or 'Class.attr'), new = the COMPLETE new source of that function, method, class or statement. Copy every unchanged line exactly.
+- insert_after_symbol: path, symbol, new = complete new function(s)/class(es) inserted after that symbol. New imports go at the top of `new`.
+- create_file: only for a new file.
+Paths are relative to the repository root (as in <anchor_source>).
+
+Implement every rule exactly, including exact messages. Keep all existing behaviour. Export new top-level names the way the package already does. <feedback>, when present, says exactly which example fails and how.
+
+[user]
+<api>
+[
+ {
+  "name": "click.testing.assert_output_sequence",
+  "kind": "function",
+  "signature": "def assert_output_sequence(result: Result, patterns: list[str], streams: list[str]) -> None",
+  "summary": "Verify that specific patterns appear in the specified streams and follow the given order in the combined output."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "cross-parameter",
+  "given": "result with result.stdout='A\\nB' and result.stderr='C'",
+  "when": "assert_output_sequence(result, ['A', 'C'], ['stdout', 'stderr'])",
+  "then": "it returns None"
+ },
+ {
+  "id": "R2",
+  "kind": "error-format",
+  "given": "result with result.stdout='B\\nA' and result.stderr=''",
+  "when": "assert_output_sequence(result, ['A', 'B'], ['stdout', 'stdout'])",
+  "then": "it raises AssertionError with a message containing 'order'"
+ }
+]
+</rules>
+
+<public_cases>
+[
+ {
+  "id": "R1-normal-1",
+  "rule": "R1",
+  "kind": "normal",
+  "visibility": "public",
+  "origin": "C3",
+  "type": "call",
+  "setup": "from click.testing import CliRunner\n@click.command()\ndef cli():\n    click.echo('A\\nB')\n    import sys\n    print('C', file=sys.stderr)\nrunner = CliRunner()\nresult = runner.invoke(cli)",
+  "expr": "click.testing.assert_output_sequence(result, ['A', 'C'], ['stdout', 'stderr'])",
+  "expect": {
+   "value": "None"
+  },
+  "why": "The patterns 'A' and 'C' are in the correct streams and appear in the correct order in the combined output."
+ },
+ {
+  "id": "R2-normal-1",
+  "rule": "R2",
+  "kind": "normal",
+  "visibility": "public",
+  "origin": "C3",
+  "type": "call",
+  "setup": "from click.testing import Result\nresult = Result(stdout='A\\nB\\n', stderr='C\\n', exit_code=0)\npatterns = ['A', 'C', 'B']\nstreams = ['stdout', 'stderr', 'stdout']",
+  "expr": "click.testing.assert_output_sequence(result, patterns, streams)",
+  "expect": {
+   "value": "None"
+  },
+  "why": "The patterns appear in the correct order in the combined output ('A', 'C', 'B') and are present in their respective streams."
+ }
+]
+</public_cases>
+
+<anchor_source>
+### src/click/testing.py::Result (lines of src/click/testing.py)
+```python
+class Result:
+    """Holds the captured result of an invoked CLI script.
+
+    :param runner: The runner that created the result
+    :param stdout_bytes: The standard output as bytes.
+    :param stderr_bytes: The standard error as bytes.
+    :param output_bytes: A mix of ``stdout_bytes`` and ``stderr_bytes``, as the
+        user would see  it in its terminal.
+    :param return_value: The value returned from the invoked command.
+    :param exit_code: The exit code as integer.
+    :param exception: The exception that happened if one did.
+    :param exc_info: Exception information (exception type, exception instance,
+        traceback type).
+
+    .. versionchanged:: 8.2
+        ``stderr_bytes`` no longer optional, ``output_bytes`` introduced and
+        ``mix_stderr`` has been removed.
+
+    .. versionadded:: 8.0
+        Added ``return_value``.
+    """
+
+    runner: CliRunner
+    stdout_bytes: bytes
+    stderr_bytes: bytes
+    output_bytes: bytes
+    return_value: t.Any
+    exit_code: int
+    exception: BaseException | None
+    exc_info: ExceptionInfo | None
+
+    def __init__(
+        self,
+        runner: CliRunner,
+        stdout_bytes: bytes,
+        stderr_bytes: bytes,
+        output_bytes: bytes,
+        return_value: t.Any,
+        exit_code: int,
+        exception: BaseException | None,
+        exc_info: ExceptionInfo | None = None,
+    ) -> None:
+        self.runner = runner
+        self.stdout_bytes = stdout_bytes
+        self.stderr_bytes = stderr_bytes
+        self.output_bytes = output_bytes
+        self.return_value = return_value
+        self.exit_code = exit_code
+        self.exception = exception
+        self.exc_info = exc_info
+
+    @property
+    def output(self) -> str:
+        """The terminal output as unicode string, as the user would see it.
+
+        .. versionchanged:: 8.2
+            No longer a proxy for ``self.stdout``. Now has its own independent stream
+            that is mixing `<stdout>` and `<stderr>`, in the order they were written.
+        """
+        return self.output_bytes.decode(self.runner.charset, "replace").replace(
+            "\r\n", "\n"
+        )
+
+    @property
+    def stdout(self) -> str:
+        """The standard output as unicode string."""
+        return self.stdout_bytes.decode(self.runner.charset, "replace").replace(
+            "\r\n", "\n"
+        )
+
+    @property
+    def stderr(self) -> str:
+        """The standard error as unicode string.
+
+        .. versionchanged:: 8.2
+            No longer raise an exception, always returns the `<stderr>` string.
+        """
+        return self.stderr_bytes.decode(self.runner.charset, "replace").replace(
+            "\r\n", "\n"
+        )
+
+    def __repr__(self) -> str:
+        exc_str = repr(self.exception) if self.exception else "okay"
+        return f"<{type(self).__name__} {exc_str}>"
+```
+
+### src/click/__init__.py (how the package exports names)
+```python
+"""
+Click is a simple Python module inspired by the stdlib optparse to make
+writing command line scripts fun. Unlike other modules, it's based
+around a simple API that does not come with too much magic and is
+composable.
+"""
+
+from __future__ import annotations
+
+from .core import Argument as Argument
+from .core import Command as Command
+from .core import CommandCollection as CommandCollection
+from .core import Context as Context
+from .core import Group as Group
+from .core import Option as Option
+from .core import Parameter as Parameter
+from .core import ParameterSource as ParameterSource
+from .decorators import argument as argument
+from .decorators import command as command
+from .decorators import confirmation_option as confirmation_option
+from .decorators import custom_version_option as custom_version_option
+from .decorators import group as group
+from .decorators import help_option as help_option
+from .decorators import make_pass_decorator as make_pass_decorator
+from .decorators import option as option
+from .decorators import pass_context as pass_context
+from .decorators import pass_obj as pass_obj
+from .decorators import password_option as password_option
+from .decorators import version_option as version_option
+from .exceptions import Abort as Abort
+from .exceptions import BadArgumentUsage as BadArgumentUsage
+from .exceptions import BadOptionUsage as BadOptionUsage
+from .exceptions import BadParameter as BadParameter
+from .exceptions import ClickException as ClickException
+from .exceptions import FileError as FileError
+from .exceptions import MissingParameter as MissingParameter
+from .exceptions import NoSuchCommand as NoSuchCommand
+from .exceptions import NoSuchOption as NoSuchOption
+from .exceptions import UsageError as UsageError
+from .formatting import HelpFormatter as HelpFormatter
+from .formatting import wrap_text as wrap_text
+from .globals import get_current_context as get_current_context
+from .termui import clear as clear
+from .termui import confirm as confirm
+from .termui import echo_via_pager as echo_via_pager
+from .termui import edit as edit
+from .termui import get_pager_file as get_pager_file
+from .termui import getchar as getchar
+from .termui import launch as launch
+from .termui import pause as pause
+from .termui import progressbar as progressbar
+from .termui import prompt as prompt
+from .termui import secho as secho
+from .termui import style as style
+from .termui import unstyle as unstyle
+from .types import BOOL as BOOL
+from .types import Choice as Choice
+from .types import DateTime as DateTime
+from .types import File as File
+from .types import FLOAT as FLOAT
+from .types import FloatRange as FloatRange
+from .types import INT as INT
+from .types import IntRange as IntRange
+from .types import ParamType as ParamType
+from .types import Path as Path
+from .types import STRING as STRING
+from .types import Tuple as Tuple
+from .types import UNPROCESSED as UNPROCESSED
+from .types import UUID as UUID
+from .utils import echo as echo
+from .utils
+```
+</anchor_source>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.testing`: BytesIOCopy, CliRunner, EchoingStdin, ExceptionInfo, Result, StreamMixer, make_input_stream.
+NOT importable from `click` top level: BytesIOCopy (use click.testing.BytesIOCopy), CliRunner (use click.testing.CliRunner), EchoingStdin (use click.testing.EchoingStdin), ExceptionInfo (use click.testing.ExceptionInfo), Result (use click.testing.Result), StreamMixer (use click.testing.StreamMixer), make_input_stream (use click.testing.make_input_stream).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<feedback>
+Your implementation fails these public examples (input, expected, actual). Fix the implementation:
+- R1-normal-1 (rule R1): input {'type': 'call', 'setup': "from click.testing import CliRunner\n@click.command()\ndef cli():\n    click.echo('A\\nB')\n    import sys\n    print('C', file=sys.stderr)\nrunner = CliRunner()\nresult = runner.invoke(cli)", 'expr': "click.testing.assert_output_sequence(result, ['A', 'C'], ['stdout', 'stderr'])"}; expected None; actual: AttributeError: module 'click.testing' has no attribute 'assert_output_sequence'
+- R2-normal-1 (rule R2): input {'type': 'call', 'setup': "from click.testing import Result\nresult = Result(stdout='A\\nB\\n', stderr='C\\n', exit_code=0)\npatterns = ['A', 'C', 'B']\nstreams = ['stdout', 'stderr', 'stdout']", 'expr': 'click.testing.assert_output_sequence(result, patterns, streams)'}; expected None; actual: TypeError: Result.__init__() got an unexpected keyword argument 'stdout'
+</feedback>
+
+Answer with one JSON object that matches the response schema. Nothing else.

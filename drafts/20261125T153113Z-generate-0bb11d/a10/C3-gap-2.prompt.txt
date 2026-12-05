@@ -1,0 +1,138 @@
+[system]
+A plausible wrong implementation of <rule> passes all of the existing cases in <existing_cases>, so they do not pin the rule tightly enough.
+
+Write ONE new case for <rule> that a correct implementation passes and a careless one (off-by-one, wrong order, missing edge, slightly different message) would fail. It must differ from every existing case. Same case format as <example>; kind is one of the kinds of the existing cases.
+
+[user]
+<idea>
+{
+ "name": "detect-shell",
+ "title": "Add click.shell_completion.detect_shell",
+ "behaviour": "detect_shell(env_var) returns the registered shell name if the value of env_var is a path whose basename matches a registered shell.",
+ "new_names": [
+  "click.shell_completion.detect_shell"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/shell_completion.py::get_completion_class"
+ ],
+ "rule_sketch": [
+  "Returns the registered shell name if the value of env_var is a path whose basename matches a registered shell name, otherwise returns None."
+ ],
+ "estimated_changed_lines": 10,
+ "tags": {
+  "task_type": "feature",
+  "area": "shell-completion",
+  "rule_kind": "boundary",
+  "api_surface": "new-function",
+  "rule_count": 1
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.shell_completion.detect_shell",
+  "kind": "function",
+  "signature": "def detect_shell(env_var: str) -> str | None",
+  "summary": "Returns the registered shell name if the value of env_var is a path whose basename matches a registered shell."
+ }
+]
+</api>
+
+<rule>
+{
+ "id": "R1",
+ "kind": "boundary",
+ "given": "an environment variable 'SHELL' set to '/bin/bash' and 'bash' is a registered shell",
+ "when": "calling click.shell_completion.detect_shell('SHELL')",
+ "then": "returns 'bash'"
+}
+</rule>
+
+<existing_cases>
+[
+ {
+  "id": "R1-normal-1",
+  "rule": "R1",
+  "kind": "normal",
+  "visibility": "public",
+  "origin": "C3",
+  "type": "call",
+  "setup": "import os\nos.environ['MY_SHELL'] = '/usr/bin/bash'",
+  "expr": "click.shell_completion.detect_shell('MY_SHELL')",
+  "expect": {
+   "value": "'bash'"
+  },
+  "why": "returns the registered shell name when the environment variable points to a path with a matching basename"
+ },
+ {
+  "id": "R1-boundary-1",
+  "rule": "R1",
+  "kind": "boundary",
+  "visibility": "hidden",
+  "origin": "C3",
+  "type": "call",
+  "setup": "import os\nos.environ['SHELL'] = 'zsh'",
+  "expr": "click.shell_completion.detect_shell('SHELL')",
+  "expect": {
+   "value": "'zsh'"
+  },
+  "why": "works even if the path is just the basename without directories"
+ },
+ {
+  "id": "R1-invalid-1",
+  "rule": "R1",
+  "kind": "invalid",
+  "visibility": "hidden",
+  "origin": "C3",
+  "type": "call",
+  "setup": "import os\nos.environ['SHELL'] = '/bin/not-a-shell'",
+  "expr": "click.shell_completion.detect_shell('SHELL')",
+  "expect": {
+   "value": "None"
+  },
+  "why": "returns None if the basename does not match any registered shell"
+ },
+ {
+  "id": "R1-boundary-2",
+  "rule": "R1",
+  "kind": "boundary",
+  "visibility": "hidden",
+  "origin": "gap-fill",
+  "type": "call",
+  "setup": "import os\nos.environ['SHELL'] = '/bin/bash/extra'",
+  "expr": "click.shell_completion.detect_shell('SHELL')",
+  "expect": {
+   "value": "None"
+  },
+  "why": "returns None if the basename is not an exact match (e.g., when the path ends with a trailing slash or extra characters, the basename is not 'bash')"
+ }
+]
+</existing_cases>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.shell_completion`: BashComplete, CompletionItem, FishComplete, PowerShellComplete, ShellComplete, ZshComplete, add_completion_class, get_completion_class, shell_complete, split_arg_string.
+NOT importable from `click` top level: BashComplete (use click.shell_completion.BashComplete), CompletionItem (use click.shell_completion.CompletionItem), FishComplete (use click.shell_completion.FishComplete), PowerShellComplete (use click.shell_completion.PowerShellComplete), ShellComplete (use click.shell_completion.ShellComplete), ZshComplete (use click.shell_completion.ZshComplete), add_completion_class (use click.shell_completion.add_completion_class), get_completion_class (use click.shell_completion.get_completion_class), shell_complete (use click.shell_completion.shell_complete), split_arg_string (use click.shell_completion.split_arg_string).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "case": {
+  "kind": "invalid",
+  "type": "call",
+  "setup": "t = click.Range(0, 10, step=5)",
+  "expr": "t.convert('7', None, None)",
+  "expect": {
+   "raises": "click.BadParameter",
+   "match": "not a multiple of 5"
+  },
+  "why": "a value off the grid is rejected"
+ }
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

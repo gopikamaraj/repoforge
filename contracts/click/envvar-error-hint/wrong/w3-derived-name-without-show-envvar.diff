@@ -1,0 +1,53 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..d5c87ec 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -3251,10 +3251,31 @@ class Option(Parameter):
+             value = value()
+         return value
+ 
++    def _auto_envvar_name(self, ctx: Context) -> str | None:
++        """The environment variable name derived from
++        :attr:`Context.auto_envvar_prefix`, or ``None`` if the option does
++        not read one.
++        """
++        if self.allow_from_autoenv and ctx.auto_envvar_prefix is not None and self.name:
++            return f"{ctx.auto_envvar_prefix}_{self.name.upper()}"
++
++        return None
++
+     def get_error_hint(self, ctx: Context | None) -> str:
++        """Extend the hint with the option's environment variable when
++        :attr:`show_envvar` is set, using the same name the help page shows.
++
++        .. versionchanged:: 8.6
++            A variable derived from ``auto_envvar_prefix`` is shown too.
++        """
+         result = super().get_error_hint(ctx)
+-        if self.show_envvar and self.envvar:
+-            envvars = [self.envvar] if isinstance(self.envvar, str) else self.envvar
++        envvar = self.envvar if self.show_envvar else None
++
++        if not self.envvar and ctx is not None:
++            envvar = self._auto_envvar_name(ctx)
++
++        if envvar:
++            envvars = [envvar] if isinstance(envvar, str) else envvar
+             # An environment variable is allowed to feature a space or a comma on all
+             # platforms, hence the quotes around each.
+             var_str = ", ".join(f"'{var}'" for var in envvars)
+@@ -3426,12 +3447,8 @@ class Option(Parameter):
+         if self.show_envvar:
+             envvar = self.envvar
+ 
+-            if not envvar and (
+-                self.allow_from_autoenv
+-                and ctx.auto_envvar_prefix is not None
+-                and self.name
+-            ):
+-                envvar = f"{ctx.auto_envvar_prefix}_{self.name.upper()}"
++            if not envvar:
++                envvar = self._auto_envvar_name(ctx)
+ 
+             if envvar:
+                 if isinstance(envvar, str):

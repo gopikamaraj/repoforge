@@ -1,0 +1,30 @@
+# Phase 2 Stage 3 blind spec for click 94cc293e, written only from the commit message (no CHANGES entry)
+# (docs/research/phase2/evidence/01/read/94cc293e.txt). Provenance: human-authored (this session).
+# Read: "correct interaction of default=tuple with multiple=True". Assumption: a multiple option's tuple default is
+# its value (one item per element) when nothing else is given; values from the command line replace it.
+schema_version: repoforge-ir/1
+id: b1-94cc293e
+kind: bugfix
+title: A tuple default of a multiple option is its list of values
+summary: A multiple=True option declared with a tuple default resolves to that tuple when no other source gives a
+  value; command-line values replace it.
+provenance: human-authored
+repo: {adapter: click, commit: 94cc293e1bc6899cead8f8051375969a41658cf3, tag: ""}
+target: {repo: click, version: 8.0.0}
+command:
+  name: cli
+  params:
+    - {name: tag, decls: ["--tag"], multiple: true, default: [a, b]}
+    - {name: num, decls: ["--num"], type: int, multiple: true, default: [1, 2]}
+ops:
+  - {id: tag_cli, op: read_source, param: tag, source: cli}
+  - {id: tag_cfg, op: read_source, param: tag, source: config}
+  - {id: tag_def, op: read_source, param: tag, source: default}
+  - {id: tag_src, op: resolve_precedence, param: tag, order: [cli, config, default], after: [tag_cli, tag_cfg, tag_def]}
+  - {id: tag_acc, op: accumulate, param: tag, policy: append, after: [tag_src]}
+  - {id: num_cli, op: read_source, param: num, source: cli}
+  - {id: num_cfg, op: read_source, param: num, source: config}
+  - {id: num_def, op: read_source, param: num, source: default}
+  - {id: num_src, op: resolve_precedence, param: num, order: [cli, config, default], after: [num_cli, num_cfg, num_def]}
+  - {id: num_acc, op: accumulate, param: num, policy: append, after: [num_src]}
+unexpressed: []

@@ -1,0 +1,34 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..ae56c8b 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1,3 +1,4 @@
++import re
+ from __future__ import annotations
+ 
+ import collections.abc as cabc
+@@ -2350,6 +2351,7 @@ class Parameter(ABC):
+             [Context, Parameter, str], list[CompletionItem] | list[str]
+         ]
+         | None = None,
++        value_pattern: str | None = None,
+         deprecated: bool | str = False,
+         help: str | None = None,
+     ) -> None:
+@@ -2388,6 +2390,7 @@ class Parameter(ABC):
+ 
+         if deprecated:
+             label = _format_deprecated_label(deprecated)
++        self.value_pattern = value_pattern
+             help = f"{help} {label}" if help else label
+ 
+         self.help = help
+@@ -2659,6 +2662,8 @@ class Parameter(ABC):
+             if self.multiple or self.nargs == -1:
+                 value = ()
+         else:
++            if self.value_pattern is not None and not re.fullmatch(self.value_pattern, str(value)):
++                raise BadParameter(f"{repr(value)} does not match the required pattern.")
+             value = self.type_cast_value(ctx, value)
+ 
+         if self.required and self.value_is_missing(value):

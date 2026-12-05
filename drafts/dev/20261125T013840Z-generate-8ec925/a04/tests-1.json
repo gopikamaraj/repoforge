@@ -1,0 +1,63 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a04",
+  "backend": "ollama",
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "8bbf2760360a9a20eb32c44de2eaaf745074ec46e6e93560738963749e1a27ba",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "d2ea7272080cf123a67b5b1de014816de2bcf456260399907caf994f562a95b2"
+  },
+  "meta": {
+    "chunks": 1342,
+    "done_reason": "stop",
+    "eval_duration_ns": 4005948000,
+    "first_token_s": 0.515,
+    "load_duration_ns": 4895800,
+    "max_gap_between_chunks_s": 0.515,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 4235816400
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 0,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "1ae6365fefdb0ba9ac34d64236ad9952cfab751987c10ba902f7071295fe148b",
+  "raw_response": "{\n  \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@click.command()\\ndef echo_arg(text):\\n    click.echo(text)\\n\\n@click.command()\\ndef multi_arg(a, b):\\n    click.echo(f\\\"{a} {b}\\\")\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_existing_shell_behavior_with_list():\\n    runner = CliRunner()\\n    result = runner.invoke(echo_arg, ['hello world'])\\n    assert result.exit_code == 0\\n    assert result.output.strip() == 'hello world'\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_existing_shell_behavior_with_string():\\n    runner = CliRunner()\\n    result = runner.invoke(echo_arg, 'hello world')\\n    assert result.exit_code == 0\\n    assert result.output.strip() == 'hello world'\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_parsing_mode_shell_with_quotes():\\n    runner = CliRunner()\\n    # In shell mode, quotes should be stripped/handled\\n    result = runner.invoke(echo_arg, '\\\"quoted string\\\"', parsing_mode='shell')\\n    assert result.exit_code == 0\\n    assert result.output.strip() == 'quoted string'\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_parsing_mode_literal_with_spaces():\\n    runner = CliRunner()\\n    # In literal mode, the whole string is one arg\\n    result = runner.invoke(echo_arg, 'arg with spaces', parsing_mode='literal')\\n    assert result.exit_code == 0\\n    assert result.output.strip() == 'arg with spaces'\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_parsing_mode_literal_with_quotes():\\n    runner = CliRunner()\\n    # In literal mode, quotes are part of the string\\n    result = runner.invoke(echo_arg, '\\\"quoted\\\"', parsing_mode='literal')\\n    assert result.exit_code == 0\\n    assert result.output.strip() == '\\\"quoted\\\"'\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_parsing_mode_literal_empty_string():\\n    runner = CliRunner()\\n    result = runner.invoke(echo_arg, '', parsing_mode='literal')\\n    assert result.exit_code == 0\\n    assert result.output.strip() == ''\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_parsing_mode_shell_empty_string():\\n    runner = CliRunner()\\n    result = runner.invoke(echo_arg, '', parsing_mode='shell')\\n    assert result.exit_code == 0\\n    assert result.output.strip() == ''\\n\\n@rule(\\\"R1\\\", \\\"invalid\\\")\\ndef test_parsing_mode_literal_too_many_args_for_command():\\n    runner = CliRunner()\\n    # multi_arg expects 2 args. Literal mode provides 1 big one.\\n    # This should fail because the command receives 1 arg instead of 2.\\n    result = runner.invoke(multi_arg, 'arg1 arg2', parsing_mode='literal')\\n    assert result.exit_code != 0\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_parsing_mode_invalid_value_raises_error():\\n    runner = CliRunner()\\n    with pytest.raises(ValueError, match='invalid parsing_mode: must be one of shell, literal'):\\n        runner.invoke(echo_arg, 'test', parsing_mode='invalid')\\n\\n@rule(\\\"R2\\\", \\\"invalid\\\")\\ndef test_parsing_mode_none_raises_error():\\n    # If someone explicitly passes None, it's not 'shell' or 'literal'\\n    runner = CliRunner()\\n    with pytest.raises(ValueError, match='invalid parsing_mode: must be one of shell, literal'):\\n        runner.invoke(echo_arg, 'test', parsing_mode=None)\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_parsing_mode_interaction_with_env():\\n    runner = CliRunner()\\n    @click.command()\\n    @click.option('--val')\\n    def cmd(val):\\n        click.echo(val)\\n    \\n    # Literal mode should treat the string as one arg even if it looks like options\\n    result = runner.invoke(cmd, '--val \\\"some value\\\"', parsing_mode='literal')\\n    # This will fail because '--val \\\"some value\\\"' is treated as the first positional arg,\\n    # but 'cmd' expects an option '--val'. \\n    # Actually, if 'cmd' has no positional args, it will fail.\\n    assert result.exit_code != 0\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_parsing_mode_invalid_with_other_params():\\n    runner = CliRunner()\\n    with pytest.raises(ValueError, match='invalid parsing_mode: must be one of shell, literal'):\\n        runner.invoke(echo_arg, 'test', input='some input', parsing_mode='wrong')\"\n}",
+  "role": "tests",
+  "run_id": "20261125T013840Z-generate-8ec925",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 4.531,
+  "seed": 0,
+  "started_at": "2026-11-25T01:41:04.413676+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1407,
+  "tokens_out": 1342,
+  "try": 1
+}

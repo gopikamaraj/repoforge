@@ -1,0 +1,99 @@
+[system]
+You write plausible WRONG implementations of a feature contract, to prove that its tests catch real
+mistakes. You see the contract and a correct reference patch. Write exactly 3 wrong patches.
+
+Requirements:
+- Each wrong patch violates EXACTLY ONE named rule (breaks_rule) in a subtle, realistic way that a careless
+  engineer could make (an off-by-one, a wrong precedence, a missing case, a slightly different message).
+  Everything else must still behave like the reference.
+- The 3 patches should break different rules where the contract has more than one rule.
+- Each patch is a list of edits applied ON TOP OF the reference patch (same edit operations as an
+  implementer: replace_symbol, insert_after_symbol, replace_text, create_file).
+- The code must still import and run; do not break unrelated behaviour.
+
+[user]
+<contract>
+{
+ "title": "Add click.MissingPrerequisite exception for cross-parameter dependency validation",
+ "task_type": "feature",
+ "instruction": "# Add click.MissingPrerequisite exception for cross-parameter dependency validation\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the feature below in click's source code (`/app/src/click`).\n\n## Goal\n\nWhen implementing CLI commands with interdependent options (such as `--format` requiring `--output`, or `--cert` requiring `--key`), developers currently construct ad-hoc error messages using generic `UsageError` or `BadOptionUsage`. Introducing `click.MissingPrerequisite` provides a standardized exception that formats consistent error messages and exposes the missing prerequisites programmatically.\n\n```python\nimport click\n\n@click.command()\n@click.option(\"--output\", help=\"Output file path.\")\n@click.option(\"--format\", help=\"Output file format.\")\n@click.pass_context\ndef export_data(ctx, output, format):\n    if format and not output:\n        raise click.MissingPrerequisite(\"--format\", \"--output\", ctx=ctx)\n```\n\n## Public API\n\n```python\nfrom click.exceptions import UsageError\nimport collections.abc as cabc\n\nclass MissingPrerequisite(UsageError):\n    param_name: str\n    prerequisites: tuple[str, ...]\n\n    def __init__(self,\n        param_name: str,\n        prerequisites: str | cabc.Sequence[str],\n        message: str | None = None,\n        ctx: Context | None = None,\n    ) -> None: ...\n```\n\n## Rules\n\n- **R1.** `click.MissingPrerequisite` inherits from `click.UsageError` and accepts `param_name: str`, `prerequisites: str | cabc.Sequence[str]`, optional `message: str | None = None`, and optional `ctx: Context | None = None`. If `prerequisites` is a non-empty `str`, it is normalized to a 1-tuple `(prerequisites,)`; if it is a sequence of strings, it is converted to `tuple[str, ...]`. If `prerequisites` is empty (an empty string or an empty sequence), `ValueError` is raised with the message `'At least one prerequisite must be provided.'`. The instance stores `param_name` as `self.param_name`, the normalized tuple as `self.prerequisites`, and `ctx` as `self.ctx`.\n- **R2.** If `message` is `None`, `self.message` is formatted as `'Missing prerequisite for \\'{param_name}\\': {formatted_prereqs}'`, where `formatted_prereqs` is `', '.join(self.prerequisites)`. If `message` is a non-`None` string, `self.message` is set to that string. Calling `format_message()` returns `self.message`.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "cross-parameter",
+   "text": "`click.MissingPrerequisite` inherits from `click.UsageError` and accepts `param_name: str`, `prerequisites: str | cabc.Sequence[str]`, optional `message: str | None = None`, and optional `ctx: Context | None = None`. If `prerequisites` is a non-empty `str`, it is normalized to a 1-tuple `(prerequisites,)`; if it is a sequence of strings, it is converted to `tuple[str, ...]`. If `prerequisites` is empty (an empty string or an empty sequence), `ValueError` is raised with the message `'At least one prerequisite must be provided.'`. The instance stores `param_name` as `self.param_name`, the normalized tuple as `self.prerequisites`, and `ctx` as `self.ctx`."
+  },
+  {
+   "id": "R2",
+   "kind": "error-format",
+   "text": "If `message` is `None`, `self.message` is formatted as `'Missing prerequisite for \\'{param_name}\\': {formatted_prereqs}'`, where `formatted_prereqs` is `', '.join(self.prerequisites)`. If `message` is a non-`None` string, `self.message` is set to that string. Calling `format_message()` returns `self.message`."
+  }
+ ],
+ "api_sketch": "```python\nfrom click.exceptions import UsageError\nimport collections.abc as cabc\n\nclass MissingPrerequisite(UsageError):\n    param_name: str\n    prerequisites: tuple[str, ...]\n\n    def __init__(self,\n        param_name: str,\n        prerequisites: str | cabc.Sequence[str],\n        message: str | None = None,\n        ctx: Context | None = None,\n    ) -> None: ...\n```"
+}
+</contract>
+
+<reference_patch>
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..3a8a315 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -34,6 +34,7 @@ from .exceptions import BadParameter as BadParameter
+ from .exceptions import ClickException as ClickException
+ from .exceptions import FileError as FileError
+ from .exceptions import MissingParameter as MissingParameter
++from .exceptions import MissingPrerequisite as MissingPrerequisite
+ from .exceptions import NoSuchCommand as NoSuchCommand
+ from .exceptions import NoSuchOption as NoSuchOption
+ from .exceptions import UsageError as UsageError
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..c4f2009 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -229,6 +229,42 @@ class MissingParameter(BadParameter):
+             return self.message
+ 
+ 
++class MissingPrerequisite(UsageError):
++    """Raised if a parameter requires other parameters that were not
++    provided.
++    """
++
++    param_name: str
++    prerequisites: tuple[str, ...]
++
++    def __init__(
++        self,
++        param_name: str,
++        prerequisites: str | cabc.Sequence[str],
++        message: str | None = None,
++        ctx: Context | None = None,
++    ) -> None:
++        if isinstance(prerequisites, str):
++            if not prerequisites:
++                raise ValueError("At least one prerequisite must be provided.")
++            prerequisites_tuple = (prerequisites,)
++        else:
++            prerequisites_tuple = tuple(prerequisites)
++            if not prerequisites_tuple:
++                raise ValueError("At least one prerequisite must be provided.")
++
++        self.param_name = param_name
++        self.prerequisites = prerequisites_tuple
++
++        if message is None:
++            message = f"Missing prerequisite for '{param_name}': {', '.join(self.prerequisites)}"
++
++        super().__init__(message, ctx)
++
++    def format_message(self) -> str:
++        return self.message
++
++
+ class NoSuchOption(UsageError):
+     """Raised if Click attempted to handle an option that does not exist.
+ 
+
+</reference_patch>
+
+Answer with one JSON object matching the response schema. No prose outside it.

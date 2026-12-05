@@ -1,0 +1,162 @@
+[system]
+You choose inputs and exact expected results for ONE rule. Code renders the tests from <pattern>.
+
+Write one case for each kind in <required_kinds>. Each case has:
+- slots: a JSON value for EVERY slot of <pattern> (strings in JSON quotes, numbers, lists, objects, true, false, null). For a value JSON cannot express (a Python object), write {"py": "<one Python expression>"}.
+- expected: exactly one of
+  {"kind": "returns", "value": <the JSON value the expression returns>}
+  {"kind": "returns_bytes", "text": "<the returned bytes as text>"}
+  {"kind": "raises", "exception": "ValueError", "message_fragment": "<part of the message>"} (the fragment is required for the package's own exceptions and for TypeError/AttributeError, which the current code also raises for unknown names)
+  {"kind": "cli", "exit_code": 0, "output_fragment": "<part of the output>"} (cli patterns only)
+
+The expected result must follow from the rule text alone. 'boundary' is the edge of what the rule allows; 'invalid' is input the rule rejects, and it must fail because of the NEW behaviour; 'interaction' is a case where this rule and another rule in <rules> apply together. Different cases need different inputs. <example> shows the format for a different task.
+
+[user]
+<idea>
+{
+ "name": "command-help-prefix",
+ "title": "Add help_prefix to command",
+ "behaviour": "command(help_prefix=\"...\") prepends the prefix to the command's help text.",
+ "new_names": [
+  "click.command(help_prefix=)"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/decorators.py::command"
+ ],
+ "rule_sketch": [
+  "If help_prefix is provided to command, the string returned by cmd.get_help() must start with that prefix.",
+  "If help_prefix is provided, the string returned by cmd.get_help() must contain the original help text after the prefix."
+ ],
+ "estimated_changed_lines": 10,
+ "tags": {
+  "task_type": "change",
+  "area": "decorators",
+  "rule_kind": "output-format",
+  "api_surface": "new-parameter",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.command",
+  "kind": "parameter",
+  "signature": "def command(name: str | _AnyCallable | None = None, cls: type[CmdType] | None = None, help_prefix: str | None = None, **attrs: t.Any) -> Command | t.Callable[[_AnyCallable], Command | CmdType]",
+  "summary": "help_prefix: a string to prepend to the command's help text"
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "output-format",
+  "given": "a command created with @click.command(help='help text', help_prefix='PREFIX: ')",
+  "when": "calling cmd.get_help()",
+  "then": "the result starts with 'PREFIX: '"
+ },
+ {
+  "id": "R2",
+  "kind": "output-format",
+  "given": "a command created with @click.command(help='help text', help_prefix='PREFIX: ')",
+  "when": "calling cmd.get_help()",
+  "then": "the result contains 'PREFIX: help text'"
+ }
+]
+</rules>
+
+<rule>
+{
+ "id": "R2",
+ "kind": "output-format",
+ "given": "a command created with @click.command(help='help text', help_prefix='PREFIX: ')",
+ "when": "calling cmd.get_help()",
+ "then": "the result contains 'PREFIX: help text'"
+}
+</rule>
+
+<pattern>
+{
+ "type": "call",
+ "setup": "@click.command(help={help_text}, help_prefix={prefix})\ndef cmd():\n    pass",
+ "expr": "cmd.get_help()",
+ "command": null,
+ "args": null,
+ "input_slot": null,
+ "slots": [
+  {
+   "name": "help_text",
+   "meaning": "the help text of the command"
+  },
+  {
+   "name": "prefix",
+   "meaning": "the prefix to prepend to the help text"
+  }
+ ]
+}
+</pattern>
+
+<required_kinds>
+[
+ "normal",
+ "boundary",
+ "interaction"
+]
+</required_kinds>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.decorators`: CmdType, FC, GrpType, R, T, argument, command, confirmation_option, custom_version_option, group, help_option, make_pass_decorator, option, pass_context, pass_meta_key, pass_obj, password_option, version_option.
+NOT importable from `click` top level: CmdType (use click.decorators.CmdType), FC (use click.decorators.FC), GrpType (use click.decorators.GrpType), R (use click.decorators.R), T (use click.decorators.T), pass_meta_key (use click.decorators.pass_meta_key).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "cases": [
+  {
+   "kind": "normal",
+   "slots": {
+    "step": 5,
+    "value": "5"
+   },
+   "expected": {
+    "kind": "returns",
+    "value": 5
+   },
+   "why": "a value on the grid is accepted"
+  },
+  {
+   "kind": "invalid",
+   "slots": {
+    "step": 5,
+    "value": "7"
+   },
+   "expected": {
+    "kind": "raises",
+    "exception": "click.BadParameter",
+    "message_fragment": "not a multiple of 5"
+   },
+   "why": "a value off the grid is rejected"
+  },
+  {
+   "kind": "boundary",
+   "slots": {
+    "step": 5,
+    "value": "10"
+   },
+   "expected": {
+    "kind": "returns",
+    "value": 10
+   },
+   "why": "the upper bound is on the grid"
+  }
+ ]
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

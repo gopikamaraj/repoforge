@@ -1,0 +1,338 @@
+[system]
+You propose ONE small new task for an existing Python library. Engineers will implement it.
+
+Fill the JSON fields:
+- name: a short slug; title: a short title.
+- behaviour: one line saying what the library will do that it does not do today.
+- new_names: the new public names, written as 'click.Name', 'click.mod.Name', 'click.Class.member' or 'click.mod.func(param=)'. Empty if only existing behaviour changes.
+- changed_names: existing public names whose behaviour changes (may be empty).
+- anchors: 1-3 anchor ids, copied exactly from <anchors>, of the code that changes.
+- rule_sketch: 1-3 short sentences, each a precise, testable rule.
+- estimated_changed_lines: a small number (at most 80).
+- tags: copy every value from <brief> exactly.
+
+The idea must be small, useful, NEW (not in the library and not in <existing_tasks>), and must fit <brief>. Use only names listed in <api_facts>; new names must not exist yet. <example> shows the format for a different task.
+
+[user]
+<brief>
+{
+ "task_type": "change",
+ "area": "testing",
+ "rule_kind": "compatibility",
+ "api_surface": "new-parameter",
+ "rule_count": 1,
+ "constraints": [
+  "Task type 'change': an intentional change of existing behaviour, with guard tests that pin what must stay the same (guards pass both before and after the change).",
+  "API surface 'new-parameter': add one new keyword parameter to an existing public class or function.",
+  "Area 'testing': the change lives mainly in ['src/click/testing.py'].",
+  "Exactly 1 numbered rule(s) R1..R1. At least one rule has kind 'compatibility'. Every rule is checkable by a black-box test through the public API.",
+  "The task must be new: no existing public name may be reused for the new API, and it must not duplicate an existing task (listed under existing_tasks).",
+  "A competent engineer can finish it in 30-120 minutes, in fewer than about 150 changed lines.",
+  "No new dependencies, no network, no changes to the repository's existing tests."
+ ]
+}
+</brief>
+
+<anchors>
+### anchor src/click/testing.py::CliRunner.make_env (8 lines)
+```python
+    def make_env(
+        self, overrides: cabc.Mapping[str, str | None] | None = None
+    ) -> cabc.Mapping[str, str | None]:
+        """Returns the environment overrides for invoking a script."""
+        rv = dict(self.env)
+        if overrides:
+            rv.update(overrides)
+        return rv
+```
+
+### anchor src/click/testing.py::CliRunner.isolated_filesystem (57 lines)
+```python
+    @contextlib.contextmanager
+    def isolated_filesystem(
+        self, temp_dir: str | os.PathLike[str] | None = None
+    ) -> cabc.Generator[str]:
+        """A context manager that creates a temporary directory and
+        changes the current working directory to it. This isolates tests
+        that affect the contents of the CWD to prevent them from
+        interfering with each other.
+
+        .. warning::
+            This helper predates Python 3 and modern pytest, and is not thread-safe: it
+            relies on :func:`os.chdir`, which mutates process-global state, and
+            :meth:`invoke` swaps the process-global standard streams too. Parallelize
+            tests with processes (``pytest-xdist``), not threads. Locking the runner was
+            declined: a lock leaves the global-state mutation in place, and serializing
+            thread-unsafe tests is the job of the test framework. A ``set_filesystem()``
+            API was declined as unneeded: pytest's ``tmp_path`` and
+            ``monkeypatch.chdir()`` cover that case.
+
+        :param temp_dir: Create the temporary directory under this
+            directory. If given, the created directory is not removed
+            when exiting.
+
+        .. deprecated:: 8.5.0
+            Will be removed in Click 9.0. Use
+            :class:`tempfile.TemporaryDirectory` or pytest's
+            ``tmp_path`` fixture with absolute paths instead.
+
+        .. versionchanged:: 8.0
+            Added the ``temp_dir`` parameter.
+        """
+        import warnings
+
+        warnings.warn(
+            "'isolated_filesystem' is deprecated and will be removed in Click"
+            " 9.0. Use 'tempfile.TemporaryDirectory' or pytest's 'tmp_path'"
+            " fixture with absolute paths instead.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+
+        cwd = os.getcwd()
+        dt = tempfile.mkdtemp(dir=temp_dir)
+        os.chdir(dt)
+
+        try:
+            yield dt
+        finally:
+            os.chdir(cwd)
+
+            if temp_dir is None:
+                import shutil
+
+                try:
+                    shutil.rmtree(dt)
+                except OSError:
+                    pass
+```
+
+### anchor src/click/testing.py::StreamMixer (16 lines)
+```python
+class StreamMixer:
+    """Mixes `<stdout>` and `<stderr>` streams.
+
+    The result is available in the ``output`` attribute.
+
+    .. versionadded:: 8.2
+    """
+
+    output: io.BytesIO
+    stdout: BytesIOCopy
+    stderr: BytesIOCopy
+
+    def __init__(self) -> None:
+        self.output = io.BytesIO()
+        self.stdout = BytesIOCopy(copy_to=self.output)
+        self.stderr = BytesIOCopy(copy_to=self.output)
+```
+
+### anchor src/click/testing.py::Result (84 lines)
+```python
+class Result:
+    """Holds the captured result of an invoked CLI script.
+
+    :param runner: The runner that created the result
+    :param stdout_bytes: The standard output as bytes.
+    :param stderr_bytes: The standard error as bytes.
+    :param output_bytes: A mix of ``stdout_bytes`` and ``stderr_bytes``, as the
+        user would see  it in its terminal.
+    :param return_value: The value returned from the invoked command.
+    :param exit_code: The exit code as integer.
+    :param exception: The exception that happened if one did.
+    :param exc_info: Exception information (exception type, exception instance,
+        traceback type).
+
+    .. versionchanged:: 8.2
+        ``stderr_bytes`` no longer optional, ``output_bytes`` introduced and
+        ``mix_stderr`` has been removed.
+
+    .. versionadded:: 8.0
+        Added ``return_value``.
+    """
+
+    runner: CliRunner
+    stdout_bytes: bytes
+    stderr_bytes: bytes
+    output_bytes: bytes
+    return_value: t.Any
+    exit_code: int
+    exception: BaseException | None
+    exc_info: ExceptionInfo | None
+
+    def __init__(
+        self,
+        runner: CliRunner,
+        stdout_bytes: bytes,
+        stderr_bytes: bytes,
+        output_bytes: bytes,
+        return_value: t.Any,
+        exit_code: int,
+        exception: BaseException | None,
+        exc_info: ExceptionInfo | None = None,
+    ) -> None:
+        self.runner = runner
+        self.stdout_bytes = stdout_bytes
+        self.stderr_bytes = stderr_bytes
+        self.output_bytes = output_bytes
+        self.return_value = return_value
+        self.exit_code = exit_code
+        self.exception = exception
+        self.exc_info = exc_info
+
+    @property
+    def output(self) -> str:
+        """The terminal output as unicode string, as the user would see it.
+
+        .. versionchanged:: 8.2
+            No longer a proxy for ``self.stdout``. Now has its own independent stream
+            that is mixing `<stdout>` and `<stderr>`, in the order they were written.
+        """
+        return self.output_bytes.decode(self.runner.charset, "replace").replace(
+            "\r\n", "\n"
+        )
+
+    @property
+    def stdout(self) -> str:
+        """The standard output as unicode string."""
+        return self.stdout_bytes.decode(self.runner.charset, "replace").replace(
+            "\r\n", "\n"
+        )
+
+    @property
+    def stderr(self) -> str:
+        """The standard error as unicode string.
+
+        .. versionchanged:: 8.2
+            No longer raise an exception, always returns the `<stderr>` string.
+        """
+        return self.stderr_bytes.decode(self.runner.charset, "replace").replace(
+            "\r\n", "\n"
+        )
+
+    def __repr__(self) -> str:
+        exc_str = repr(self.exception) if self.exception else "okay"
+        return f"<{type(self).__name__} {exc_str}>"
+```
+
+### anchor src/click/testing.py::EchoingStdin (36 lines)
+```python
+class EchoingStdin:
+    _input: t.BinaryIO
+    _output: t.BinaryIO
+    _paused: bool
+
+    def __init__(self, input: t.BinaryIO, output: t.BinaryIO) -> None:
+        self._input = input
+        self._output = output
+        self._paused = False
+
+    def __getattr__(self, x: str) -> t.Any:
+        return getattr(self._input, x)
+
+    def _echo(self, rv: bytes) -> bytes:
+        if not self._paused:
+            self._output.write(rv)
+
+        return rv
+
+    def read(self, n: int = -1) -> bytes:
+        return self._echo(self._input.read(n))
+
+    def read1(self, n: int = -1) -> bytes:
+        return self._echo(self._input.read1(n))  # type: ignore
+
+    def readline(self, n: int = -1) -> bytes:
+        return self._echo(self._input.readline(n))
+
+    def readlines(self) -> list[bytes]:
+        return [self._echo(x) for x in self._input.readlines()]
+
+    def __iter__(self) -> cabc.Iterator[bytes]:
+        return iter(self._echo(x) for x in self._input)
+
+    def __repr__(self) -> str:
+        return repr(self._input)
+```
+</anchors>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.testing`: BytesIOCopy, CliRunner, EchoingStdin, ExceptionInfo, Result, StreamMixer, make_input_stream.
+NOT importable from `click` top level: BytesIOCopy (use click.testing.BytesIOCopy), CliRunner (use click.testing.CliRunner), EchoingStdin (use click.testing.EchoingStdin), ExceptionInfo (use click.testing.ExceptionInfo), Result (use click.testing.Result), StreamMixer (use click.testing.StreamMixer), make_input_stream (use click.testing.make_input_stream).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<existing_tasks>
+[
+ {
+  "id": "conflicts-with",
+  "title": "Add mutually exclusive options to click (conflicts_with)"
+ },
+ {
+  "id": "duration",
+  "title": "Add a click.Duration parameter type (1h30m -> timedelta)"
+ },
+ {
+  "id": "envvar-error-hint",
+  "title": "Fix: error messages omit the env var derived from auto_envvar_prefix"
+ },
+ {
+  "id": "format-help-list",
+  "title": "Add click.format_help_list for bulleted lists"
+ },
+ {
+  "id": "format-test-result",
+  "title": "Add format_result helper in click.testing for test diagnostics"
+ },
+ {
+  "id": "missing-prerequisite-error",
+  "title": "Add click.MissingPrerequisite exception for cross-parameter dependency validation"
+ },
+ {
+  "id": "pass-meta-key-factory",
+  "title": "Let pass_meta_key create and store a missing meta value via meta_factory"
+ },
+ {
+  "id": "invoke-parameter-source",
+  "title": "Fix: get_parameter_source returns None after ctx.invoke / ctx.forward (add ParameterSource.INVOKE)"
+ },
+ {
+  "id": "metavar-ellipsis",
+  "title": "Mark repeatable options (multiple=True) with ... in help output"
+ }
+]
+</existing_tasks>
+
+<example>
+{
+ "name": "range-step",
+ "title": "Add a step to click.Range",
+ "behaviour": "Range(min, max, step=n) accepts only values min, min+n, min+2n, ...",
+ "new_names": [
+  "click.types.Range(step=)"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/types.py::Range"
+ ],
+ "rule_sketch": [
+  "values not on the step grid fail with BadParameter"
+ ],
+ "estimated_changed_lines": 20,
+ "tags": {
+  "task_type": "feature",
+  "area": "types",
+  "rule_kind": "boundary",
+  "api_surface": "new-parameter",
+  "rule_count": 1
+ }
+}
+</example>
+
+<error>
+Your previous answer was rejected by automatic checks. Fix exactly these problems and answer again:
+- 'echo' appears in upstream history after the pin: the real project already did this; choose a different idea
+</error>
+
+Answer with one JSON object that matches the response schema. Nothing else.

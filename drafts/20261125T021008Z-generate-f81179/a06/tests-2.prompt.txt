@@ -1,0 +1,121 @@
+[system]
+You write black-box pytest tests for a feature contract in a Python repository. You see only the contract,
+not any implementation. Write ONE complete test module.
+
+Requirements:
+- Import only pytest, the standard library and the package under test, and use only its PUBLIC API.
+- The new API does not exist yet when the tests are first run. Never import a NEW name at module level
+  ('from pkg import new_thing' makes the whole module fail to import); write 'import pkg' and use
+  pkg.new_thing inside each test, so each test fails on its own.
+- Copy the `rule` function from <harness> into the module after the imports (do not import it from
+  anywhere; there is no harness module), then decorate EVERY test with
+  @rule("<rule id>", "<case kind>") (one or more), using the rule ids and kinds from <required_cases>.
+  Every required (rule, kind) pair must be covered by at least one test. Guard tests use @rule("*", "guard")
+  and check existing behaviour that must NOT change; they must pass before and after the change.
+- Each test asserts exact values or exact messages from the contract. No test may pass when the feature is
+  missing, except guard tests.
+- Guard tests may only rely on existing behaviour you can be sure of from <public_api> (signatures and
+  docstrings at the current version). Keep them simple: the existing API called WITHOUT the new feature
+  behaves as before. If you are not sure what the current output is, compare two calls instead of
+  hard-coding an exact string.
+- Prefer many small tests (10-25) with descriptive names. Plain functions only, no classes.
+- Deterministic: no network, no sleeping, no randomness, no files outside tmp_path.
+- If a CLI is involved, use the package's own test runner.
+- Only assert what the contract states. If the contract does not fix a detail, do not test it.
+
+Notes for this repository:
+- Drive commands with click.testing.CliRunner().invoke(cli, [args]).
+- A command's return value is NOT printed; a command must call click.echo(...) to produce output.
+- With CliRunner, a click.ClickException (or subclass) sets exit_code 1 (UsageError/BadParameter: 2) and its message appears in result.output; any other exception is caught and stored in result.exception with exit_code 1, and its message is NOT in result.output.
+- Prefer calling public functions and methods directly where the contract allows it.
+
+[user]
+<contract>
+{
+ "title": "Parse string arguments in CliRunner.invoke with comment stripping enabled",
+ "task_type": "change",
+ "instruction": "# Parse string arguments in CliRunner.invoke with comment stripping enabled\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\nWhen testing CLI commands with `CliRunner.invoke`, it is often desirable to format long command strings across multiple lines with inline comments explaining each flag (for instance in documentation examples or complex integration test suites). Previously, `CliRunner.invoke` split string arguments using `shlex.split(args)` with the default `comments=False`, causing unquoted `#` characters and all subsequent comment text to be passed to the command as literal positional arguments and resulting in unexpected argument errors. Enabling comment parsing (`comments=True`) ensures that unquoted `#` characters and any trailing text up to the end of the line are ignored as comments, while `#` inside quotes remains preserved as literal argument values.\n\n```python\nrunner = CliRunner()\nresult = runner.invoke(cli, \"\"\"\n    --batch-size 64  # process in small batches\n    --tag '#release' # preserve quoted hash\n    input.txt        # target file\n\"\"\")\n```\n\n## Public API\n\nIn `click.testing.CliRunner.invoke`:\n\n```python\ndef invoke(\n    self,\n    cli: Command,\n    args: str | cabc.Sequence[str] | None = None,\n    input: str | bytes | t.IO[t.Any] | None = None,\n    env: cabc.Mapping[str, str | None] | None = None,\n    catch_exceptions: bool | None = None,\n    color: bool = False,\n    **extra: t.Any,\n) -> Result:\n    ...\n```\n\nWhen `args` is a `str`, argument parsing now tokenizes the string with comment stripping enabled (`shlex.split(args, comments=True)`).\n\n## Rules\n\n- **R1.** When `args` is passed as a `str` to `CliRunner.invoke(cli, args=...)`, it must be tokenized using `shlex.split(args, comments=True)` so that any unquoted `#` character and the remainder of its line (up to a newline character `\\n` or the end of the string) are stripped as comments, while `#` enclosed in single (`'`) or double (`\"`) quotes is retained as literal content within the token.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "parsing",
+   "text": "When `args` is passed as a `str` to `CliRunner.invoke(cli, args=...)`, it must be tokenized using `shlex.split(args, comments=True)` so that any unquoted `#` character and the remainder of its line (up to a newline character `\\n` or the end of the string) are stripped as comments, while `#` enclosed in single (`'`) or double (`\"`) quotes is retained as literal content within the token."
+  }
+ ],
+ "api_sketch": "In `click.testing.CliRunner.invoke`:\n\n```python\ndef invoke(\n    self,\n    cli: Command,\n    args: str | cabc.Sequence[str] | None = None,\n    input: str | bytes | t.IO[t.Any] | None = None,\n    env: cabc.Mapping[str, str | None] | None = None,\n    catch_exceptions: bool | None = None,\n    color: bool = False,\n    **extra: t.Any,\n) -> Result:\n    ...\n```\n\nWhen `args` is a `str`, argument parsing now tokenizes the string with comment stripping enabled (`shlex.split(args, comments=True)`)."
+}
+</contract>
+
+<required_cases>
+[
+ {
+  "rule": "R1",
+  "kind": "normal"
+ },
+ {
+  "rule": "R1",
+  "kind": "boundary"
+ },
+ {
+  "rule": "R1",
+  "kind": "invalid"
+ },
+ {
+  "rule": "*",
+  "kind": "guard"
+ }
+]
+</required_cases>
+
+<public_api>
+Area `testing`: files ['src/click/testing.py']
+
+## module click.testing (src/click/testing.py)
+class EchoingStdin: 
+    def __init__(self, input: t.BinaryIO, output: t.BinaryIO) -> None
+    def read(self, n: int=-1) -> bytes
+    def read1(self, n: int=-1) -> bytes
+    def readline(self, n: int=-1) -> bytes
+    def readlines(self) -> list[bytes]
+class BytesIOCopy(io.BytesIO): Patch ``io.BytesIO`` to let the written stream be copied to another.
+    def __init__(self, copy_to: io.BytesIO) -> None
+    def flush(self) -> None
+    def write(self, b: ReadableBuffer) -> int
+class StreamMixer: Mixes `<stdout>` and `<stderr>` streams.
+    def __init__(self) -> None
+class Result: Holds the captured result of an invoked CLI script.
+    def __init__(self, runner: CliRunner, stdout_bytes: bytes, stderr_bytes: bytes, output_bytes: bytes, return_value: t.Any, exit_code: int, exception: BaseException | None, exc_info: ExceptionInfo | None=None) -> None
+    def output(self) -> str  # The terminal output as unicode string, as the user would see it.
+    def stdout(self) -> str  # The standard output as unicode string.
+    def stderr(self) -> str  # The standard error as unicode string.
+class CliRunner: The CLI runner provides functionality to invoke a Click command line script for unittesting purposes in a isolated environment.  This only works in single-threaded systems without any concurrency as it changes the global interpreter state.
+    def __init__(self, charset: str='utf-8', env: cabc.Mapping[str, str | None] | None=None, echo_stdin: bool=False, catch_exceptions: bool=True, capture: CaptureMode='sys') -> None
+    def get_default_prog_name(self, cli: Command) -> str  # Given a command object it will return the default program name for it.  The default is the `name` at
+    def make_env(self, overrides: cabc.Mapping[str, str | None] | None=None) -> cabc.Mapping[str, str | None]  # Returns the environment overrides for invoking a script.
+    def isolation(self, input: str | bytes | t.IO[t.Any] | None=None, env: cabc.Mapping[str, str | None] | None=None, color: bool=False) -> cabc.Generator[tuple[io.BytesIO, io.BytesIO, io.BytesIO]]  # A context manager that sets up the isolation for invoking of a command line tool.  This sets up `<st
+    def invoke(self, cli: Command, args: str | cabc.Sequence[str] | None=None, input: str | bytes | t.IO[t.Any] | None=None, env: cabc.Mapping[str, str | None] | None=None, catch_exceptions: bool | None=None, color: bool=False, **extra: t.Any) -> Result  # Invokes a command in an isolated environment.  The arguments are forwarded directly to the command l
+    def isolated_filesystem(self, temp_dir: str | os.PathLike[str] | None=None) -> cabc.Generator[str]  # A context manager that creates a temporary directory and changes the current working directory to it
+def make_input_stream(input: str | bytes | t.IO[t.Any] | None, charset: str) -> t.BinaryIO
+
+Existing test files covering these modules: ['tests/test_context.py', 'tests/test_options.py', 'tests/test_stream_lifecycle.py', 'tests/test_testing.py']
+Names exported by the package: Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text
+</public_api>
+
+<harness>
+def rule(rule_id, kind):
+    """RepoForge coverage tag: the contract rule and case kind this test pins (checked statically)."""
+
+    def tag(fn):
+        fn.repoforge_rules = getattr(fn, "repoforge_rules", ()) + ((rule_id, kind),)
+        return fn
+
+    return tag
+
+</harness>
+
+<feedback>
+Your previous answer was rejected by automatic checks. Fix every problem:
+- on the unchanged repository (feature missing) these tests fail with an error that is neither an assertion nor a missing name/keyword (they should fail cleanly): test_invalid_unterminated_quote_catch_exceptions_true: ValueError: No closing quotation
+</feedback>
+
+Answer with one JSON object matching the response schema. No prose outside it.

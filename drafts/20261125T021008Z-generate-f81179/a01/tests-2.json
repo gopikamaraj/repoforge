@@ -1,0 +1,56 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "feedback",
+    "harness",
+    "public_api",
+    "required_cases"
+  ],
+  "attempt_id": "a01",
+  "backend": "gemini",
+  "chain": [
+    "gemini",
+    "ollama"
+  ],
+  "cost_basis": "estimated from tokens at $0.75/$3.75 per Mtok in/out (https://ai.google.dev/gemini-api/docs/pricing (redirects to aistudio.google.com/docs/pricing), read 2026-11-25: Standard paid tier, valid through 2026-12-31 (1.50/7.50 from 2027-01-01); output includes thinking tokens)",
+  "cost_usd": 0.020867,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "12d3db4250f6952c895bac0d42d57ba5e977d857bc745118416a23300c5f1048",
+    "feedback": "14caba5a31c042c4a1c025dfa1264176496ad786d17ea692d06b07bd3264301f",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "public_api": "72c0ca39594027abf07df6be772d54a21afa982866a09cd86cee644e30ea6e2c",
+    "required_cases": "fa96c41392f58c96e879cdd7aa892a1befa3824b9c0fe973404abad9a44e2760"
+  },
+  "meta": {
+    "finish_reason": "STOP",
+    "thoughts_tokens": 2307
+  },
+  "model_digest": null,
+  "model_reported": "gemini-3.8-flash",
+  "model_requested": "gemini-3.8-flash",
+  "n": 2,
+  "options": {
+    "maxOutputTokens": 36000,
+    "responseMimeType": "application/json",
+    "seed": 2,
+    "temperature": 0
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": true,
+  "prompt_file": "tests-2.prompt.txt",
+  "prompt_sha256": "3534feabbeb2e2a196207413b9c5d133c8c8685e22e6339668b38a738fde3df1",
+  "raw_response": "{\n  \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n\\n    return tag\\n\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef():\\n    pass\\n\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_guard_option_without_split_delimiter():\\n    captured = {}\\n\\n    @click.command()\\n    @click.option(\\\"--item\\\")\\n    def cmd(item):\\n        captured[\\\"item\\\"] = item\\n\\n    runner = CliRunner()\\n    res = runner.invoke(cmd, [\\\"--item\\\", \\\"foo,bar\\\"])\\n    assert res.exit_code == 0\\n    assert captured[\\\"item\\\"] == \\\"foo,bar\\\"\\n\\n    res_omitted = runner.invoke(cmd, [])\\n    assert res_omitted.exit_code == 0\\n    assert captured[\\\"item\\\"] is None\\n\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_guard_multiple_without_split_delimiter():\\n    captured = {}\\n\\n    @click.command()\\n    @click.option(\\\"--item\\\", multiple=True)\\n    def cmd(item):\\n        captured[\\\"item\\\"] = item\\n\\n    runner = CliRunner()\\n    res = runner.invoke(cmd, [\\\"--item\\\", \\\"a\\\", \\\"--item\\\", \\\"b\\\"])\\n    assert res.exit_code == 0\\n    assert captured[\\\"item\\\"] == (\\\"a\\\", \\\"b\\\")\\n\\n    res_omitted = runner.invoke(cmd, [])\\n    assert res_omitted.exit_code == 0\\n    assert captured[\\\"item\\\"] == ()\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_r1_normal_split_delimiter_string_values():\\n    captured = {}\\n\\n    @click.command()\\n    @click.option(\\\"--tags\\\", split_delimiter=\\\",\\\")\\n    def cmd(tags):\\n        captured[\\\"tags\\\"] = tags\\n\\n    runner = CliRunner()\\n    res = runner.invoke(cmd, [\\\"--tags\\\", \\\"frontend,backend,devops\\\"])\\n    assert res.exit_code == 0\\n    assert captured[\\\"tags\\\"] == (\\\"frontend\\\", \\\"backend\\\", \\\"devops\\\")\\n    assert isinstance(captured[\\\"tags\\\"], tuple)\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_r1_normal_split_delimiter_typed_conversion():\\n    captured = {}\\n\\n    @click.command()\\n    @click.option(\\\"--ports\\\", split_delimiter=\\\":\\\", type=int)\\n    def cmd(ports):\\n        captured[\\\"ports\\\"] = ports\\n\\n    runner = CliRunner()\\n    res = runner.invoke(cmd, [\\\"--ports\\\", \\\"80:443:8080\\\"])\\n    assert res.exit_code == 0\\n    assert captured[\\\"ports\\\"] == (80, 443, 8080)\\n    assert isinstance(captured[\\\"ports\\\"], tuple)\\n    for p in captured[\\\"ports\\\"]:\\n        assert isinstance(p, int)\\n\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_r1_boundary_omitted_returns_none():\\n    captured = {}\\n\\n    @click.command()\\n    @click.option(\\\"--tags\\\", split_delimiter=\\\",\\\")\\n    def cmd(tags):\\n        captured[\\\"tags\\\"] = tags\\n\\n    runner = CliRunner()\\n    res = runner.invoke(cmd, [])\\n    assert res.exit_code == 0\\n    assert captured[\\\"tags\\\"] is None\\n\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_r1_boundary_single_element_without_delimiter():\\n    captured = {}\\n\\n    @click.command()\\n    @click.option(\\\"--tags\\\", split_delimiter=\\\",\\\")\\n    def cmd(tags):\\n        captured[\\\"tags\\\"] = tags\\n\\n    runner = CliRunner()\\n    res = runner.invoke(cmd, [\\\"--tags\\\", \\\"single\\\"])\\n    assert res.exit_code == 0\\n    assert captured[\\\"tags\\\"] == (\\\"single\\\",)\\n    assert isinstance(captured[\\\"tags\\\"], tuple)\\n\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_r1_boundary_multi_char_delimiter():\\n    captured = {}\\n\\n    @click.command()\\n    @click.option(\\\"--data\\\", split_delimiter=\\\":::\\\")\\n    def cmd(data):\\n        captured[\\\"data\\\"] = data\\n\\n    runner = CliRunner()\\n    res = runner.invoke(cmd, [\\\"--data\\\", \\\"alpha:::beta:::gamma\\\"])\\n    assert res.exit_code == 0\\n    assert captured[\\\"data\\\"] == (\\\"alpha\\\", \\\"beta\\\", \\\"gamma\\\")\\n    assert isinstance(captured[\\\"data\\\"], tuple)\\n\\n\\n@rule(\\\"R1\\\", \\\"invalid\\\")\\ndef test_r1_invalid_type_conversion_fails():\\n    captured = {}\\n\\n    @click.command()\\n    @click.option(\\\"--ports\\\", split_delimiter=\\\":\\\", type=int)\\n    def cmd(ports):\\n        captured[\\\"ports\\\"] = ports\\n\\n    runner = CliRunner()\\n    res = runner.invoke(cmd, [\\\"--ports\\\", \\\"80:invalid:8080\\\"])\\n    assert res.exit_code != 0\\n    assert \\\"ports\\\" not in captured\\n\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_r1_interaction_string_default_split():\\n    captured = {}\\n\\n    @click.command()\\n    @click.option(\\\"--tags\\\", split_delimiter=\\\",\\\", default=\\\"web,api\\\")\\n    def cmd(tags):\\n        captured[\\\"tags\\\"] = tags\\n\\n    runner = CliRunner()\\n    res = runner.invoke(cmd, [])\\n    assert res.exit_code == 0\\n    assert captured[\\\"tags\\\"] == (\\\"web\\\", \\\"api\\\")\\n    assert isinstance(captured[\\\"tags\\\"], tuple)\\n\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_r1_interaction_string_default_split_typed():\\n    captured = {}\\n\\n    @click.command()\\n    @click.option(\\\"--ports\\\", split_delimiter=\\\":\\\", default=\\\"80:443\\\", type=int)\\n    def cmd(ports):\\n        captured[\\\"ports\\\"] = ports\\n\\n    runner = CliRunner()\\n    res = runner.invoke(cmd, [])\\n    assert res.exit_code == 0\\n    assert captured[\\\"ports\\\"] == (80, 443)\\n    assert isinstance(captured[\\\"ports\\\"], tuple)\\n\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_r2_normal_multiple_merged_flat_tuple():\\n    captured = {}\\n\\n    @click.command()\\n    @click.option(\\\"--tags\\\", split_delimiter=\\\",\\\", multiple=True)\\n    def cmd(tags):\\n        captured[\\\"tags\\\"] = tags\\n\\n    runner = CliRunner()\\n    res = runner.invoke(cmd, [\\\"--tags\\\", \\\"web,api\\\", \\\"--tags\\\", \\\"db\\\"])\\n    assert res.exit_code == 0\\n    assert captured[\\\"tags\\\"] == (\\\"web\\\", \\\"api\\\", \\\"db\\\")\\n    assert isinstance(captured[\\\"tags\\\"], tuple)\\n\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_r2_normal_multiple_typed_flat_tuple():\\n    captured = {}\\n\\n    @click.command()\\n    @click.option(\\\"--ports\\\", split_delimiter=\\\":\\\", type=int, multiple=True)\\n    def cmd(ports):\\n        captured[\\\"ports\\\"] = ports\\n\\n    runner = CliRunner()\\n    res = runner.invoke(cmd, [\\\"--ports\\\", \\\"80:443\\\", \\\"--ports\\\", \\\"8080:8443\\\"])\\n    assert res.exit_code == 0\\n    assert captured[\\\"ports\\\"] == (80, 443, 8080, 8443)\\n    assert isinstance(captured[\\\"ports\\\"], tuple)\\n    for p in captured[\\\"ports\\\"]:\\n        assert isinstance(p, int)\\n\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_r2_boundary_omitted_returns_empty_tuple():\\n    captured = {}\\n\\n    @click.command()\\n    @click.option(\\\"--tags\\\", split_delimiter=\\\",\\\", multiple=True)\\n    def cmd(tags):\\n        captured[\\\"tags\\\"] = tags\\n\\n    runner = CliRunner()\\n    res = runner.invoke(cmd, [])\\n    assert res.exit_code == 0\\n    assert captured[\\\"tags\\\"] == ()\\n    assert isinstance(captured[\\\"tags\\\"], tuple)\\n\\n\\n@rule(\\\"R2\\\", \\\"invalid\\\")\\ndef test_r2_invalid_conversion_in_multiple():\\n    captured = {}\\n\\n    @click.command()\\n    @click.option(\\\"--ports\\\", split_delimiter=\\\":\\\", type=int, multiple=True)\\n    def cmd(ports):\\n        captured[\\\"ports\\\"] = ports\\n\\n    runner = CliRunner()\\n    res = runner.invoke(cmd, [\\\"--ports\\\", \\\"80:443\\\", \\\"--ports\\\", \\\"notanumber:9000\\\"])\\n    assert res.exit_code != 0\\n    assert \\\"ports\\\" not in captured\\n\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_r2_interaction_single_and_delimited_interleaved():\\n    captured = {}\\n\\n    @click.command()\\n    @click.option(\\\"--tags\\\", split_delimiter=\\\",\\\", multiple=True)\\n    def cmd(tags):\\n        captured[\\\"tags\\\"] = tags\\n\\n    runner = CliRunner()\\n    res = runner.invoke(cmd, [\\\"--tags\\\", \\\"a\\\", \\\"--tags\\\", \\\"b,c\\\", \\\"--tags\\\", \\\"d,e,f\\\", \\\"--tags\\\", \\\"g\\\"])\\n    assert res.exit_code == 0\\n    assert captured[\\\"tags\\\"] == (\\\"a\\\", \\\"b\\\", \\\"c\\\", \\\"d\\\", \\\"e\\\", \\\"f\\\", \\\"g\\\")\\n    assert isinstance(captured[\\\"tags\\\"], tuple)\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T021008Z-generate-f81179",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 37.515,
+  "seed": 2,
+  "started_at": "2026-11-25T02:20:59.297573+00:00",
+  "status": "ok",
+  "timeout_s": 300.0,
+  "tokens_in": 3388,
+  "tokens_out": 4887,
+  "try": 1
+}

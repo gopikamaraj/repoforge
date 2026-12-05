@@ -1,0 +1,197 @@
+[system]
+You write black-box pytest tests for a feature contract in a Python repository. You see only the contract,
+not any implementation. Write ONE complete test module.
+
+Requirements:
+- Import only pytest, the standard library and the package under test, and use only its PUBLIC API.
+- The new API does not exist yet when the tests are first run. Never import a NEW name at module level
+  ('from pkg import new_thing' makes the whole module fail to import); write 'import pkg' and use
+  pkg.new_thing inside each test, so each test fails on its own.
+- Copy the `rule` function from <harness> into the module after the imports (do not import it from
+  anywhere; there is no harness module), then decorate EVERY test with
+  @rule("<rule id>", "<case kind>") (one or more), using the rule ids and kinds from <required_cases>.
+  Every required (rule, kind) pair must be covered by at least one test. Guard tests use @rule("*", "guard")
+  and check existing behaviour that must NOT change; they must pass before and after the change.
+- Each test asserts exact values or exact messages from the contract. No test may pass when the feature is
+  missing, except guard tests.
+- Guard tests may only rely on existing behaviour you can be sure of from <public_api> (signatures and
+  docstrings at the current version). Keep them simple: the existing API called WITHOUT the new feature
+  behaves as before. If you are not sure what the current output is, compare two calls instead of
+  hard-coding an exact string.
+- Prefer many small tests (10-25) with descriptive names. Plain functions only, no classes.
+- Deterministic: no network, no sleeping, no randomness, no files outside tmp_path.
+- If a CLI is involved, use the package's own test runner.
+- Only assert what the contract states. If the contract does not fix a detail, do not test it.
+- <style_examples> (if given) are existing tests of this repository, to show its idioms. They run with the
+  repository's own fixtures, which your module does NOT have: build everything you need inside each test
+  (pytest's built-in fixtures such as tmp_path and monkeypatch are fine).
+
+Notes for this repository:
+- Drive commands with click.testing.CliRunner().invoke(cli, [args]).
+- A command's return value is NOT printed; a command must call click.echo(...) to produce output.
+- With CliRunner, a click.ClickException (or subclass) sets exit_code 1 (UsageError/BadParameter: 2) and its message appears in result.output; any other exception is caught and stored in result.exception with exit_code 1, and its message is NOT in result.output.
+- Prefer calling public functions and methods directly where the contract allows it.
+
+[user]
+<contract>
+{
+ "title": "Add prefix filtering to shell completion",
+ "task_type": "change",
+ "instruction": "# Add prefix filtering to shell completion\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\nAdd a way to filter completion items based on the current incomplete string to improve the relevance of suggestions in shells like Bash or Zsh. Currently, `shell_complete` provides all possible completions, but it doesn't allow the completion logic to know what the user has already started typing to filter the results before they are sent to the shell.\n\n## Required behaviour\n\nWe need to update the `shell_complete` function to allow the completion logic to receive the current `incomplete` string. This string represents the characters typed after the last argument.\n\n1. **New parameter in `shell_complete`.** The function `click.shell_complete` must accept a new keyword parameter `incomplete_prefix` of type `str`. This parameter defaults to an empty string `\"\"`.\n2. **Filtering logic.** The `incomplete_prefix` must be passed down to the underlying `ShellComplete.get_completions` method. The implementation of `get_completions` (and subsequently the logic that generates `CompletionItem`s) must use this prefix to filter the returned list. A `CompletionItem` should only be included in the final output if its `value` starts with the `incomplete_prefix` (case-sensitive).\n\n## Rules\n\n1. **Prefix matching.** If `incomplete_prefix` is set to `\"foo\"`, only `CompletionItem`s where `item.value.startswith(\"foo\")` is `True` are returned. If `incomplete_prefix` is an empty string, all items are returned.\n2. **Parsing and error handling.** If `shell_complete` is called with an `incomplete_prefix` that is not a string, it must raise a `TypeError` with the message: `incomplete_prefix must be a string`.\n\n## Constraints\n\n- Existing calls to `shell_complete` without the `incomplete_prefix` parameter must continue to work exactly as before (effectively passing an empty string).\n- The filtering must be case-sensitive.\n- Do not change the signature of `ShellComplete.get_completions` or `CompletionItem`.\n\n## Public API\n\nclick.shell_complete(cli, ctx_args, prog_name, complete_var, instruction, incomplete_prefix='')\n\n## Rules\n\n- **R1.** If `shell_complete` is called with `incomplete_prefix` as a non-string type, it raises `TypeError` with the message `incomplete_prefix must be a string`.\n- **R2.** The list of `CompletionItem`s returned by `shell_complete` must only contain items where `item.value.startswith(incomplete_prefix)` is true.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "parsing",
+   "text": "If `shell_complete` is called with `incomplete_prefix` as a non-string type, it raises `TypeError` with the message `incomplete_prefix must be a string`."
+  },
+  {
+   "id": "R2",
+   "kind": "output-format",
+   "text": "The list of `CompletionItem`s returned by `shell_complete` must only contain items where `item.value.startswith(incomplete_prefix)` is true."
+  }
+ ],
+ "api_sketch": "click.shell_complete(cli, ctx_args, prog_name, complete_var, instruction, incomplete_prefix='')"
+}
+</contract>
+
+<required_cases>
+[
+ {
+  "rule": "R1",
+  "kind": "normal"
+ },
+ {
+  "rule": "R1",
+  "kind": "boundary"
+ },
+ {
+  "rule": "R1",
+  "kind": "invalid"
+ },
+ {
+  "rule": "R2",
+  "kind": "normal"
+ },
+ {
+  "rule": "R2",
+  "kind": "boundary"
+ },
+ {
+  "rule": "R1",
+  "kind": "interaction"
+ },
+ {
+  "rule": "R2",
+  "kind": "interaction"
+ },
+ {
+  "rule": "*",
+  "kind": "guard"
+ }
+]
+</required_cases>
+
+<public_api>
+Area `shell-completion`: files ['src/click/shell_completion.py']
+
+## module click.shell_completion (src/click/shell_completion.py)
+class CompletionItem(t.Generic[_ValueT_co]): Represents a completion value and metadata about the value. The default metadata is ``type`` to indicate special shell handling, and ``help`` if a shell supports showing a help string next to the value.
+    def __init__(self, value: _ValueT_co, type: str='plain', help: str | None=None, **kwargs: t.Any) -> None
+class ShellComplete: Base class for providing shell completion support. A subclass for a given shell will override attributes and methods to implement the completion instructions (``source`` and ``complete``).
+    def __init__(self, cli: Command, ctx_args: cabc.MutableMapping[str, t.Any], prog_name: str, complete_var: str) -> None
+    def func_name(self) -> str  # The name of the shell function defined by the completion script.
+    def source_vars(self) -> _SourceVarsDict  # Vars for formatting :attr:`source_template`.
+    def source(self) -> str  # Produce the shell script that defines the completion function. By default this ``%``-style formats :
+    def get_completion_args(self) -> tuple[list[str], str]  # Use the env vars defined by the shell script to return a tuple of ``args, incomplete``. This must be
+    def get_completions(self, args: list[str], incomplete: str) -> list[CompletionItem[str]]  # Determine the context and last complete command or parameter from the complete args. Call that objec
+    def format_completion(self, item: CompletionItem[str]) -> str  # Format a completion item into the form recognized by the shell script. This must be implemented by s
+    def complete(self) -> str  # Produce the completion data to send back to the shell.
+class BashComplete(ShellComplete): Shell completion for Bash.
+    def source(self) -> str
+    def get_completion_args(self) -> tuple[list[str], str]
+    def format_completion(self, item: CompletionItem[t.Any]) -> str
+class ZshComplete(ShellComplete): Shell completion for Zsh.
+    def get_completion_args(self) -> tuple[list[str], str]
+    def format_completion(self, item: CompletionItem[str]) -> str
+class FishComplete(ShellComplete): Shell completion for Fish.
+    def get_completion_args(self) -> tuple[list[str], str]
+    def format_completion(self, item: CompletionItem[str]) -> str  # .. versionchanged:: 8.4.2     Escape newlines and replace tabs with spaces in the help text to     f
+class PowerShellComplete(ShellComplete): Shell completion for PowerShell (Windows PowerShell 5.1+ and pwsh 7+).
+    def get_completion_args(self) -> tuple[list[str], str]
+    def format_completion(self, item: CompletionItem[str]) -> str
+def shell_complete(cli: Command, ctx_args: cabc.MutableMapping[str, t.Any], prog_name: str, complete_var: str, instruction: str) -> t.Literal[0, 1]  # Perform shell completion for the given CLI program.
+def add_completion_class(cls: type[_ShellCompleteT], name: str | None=None) -> type[_ShellCompleteT]  # Register a :class:`ShellComplete` subclass under the given name. The name will be provided by the co
+def get_completion_class(shell: str) -> type[ShellComplete] | None  # Look up a registered :class:`ShellComplete` subclass by the name provided by the completion instruct
+def split_arg_string(string: str) -> list[str]  # Split an argument string as with :func:`shlex.split`, but don't fail if the string is incomplete. Ig
+
+Existing test files covering these modules: ['tests/test_deprecations.py', 'tests/test_parser.py', 'tests/test_shell_completion.py']
+Names exported by the package: Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text
+</public_api>
+
+<style_examples>
+# from tests/test_shell_completion.py
+def test_completion_item_data():
+    c = CompletionItem("test", a=1)
+    assert c.a == 1
+    assert c.b is None
+
+# from tests/test_shell_completion.py
+def test_source_uses_lf_line_endings(monkeypatch):
+    stdout = io.BytesIO()
+    stream = io.TextIOWrapper(stdout, encoding="utf-8", newline="\r\n")
+    monkeypatch.setattr("click.utils._default_text_stdout", lambda: stream)
+
+    cli = Group("cli", commands=[Command("a"), Command("b")])
+    assert shell_complete(cli, {}, "cli", "_CLI_COMPLETE", "zsh_source") == 0
+
+    stream.flush()
+    output = stdout.getvalue()
+    assert b"\r\n" not in output
+    assert b"\n" in output
+</style_examples>
+
+<harness>
+def rule(rule_id, kind):
+    """RepoForge coverage tag: the contract rule and case kind this test pins (checked statically)."""
+
+    def tag(fn):
+        fn.repoforge_rules = getattr(fn, "repoforge_rules", ()) + ((rule_id, kind),)
+        return fn
+
+    return tag
+
+</harness>
+
+<feedback>
+Your previous answer was rejected by automatic checks. Fix every problem:
+- guard tests must pass on the unchanged repository but fail there: ['test_shell_complete_existing_behavior']
+test_r2_filtering_logic_case_sensitivity: FAILED (MISSING_API): AttributeError: CompletionItem
+test_r2_filtering_logic_empty_prefix: FAILED (MISSING_API): AttributeError: CompletionItem
+test_r2_filtering_logic_implementation: FAILED (MISSING_API): AttributeError: CompletionItem
+test_r2_filtering_logic_no_match: FAILED (MISSING_API): AttributeError: CompletionItem
+test_shell_complete_existing_behavior: FAILED (MISSING_API): AttributeError: shell_complete. Did you mean: 'shell_completion'?
+test_shell_complete_filtering_empty_prefix: FAILED (MISSING_API): AttributeError: <module 'click' from '/app/src/click/__init__.py'> does not have the attribute 'get_completion_class'
+test_shell_complete_filtering_logic_apple: FAILED (MISSING_API): NameError: name 'unittest' is not defined. Did you forget to import 'unittest'
+test_shell_complete_filtering_works: FAILED (MISSING_API): AttributeError: <module 'click' from '/app/src/click/__init__.py'> does not have the attribute 'shell_complete'
+test_shell_complete_invalid_type_dict: FAILED (MISSING_API): AttributeError: shell_complete. Did you mean: 'shell_completion'?
+test_shell_complete_invalid_type_int: FAILED (MISSING_API): AttributeError: shell_complete. Did you mean: 'shell_completion'?
+test_shell_complete_invalid_type_list: FAILED (MISSING_API): AttributeError: shell_complete. Did you mean: 'shell_completion'?
+test_shell_complete_invalid_type_none: FAILED (MISSING_API): AttributeError: shell_complete. Did you mean: 'shell_completion'?
+
+E       AttributeError: CompletionItem
+E       AttributeError: CompletionItem
+FAILED ::test_shell_complete_existing_behavior - AttributeError: shell_comple...
+FAILED ::test_shell_complete_invalid_type_int - AttributeError: shell_complet...
+FAILED ::test_shell_complete_invalid_type_none - AttributeError: shell_comple...
+FAILED ::test_shell_complete_invalid_type_list - AttributeError: shell_comple...
+FAILED ::test_shell_complete_invalid_type_dict - AttributeError: shell_comple...
+FAILED ::test_shell_complete_filtering_works - AttributeError: <module 'click...
+FAILED ::test_shell_complete_filtering_logic_apple - NameError: name 'unittes...
+FAILED ::test_shell_complete_filtering_empty_prefix - AttributeError: <module...
+FAILED ::test_r2_filtering_logic_implementation - AttributeError: CompletionItem
+FAILED ::test_r2_filtering_logic_empty_prefix - AttributeError: CompletionItem
+FAILED ::test_r2_filtering_logic_case_sensitivity - AttributeError: Completio...
+FAILED ::test_r2_filtering_logic_no_match - AttributeError: CompletionItem
+</feedback>
+
+Answer with one JSON object matching the response schema. No prose outside it.

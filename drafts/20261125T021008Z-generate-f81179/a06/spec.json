@@ -1,0 +1,31 @@
+{
+  "task_id": "runner-comment-parsing",
+  "title": "Parse string arguments in CliRunner.invoke with comment stripping enabled",
+  "description": "Allow shell-style comments starting with unquoted `#` in string arguments passed to `CliRunner.invoke` by enabling comment stripping during argument tokenization.",
+  "goal": "When testing CLI commands with `CliRunner.invoke`, it is often desirable to format long command strings across multiple lines with inline comments explaining each flag (for instance in documentation examples or complex integration test suites). Previously, `CliRunner.invoke` split string arguments using `shlex.split(args)` with the default `comments=False`, causing unquoted `#` characters and all subsequent comment text to be passed to the command as literal positional arguments and resulting in unexpected argument errors. Enabling comment parsing (`comments=True`) ensures that unquoted `#` characters and any trailing text up to the end of the line are ignored as comments, while `#` inside quotes remains preserved as literal argument values.\n\n```python\nrunner = CliRunner()\nresult = runner.invoke(cli, \"\"\"\n    --batch-size 64  # process in small batches\n    --tag '#release' # preserve quoted hash\n    input.txt        # target file\n\"\"\")\n```",
+  "api_sketch": "In `click.testing.CliRunner.invoke`:\n\n```python\ndef invoke(\n    self,\n    cli: Command,\n    args: str | cabc.Sequence[str] | None = None,\n    input: str | bytes | t.IO[t.Any] | None = None,\n    env: cabc.Mapping[str, str | None] | None = None,\n    catch_exceptions: bool | None = None,\n    color: bool = False,\n    **extra: t.Any,\n) -> Result:\n    ...\n```\n\nWhen `args` is a `str`, argument parsing now tokenizes the string with comment stripping enabled (`shlex.split(args, comments=True)`).",
+  "rules": [
+    {
+      "id": "R1",
+      "kind": "parsing",
+      "text": "When `args` is passed as a `str` to `CliRunner.invoke(cli, args=...)`, it must be tokenized using `shlex.split(args, comments=True)` so that any unquoted `#` character and the remainder of its line (up to a newline character `\\n` or the end of the string) are stripped as comments, while `#` enclosed in single (`'`) or double (`\"`) quotes is retained as literal content within the token."
+    }
+  ],
+  "new_public_names": [],
+  "touch_points": [
+    "src/click/testing.py::CliRunner.invoke"
+  ],
+  "guard_note": "Invocations passing `args` as a sequence, or passing string `args` without comments or with quoted `#` characters, continue to tokenize and forward the exact same argument list as before.",
+  "difficulty": "easy",
+  "expert_time_estimate_min": 30,
+  "junior_time_estimate_min": 60,
+  "keywords": [
+    "testing",
+    "clirunner",
+    "invoke",
+    "args",
+    "shlex",
+    "comments",
+    "parsing"
+  ]
+}

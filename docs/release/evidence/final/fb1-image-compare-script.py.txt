@@ -1,0 +1,77 @@
+"""FB1, image comparison: build the Path contract twice into temporary folders and compare (P5-D16, the release's
+build-twice check, by its own functions in scripts/research/p5_build_twice.py):
+  (a) package files by SHA-256, and repoforge-build.json minus volatile fields, each build against the other and
+      against the shipped package (tasks/ is only read);
+  (b) both images' (env, verifier) file trees by content, exported right after each build (a later build re-tags).
+Nothing under tasks/ or evidence/ is written; the record goes to <out.json>; the temporary folders are deleted.
+
+    python image_compare.py <repo root> <out.json> <build|compare> [<state.json>]
+Stage "build N" builds once and records the image trees in the state file, so each Docker build is its own step.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(sys.argv[1]).resolve()
+spec = importlib.util.spec_from_file_location("p5bt", ROOT / "scripts" / "research" / "p5_build_twice.py")
+BT = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(BT)  # type: ignore[union-attr]
+CONTRACT = ROOT / "contracts" / "click" / "specgen" / "trim-value-min-size-value-regex"
+SHIPPED = ROOT / "tasks" / "specgen" / "click-trim-value-min-size-value-regex"
+
+
+def build(state_file: Path, n: str) -> None:
+    state = json.loads(state_file.read_text(encoding="utf-8")) if state_file.is_file() else {}
+    tmp = Path(tempfile.mkdtemp(prefix="release-final-fb1-"))
+    try:
+        pkg = BT.build(CONTRACT, tmp / "out")
+        info = BT.inspect(pkg / "repoforge-build.json")  # right after the build: image ids, layers, file trees
+        bj = json.loads((pkg / "repoforge-build.json").read_text(encoding="utf-8"))
+        state[n] = {"build_id": bj["build_id"], "files": BT.files_of(pkg), "stable": BT.stable(pkg / "repoforge-build.json"),
+                    "images": {k: {"id": v["id"], "tree_sha256": (v.get("tree") or {}).get("sha256"),
+                                   "entries": (v.get("tree") or {}).get("_entries") or {}} for k, v in info.items()}}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    state_file.write_text(json.dumps(state), encoding="utf-8")
+    print("build", n, state[n]["build_id"], {k: (v["tree_sha256"] or "")[:16] for k, v in state[n]["images"].items()})
+
+
+def compare(state_file: Path, out: Path) -> None:
+    s = json.loads(state_file.read_text(encoding="utf-8"))
+    a, b = s["1"], s["2"]
+    shipped_files = BT.files_of(SHIPPED)
+    shipped_stable = BT.stable(SHIPPED / "repoforge-build.json")
+    imgs = {}
+    for k in ("env_image_id", "verifier_image_id"):
+        ea, eb = a["images"][k]["entries"], b["images"][k]["entries"]
+        differ = sorted(x for x in set(ea) | set(eb) if ea.get(x) != eb.get(x))
+        imgs[k] = {"tree_sha256": [a["images"][k]["tree_sha256"], b["images"][k]["tree_sha256"]],
+                   "entries": [len(ea), len(eb)], "identical": bool(ea) and not differ, "differ": differ[:50]}
+    rec = {
+        "builds": [a["build_id"], b["build_id"]],
+        "files_differ_between_builds": sorted(x for x in set(a["files"]) | set(b["files"]) if a["files"].get(x) != b["files"].get(x)),
+        "files_differ_from_shipped": sorted(x for x in set(a["files"]) | set(shipped_files) if a["files"].get(x) != shipped_files.get(x)),
+        "build_json_fields_differ_between_builds": sorted(x for x in set(a["stable"]) | set(b["stable"]) if a["stable"].get(x) != b["stable"].get(x)),
+        "build_json_fields_differ_from_shipped": sorted(x for x in set(a["stable"]) | set(shipped_stable) if a["stable"].get(x) != shipped_stable.get(x)),
+        "images": imgs,
+    }
+    rec["identical"] = (not rec["files_differ_between_builds"] and not rec["build_json_fields_differ_between_builds"]
+                        and all(v["identical"] for v in imgs.values()))
+    out.write_text(json.dumps(rec, indent=1) + "\n", encoding="utf-8", newline="\n")
+    print(json.dumps({k: v for k, v in rec.items() if k != "images"}, indent=1))
+    print({k: {"identical": v["identical"], "entries": v["entries"], "tree": [t[:16] if t else t for t in v["tree_sha256"]]} for k, v in imgs.items()})
+
+
+if __name__ == "__main__":
+    out = Path(sys.argv[2])
+    state = Path(sys.argv[4]) if len(sys.argv) > 4 else out.with_suffix(".state.json")
+    if sys.argv[3].startswith("build"):
+        build(state, sys.argv[3].split(":")[1])
+    else:
+        compare(state, out)

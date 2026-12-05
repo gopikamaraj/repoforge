@@ -1,0 +1,65 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "feedback",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a01",
+  "backend": "ollama",
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "6302f617f925ff54fa33cc2548402aa86653dca8aabbda1dabc7f52eee32c76a",
+    "feedback": "a159af823efcee88cf81c32037ab2dc3e2857a95f86c88da50fe1da8d3d62ae2",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "0ad3cf3fa7522ed085c4bf3f82dcb7abb1081cd9b8375191db9ef34df4962274"
+  },
+  "meta": {
+    "chunks": 1288,
+    "done_reason": "stop",
+    "eval_duration_ns": 3784349000,
+    "first_token_s": 0.766,
+    "load_duration_ns": 5505100,
+    "max_gap_between_chunks_s": 0.766,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 4126871700
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 2,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 0,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-2.prompt.txt",
+  "prompt_sha256": "c4d580754c462ed5a5dbdc4924714d40a6fe0876ecc83daae9aaec8b1b3f192c",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_existing_click_behavior():\\n    \\\"\\\"\\\"Ensure existing click functionality is not broken.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command()\\n    def hello():\\n        click.echo(\\\"hello\\\")\\n    \\n    result = runner.invoke(hello)\\n    assert result.exit_code == 0\\n    assert result.output.strip() == \\\"hello\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_ensure_state_returns_false_aborts():\\n    runner = CliRunner()\\n    \\n    def provider(ctx):\\n        return False\\n\\n    @click.command()\\n    @click.ensure_state(provider)\\n    def cmd():\\n        click.echo(\\\"executed\\\")\\n\\n    result = runner.invoke(cmd)\\n    # click.Abort raises an exception that results in exit code 1\\n    assert result.exit_code == 1\\n    assert \\\"executed\\\" not in result.output\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_ensure_state_provider_raises_exception():\\n    runner = CliRunner()\\n\\n    def provider(ctx):\\n        raise ValueError(\\\"state error\\\")\\n\\n    @click.command()\\n    @click.ensure_state(provider)\\n    def cmd():\\n        click.echo(\\\"executed\\\")\\n\\n    result = runner.invoke(cmd)\\n    # If the provider itself raises an exception, it should be caught by click\\n    # and stored in result.exception with exit_code 1\\n    assert result.exit_code == 1\\n    assert isinstance(result.exception, ValueError)\\n    assert str(result.exception) == \\\"state error\\\"\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_ensure_state_returns_true_executes():\\n    runner = CliRunner()\\n\\n    def provider(ctx):\\n        return True\\n\\n    @click.command()\\n    @click.ensure_state(provider)\\n    def cmd():\\n        click.echo(\\\"executed\\\")\\n\\n    result = runner.invoke(cmd)\\n    assert result.exit_code == 0\\n    assert result.output.strip() == \\\"executed\\\"\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_ensure_state_with_context_access():\\n    runner = CliRunner()\\n    \\n    # Use context to pass state\\n    @click.group()\\n    @click.pass_context\\n    def cli(ctx):\\n        ctx.obj = {'allowed': True}\\n\\n    def provider(ctx):\\n        return ctx.obj.get('allowed', False)\\n\\n    @cli.command()\\n    @click.ensure_state(provider)\\n    def cmd():\\n        click.echo(\\\"executed\\\")\\n\\n    result = runner.invoke(cli)\\n    assert result.exit_code == 0\\n    assert result.output.strip() == \\\"executed\\\"\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_ensure_state_with_arguments():\\n    runner = CliRunner()\\n\\n    def provider(ctx):\\n        # Check if a specific option was passed to determine state\\n        return ctx.params.get('check', False)\\n\\n    @click.command()\\n    @click.option('--check', is_flag=True)\\n    @click.ensure_state(provider)\\n    def cmd(check):\\n        click.echo(\\\"executed\\\")\\n\\n    # Case 1: check is False -> Abort\\n    result_fail = runner.invoke(cmd, ['--no-check'] if '--no-check' in click.get_command_help(cmd) else [])\\n    # Note: default for flag is False. If we don't pass --check, it's False.\\n    result_fail = runner.invoke(cmd, [])\\n    assert result_fail.exit_code == 1\\n\\n    # Case 2: check is True -> Execute\\n    result_pass = runner.invoke(cmd, ['--check'])\\n    assert result_pass.exit_code == 0\\n    assert result_pass.output.strip() == \\\"executed\\\"\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_ensure_state_nested_commands():\\n    runner = CliRunner()\\n\\n    def provider(ctx):\\n        return ctx.obj.get('ready')\\n\\n    @click.group()\\n    @click.pass_context\\n    def cli(ctx):\\n        ctx.obj = {'ready': True}\\n\\n    @cli.command()\\n    @click.ensure_state(provider)\\n    def cmd():\\n        click.echo(\\\"inner\\\")\\n\\n    result = runner.invoke(cli, ['cmd'])\\n    assert result.exit_code == 0\\n    assert result.output.strip() == \\\"inner\\\"\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T013840Z-generate-8ec925",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 4.547,
+  "seed": 0,
+  "started_at": "2026-11-25T01:39:11.344547+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 2744,
+  "tokens_out": 1288,
+  "try": 1
+}

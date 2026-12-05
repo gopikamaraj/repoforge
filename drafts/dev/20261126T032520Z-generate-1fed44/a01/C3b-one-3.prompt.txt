@@ -1,0 +1,181 @@
+[system]
+Write ONE case of kind <kind> for <rule>, using <pattern>. <problem> says why it is needed: a case that already passed with the current code, a replacement for a case that had to be dropped, or a careless implementation that passes every existing case.
+
+The new case must differ from every case in <existing_cases> and must fail with the current code unless its kind is 'guard'. Same format as <example>: slots with a JSON value for every slot of <pattern>, and exactly one expected result that follows from the rule text alone.
+
+[user]
+<idea>
+{
+ "name": "format-kv",
+ "title": "Add click.format_kv for help text",
+ "behaviour": "click.format_kv(pairs, indent_size=n) returns a string of 'key: value' lines, all indented by n spaces.",
+ "new_names": [
+  "click.format_kv"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/formatting.py::wrap_text"
+ ],
+ "rule_sketch": [
+  "If pairs is empty, the function returns an empty string.",
+  "If indent_size is greater than 0, every line in the result is prefixed with indent_size spaces."
+ ],
+ "estimated_changed_lines": 10,
+ "tags": {
+  "task_type": "feature",
+  "area": "help-formatting",
+  "rule_kind": "state",
+  "api_surface": "new-function",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.format_kv",
+  "kind": "function",
+  "signature": "def format_kv(pairs: list[tuple[str, Any]], indent_size: int = 0) -> str",
+  "summary": "Returns a string of 'key: value' lines, all indented by n spaces."
+ }
+]
+</api>
+
+<rule>
+{
+ "id": "R1",
+ "kind": "state",
+ "given": "pairs=[]",
+ "when": "click.format_kv([])",
+ "then": "returns \"\""
+}
+</rule>
+
+<pattern>
+{
+ "type": "call",
+ "setup": "",
+ "expr": "click.format_kv({pairs})",
+ "command": null,
+ "args": null,
+ "input_slot": null,
+ "slots": [
+  {
+   "name": "pairs",
+   "meaning": "the list of key-value tuples to format"
+  }
+ ]
+}
+</pattern>
+
+<kind>
+normal
+</kind>
+
+<problem>
+case R1-normal-1 had to be dropped (arbitration at D: ambiguous); write a different case of kind normal that pins the rule
+</problem>
+
+<existing_cases>
+[
+ {
+  "id": "R1-normal-1",
+  "rule": "R1",
+  "kind": "normal",
+  "visibility": "public",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "",
+  "expr": "click.format_kv([['key', 'value']])",
+  "expect": {
+   "value": "'  key: value'"
+  },
+  "why": "A standard list of pairs with indentation returns the formatted string.",
+  "slots": {
+   "pairs": [
+    [
+     "key",
+     "value"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "R1-boundary-1",
+  "rule": "R1",
+  "kind": "boundary",
+  "visibility": "hidden",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "",
+  "expr": "click.format_kv([])",
+  "expect": {
+   "value": "''"
+  },
+  "why": "An empty list of pairs should return an empty string according to R1.",
+  "slots": {
+   "pairs": []
+  }
+ },
+ {
+  "id": "R1-interaction-1",
+  "rule": "R1",
+  "kind": "interaction",
+  "visibility": "hidden",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "",
+  "expr": "click.format_kv([['a', 1], ['b', 2]])",
+  "expect": {
+   "value": "'a: 1\\nb: 2'"
+  },
+  "why": "When indent_size is not provided (defaults to 0), it returns the key-value lines without indentation.",
+  "slots": {
+   "pairs": [
+    [
+     "a",
+     1
+    ],
+    [
+     "b",
+     2
+    ]
+   ]
+  }
+ }
+]
+</existing_cases>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.core`: Argument, Command, CommandCollection, Context, F, Group, Option, Parameter, ParameterSource, V, augment_usage_errors, batch, iter_params_for_processing.
+Importable from `click.formatting`: FORCED_WIDTH, HelpFormatter, iter_rows, join_options, measure_table, wrap_text.
+NOT importable from `click` top level: F (use click.core.F), V (use click.core.V), augment_usage_errors (use click.core.augment_usage_errors), batch (use click.core.batch), iter_params_for_processing (use click.core.iter_params_for_processing), FORCED_WIDTH (use click.formatting.FORCED_WIDTH), iter_rows (use click.formatting.iter_rows), join_options (use click.formatting.join_options), measure_table (use click.formatting.measure_table).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "case": {
+  "kind": "invalid",
+  "slots": {
+   "step": 5,
+   "value": "7"
+  },
+  "expected": {
+   "kind": "raises",
+   "exception": "click.BadParameter",
+   "message_fragment": "not a multiple of 5"
+  },
+  "why": "a value off the grid is rejected"
+ }
+}
+</example>
+
+<error>
+Your previous answer was rejected by automatic checks. Fix exactly these problems and answer again:
+- this input is already used by another case; choose a different input
+</error>
+
+Answer with one JSON object that matches the response schema. Nothing else.

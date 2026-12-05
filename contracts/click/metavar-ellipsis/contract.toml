@@ -1,0 +1,68 @@
+# C3 (Step 2 §5): a behaviour change in help formatting, based on upstream issue #3652.
+# Picked by the user on 2026-11-24. The instruction is written from this contract, not from the issue text.
+schema_version = "repoforge-contract/1"
+instruction = "instruction.md"
+reference_patch = "reference.diff"
+feature_tests = "test_feature.py"
+
+[repo]
+url = "https://github.com/pallets/click"
+tag = "8.5.1"
+commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+adapter = "click"
+
+[task]
+id = "metavar-ellipsis"
+title = "Mark repeatable options (multiple=True) with ... in help output"
+type = "change"
+description = "Change click so options with multiple=True end their metavar with a single ..., in help output and in Option.make_metavar"
+difficulty = "easy"
+expert_time_estimate_min = 20
+junior_time_estimate_min = 75
+keywords = ["click", "python", "cli", "change", "help-formatting", "metavar"]
+guard_note = "The 7 guards keep everything outside repeatable value-taking options exactly as at the pin (single-value options, nargs options without multiple, flags and counters, argument usage forms, collected values) and forbid a second ellipsis where the pin already shows one (metavar='ITEM...', nargs=2 with multiple), which is what catches the help-only patch from PR #3775."
+
+[task.variation]
+area = "help-formatting"
+rule_kinds = ["output-format", "boundary", "compatibility"]
+api_surface = "changed-behaviour"
+
+[task.public_prior_attempt]
+# Three AI-generated PRs for #3652 were closed by the maintainers; their diffs are public.
+# #3725 makes the same code change as #3839, so only #3839 and #3775 are used as wrong patches.
+kind = "rejected_ai_pr"
+issue = "https://github.com/pallets/click/issues/3652"
+urls = [
+    "https://github.com/pallets/click/pull/3839",
+    "https://github.com/pallets/click/pull/3775",
+    "https://github.com/pallets/click/pull/3725",
+]
+
+[[wrong_patches]]
+id = "w1-explicit-metavar-skipped-pr3839"
+path = "wrong/w1-explicit-metavar-skipped-pr3839.diff"
+derived_from = "https://github.com/pallets/click/pull/3839"
+breaks = "Adds the marker in Parameter.make_metavar after the explicit-metavar early return, so metavar='NAME' stays unmarked (src change of the PR, ported to the pin; its tests dropped)"
+expect_failing = [
+    "test_explicit_metavar_gets_ellipsis",
+    "test_explicit_metavar_with_nargs_gets_ellipsis",
+    "test_make_metavar_returns_ellipsis_form",
+]
+
+[[wrong_patches]]
+id = "w2-help-only-double-ellipsis-pr3775"
+path = "wrong/w2-help-only-double-ellipsis-pr3775.diff"
+derived_from = "https://github.com/pallets/click/pull/3775"
+breaks = "Appends the marker only in the help row, unconditionally: FLOAT......, ITEM......, and make_metavar is unchanged (src change of the PR, ported to the pin; its tests dropped)"
+expect_failing = [
+    "test_make_metavar_returns_ellipsis_form",
+    "test_explicit_metavar_ending_in_ellipsis_is_not_doubled",
+    "test_nargs_and_multiple_have_single_ellipsis",
+]
+
+[resources]
+cpus = 2
+memory_mb = 4096
+agent_timeout_sec = 1800
+verifier_timeout_sec = 600
+build_timeout_sec = 900

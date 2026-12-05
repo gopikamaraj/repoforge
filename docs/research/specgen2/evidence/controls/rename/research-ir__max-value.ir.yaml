@@ -1,0 +1,115 @@
+schema_version: repoforge-ir/1
+id: max-value-rename
+kind: feature
+title: Integer options can declare a maximum value, shown in help
+summary: click.Option gains zq0_m=. For an integer option with zq0_m=N, a value above
+  N from any source (command line, envvar, default map or default) is an error, and
+  the option's help record shows "max N".
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+provenance: human-authored
+api:
+- kind: new_parameter
+  owner: Option
+  name: zq0_m
+  value_type: int
+  signature: click.Option(..., zq0_m=None)
+  doc: 'For an integer option: the largest value allowed. None means no limit. Shown
+    in help as ''max N''.'
+command:
+  name: cli
+  params:
+  - name: zq2_w
+    decls:
+    - -w
+    - --zq2_w
+    type: int
+    default: 4
+    envvar: APP_WORKERS
+    attrs:
+      help: Worker count.
+    api_args:
+      zq0_m: 8
+  - name: zq1_r
+    decls:
+    - --zq1_r
+    type: int
+    default: 1
+    attrs:
+      help: Retries.
+ops:
+- id: w_cli
+  op: read_source
+  param: zq2_w
+  source: cli
+- id: w_env
+  op: read_source
+  param: zq2_w
+  source: env
+- id: w_cfg
+  op: read_source
+  param: zq2_w
+  source: config
+- id: w_def
+  op: read_source
+  param: zq2_w
+  source: default
+- id: w_src
+  op: resolve_precedence
+  param: zq2_w
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - w_cli
+  - w_env
+  - w_cfg
+  - w_def
+- id: w_max
+  op: validate
+  param: zq2_w
+  after:
+  - w_src
+  on_error: too_big_msg
+  predicate:
+    kind: range
+    max: 8
+    max_inclusive: true
+- id: too_big_msg
+  op: format_error
+  error_class: bad_parameter
+  template: '{value} is above the maximum of {bound}.'
+  fields:
+    value: value.str
+    bound: bound
+- id: r_cli
+  op: read_source
+  param: zq1_r
+  source: cli
+- id: r_cfg
+  op: read_source
+  param: zq1_r
+  source: config
+- id: r_def
+  op: read_source
+  param: zq1_r
+  source: default
+- id: help_names
+  op: help_fragment
+  slot: names
+- id: help_text
+  op: help_fragment
+  slot: help
+- id: help_max
+  op: help_fragment
+  slot: extra
+  key: attr
+  attr: zq0_m
+  template: max {value}
+  params:
+  - zq2_w
+unexpressed: []

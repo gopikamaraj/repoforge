@@ -1,0 +1,203 @@
+[system]
+You write plausible WRONG implementations of a feature contract, to prove that its tests catch real
+mistakes. You see the contract and a correct reference patch. Write exactly 3 wrong patches.
+
+Requirements:
+- Each wrong patch violates EXACTLY ONE named rule (breaks_rule) in a subtle, realistic way that a careless
+  engineer could make (an off-by-one, a wrong precedence, a missing case, a slightly different message).
+  Everything else must still behave like the reference.
+- The 3 patches should break different rules where the contract has more than one rule.
+- Each patch is a list of edits applied ON TOP OF the reference patch, as WHOLE replacement blocks:
+  replace_symbol with the COMPLETE new source of a function, method or class (start from its source in
+  <source>, which is the code AFTER the reference patch, and change only the lines needed for the mistake),
+  insert_after_symbol or create_file. Never a diff or a partial snippet.
+- The code must still import and run; do not break unrelated behaviour.
+
+[user]
+<contract>
+{
+ "title": "Add omit_deprecated to ShellComplete to drop deprecated commands and options",
+ "task_type": "change",
+ "instruction": "# Add omit_deprecated to ShellComplete to drop deprecated commands and options\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\nCommands and options marked `deprecated=True` (or given a deprecation message string) still appear when a user presses TAB, so shell completion keeps steering users toward interfaces the author wants them to stop using. This change adds an opt-in switch to `ShellComplete`. When it is on, completion leaves out deprecated command names and deprecated option names. The deprecated items still work, and completion still works once the user has typed one of them.\n\n```python\nimport click\nfrom click.shell_completion import BashComplete\n\n@click.group(chain=True)\ndef cli(): ...\n\n@cli.command()\ndef a(): ...\n\n@cli.command()\ndef b(): ...\n\n@cli.command(deprecated=True)\n@click.option(\"--fast\")\n@click.option(\"--old-mode\", type=click.Choice([\"x\", \"y\"]), deprecated=True)\ndef c(fast, old_mode): ...\n\ncomp = BashComplete(cli, {}, \"cli\", \"_CLI_COMPLETE\", omit_deprecated=True)\n[i.value for i in comp.get_completions([], \"\")]       # ['a', 'b']\n[i.value for i in comp.get_completions([\"a\"], \"\")]    # ['b']\n[i.value for i in comp.get_completions([\"c\"], \"--\")]  # ['--fast', '--help']\n[i.value for i in comp.get_completions([\"c\", \"--old-mode\"], \"\")]  # ['x', 'y']\n```\n\n## Public API\n\n```python\n# src/click/shell_completion.py\nclass ShellComplete:\n    def __init__(\n        self,\n        cli: Command,\n        ctx_args: cabc.MutableMapping[str, t.Any],\n        prog_name: str,\n        complete_var: str,\n        *,\n        omit_deprecated: bool = False,   # NEW, keyword-only\n    ) -> None: ...\n```\n- `BashComplete`, `ZshComplete`, `FishComplete` and `PowerShellComplete` inherit the parameter unchanged.\n- `get_completions(args, incomplete)` and `complete()` keep their signatures. When `omit_deprecated=True`, the list they produce has deprecated command and option names filtered out, as described in R1 and R2.\n- A command or option counts as deprecated when its `deprecated` attribute is truthy (`True` or a non-empty string).\n- No other signatures change, and no new exports are added.\n\n## Rules\n\n- **R1.** With `omit_deprecated=True`, `get_completions(args, incomplete)` drops any item that names a subcommand whose `deprecated` is truthy (`True` or a non-empty string). This applies only while completing command or option names, never while completing an option or argument value. It applies at every level where subcommand names are offered: (a) the top-level group, so for a group with commands `new`, `old` (deprecated=True) and `legacy` (a Group with deprecated=\"use new\" and subcommand `run`), `get_completions([], \"\")` returns values `['new']`; (b) nested groups, so `get_completions([\"legacy\"], \"\")` returns `['run']`, which means a deprecated group stays resolvable and its non-deprecated subcommands are still offered; (c) sibling command names in a `chain=True` group, so for chained commands `a`, `b` and `c` (c deprecated), `get_completions([\"a\"], \"\")` returns `['b']`, where the default gives `['b', 'c']`. The remaining items keep their original order, `type` and `help`. With the default `omit_deprecated=False`, every result is exactly what it was before this change.\n- **R2.** With `omit_deprecated=True`, when option names are being completed (the incomplete starts with a non-alphanumeric character such as `-`), every entry in `opts` and `secondary_opts` of an option whose `deprecated` is truthy is removed, for the command whose options are being completed. Non-deprecated options, including `--help`, remain in their original order. This combines with R1: for the deprecated command `c` with options `--fast` and `--old-mode` (deprecated=True, type `Choice(['x','y'])`), `get_completions([\"c\"], \"--\")` returns `['--fast', '--help']`. Completing the value of a deprecated option is not filtered: `get_completions([\"c\", \"--old-mode\"], \"\")` returns `['x', 'y']`. A deprecated boolean flag `--loud/--quiet` loses both `--loud` and `--quiet`.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "cross-command",
+   "text": "With `omit_deprecated=True`, `get_completions(args, incomplete)` drops any item that names a subcommand whose `deprecated` is truthy (`True` or a non-empty string). This applies only while completing command or option names, never while completing an option or argument value. It applies at every level where subcommand names are offered: (a) the top-level group, so for a group with commands `new`, `old` (deprecated=True) and `legacy` (a Group with deprecated=\"use new\" and subcommand `run`), `get_completions([], \"\")` returns values `['new']`; (b) nested groups, so `get_completions([\"legacy\"], \"\")` returns `['run']`, which means a deprecated group stays resolvable and its non-deprecated subcommands are still offered; (c) sibling command names in a `chain=True` group, so for chained commands `a`, `b` and `c` (c deprecated), `get_completions([\"a\"], \"\")` returns `['b']`, where the default gives `['b', 'c']`. The remaining items keep their original order, `type` and `help`. With the default `omit_deprecated=False`, every result is exactly what it was before this change."
+  },
+  {
+   "id": "R2",
+   "kind": "cross-parameter",
+   "text": "With `omit_deprecated=True`, when option names are being completed (the incomplete starts with a non-alphanumeric character such as `-`), every entry in `opts` and `secondary_opts` of an option whose `deprecated` is truthy is removed, for the command whose options are being completed. Non-deprecated options, including `--help`, remain in their original order. This combines with R1: for the deprecated command `c` with options `--fast` and `--old-mode` (deprecated=True, type `Choice(['x','y'])`), `get_completions([\"c\"], \"--\")` returns `['--fast', '--help']`. Completing the value of a deprecated option is not filtered: `get_completions([\"c\", \"--old-mode\"], \"\")` returns `['x', 'y']`. A deprecated boolean flag `--loud/--quiet` loses both `--loud` and `--quiet`."
+  }
+ ],
+ "api_sketch": "```python\n# src/click/shell_completion.py\nclass ShellComplete:\n    def __init__(\n        self,\n        cli: Command,\n        ctx_args: cabc.MutableMapping[str, t.Any],\n        prog_name: str,\n        complete_var: str,\n        *,\n        omit_deprecated: bool = False,   # NEW, keyword-only\n    ) -> None: ...\n```\n- `BashComplete`, `ZshComplete`, `FishComplete` and `PowerShellComplete` inherit the parameter unchanged.\n- `get_completions(args, incomplete)` and `complete()` keep their signatures. When `omit_deprecated=True`, the list they produce has deprecated command and option names filtered out, as described in R1 and R2.\n- A command or option counts as deprecated when its `deprecated` attribute is truthy (`True` or a non-empty string).\n- No other signatures change, and no new exports are added."
+}
+</contract>
+
+<reference_patch>
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -309,11 +309,14 @@
+         ctx_args: cabc.MutableMapping[str, t.Any],
+         prog_name: str,
+         complete_var: str,
++        *,
++        omit_deprecated: bool = False,
+     ) -> None:
+         self.cli = cli
+         self.ctx_args = ctx_args
+         self.prog_name = prog_name
+         self.complete_var = complete_var
++        self.omit_deprecated = omit_deprecated
+ 
+     @property
+     def func_name(self) -> str:
+@@ -362,7 +365,17 @@
+         """
+         ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
+         obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+-        return obj.shell_complete(ctx, incomplete)
++        results = obj.shell_complete(ctx, incomplete)
++
++        if not self.omit_deprecated or not isinstance(obj, Command):
++            return results
++
++        deprecated_names = _deprecated_completion_names(ctx, incomplete)
++
++        if not deprecated_names:
++            return results
++
++        return [item for item in results if item.value not in deprecated_names]
+ 
+     def format_completion(self, item: CompletionItem[str]) -> str:
+         """Format a completion item into the form recognized by the
+@@ -794,3 +807,39 @@
+     # There were no unparsed arguments, the command may be a group that
+     # will provide command name completions.
+     return ctx.command, incomplete
++
++
++def _deprecated_completion_names(ctx: Context, incomplete: str) -> set[str]:
++    """Collect the names of deprecated subcommands and options that
++    could be offered while completing command or option names for the
++    given context.
++
++    :param ctx: Invocation context for the command being completed.
++    :param incomplete: Value being completed. May be empty.
++    """
++    from .core import _complete_visible_commands
++
++    names: set[str] = set()
++
++    if incomplete and not incomplete[0].isalnum():
++        for param in ctx.command.get_params(ctx):
++            if isinstance(param, Option) and param.deprecated:
++                names.update(param.opts)
++                names.update(param.secondary_opts)
++
++    if isinstance(ctx.command, Group):
++        for name, command in _complete_visible_commands(ctx, incomplete):
++            if command.deprecated:
++                names.add(name)
++
++    parent = ctx.parent
++
++    while parent is not None:
++        if isinstance(parent.command, Group) and parent.command.chain:
++            for name, command in _complete_visible_commands(parent, incomplete):
++                if command.deprecated:
++                    names.add(name)
++
++        parent = parent.parent
++
++    return names
+
+</reference_patch>
+
+<source>
+### src/click/shell_completion.py
+```python
+# --- ShellComplete.__init__ (complete, after the reference patch) ---
+    def __init__(
+        self,
+        cli: Command,
+        ctx_args: cabc.MutableMapping[str, t.Any],
+        prog_name: str,
+        complete_var: str,
+        *,
+        omit_deprecated: bool = False,
+    ) -> None:
+        self.cli = cli
+        self.ctx_args = ctx_args
+        self.prog_name = prog_name
+        self.complete_var = complete_var
+        self.omit_deprecated = omit_deprecated
+
+# --- ShellComplete.get_completions (complete, after the reference patch) ---
+    def get_completions(
+        self, args: list[str], incomplete: str
+    ) -> list[CompletionItem[str]]:
+        """Determine the context and last complete command or parameter
+        from the complete args. Call that object's ``shell_complete``
+        method to get the completions for the incomplete value.
+
+        :param args: List of complete args before the incomplete value.
+        :param incomplete: Value being completed. May be empty.
+        """
+        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
+        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+        results = obj.shell_complete(ctx, incomplete)
+
+        if not self.omit_deprecated or not isinstance(obj, Command):
+            return results
+
+        deprecated_names = _deprecated_completion_names(ctx, incomplete)
+
+        if not deprecated_names:
+            return results
+
+        return [item for item in results if item.value not in deprecated_names]
+
+# --- _deprecated_completion_names (complete, after the reference patch) ---
+def _deprecated_completion_names(ctx: Context, incomplete: str) -> set[str]:
+    """Collect the names of deprecated subcommands and options that
+    could be offered while completing command or option names for the
+    given context.
+
+    :param ctx: Invocation context for the command being completed.
+    :param incomplete: Value being completed. May be empty.
+    """
+    from .core import _complete_visible_commands
+
+    names: set[str] = set()
+
+    if incomplete and not incomplete[0].isalnum():
+        for param in ctx.command.get_params(ctx):
+            if isinstance(param, Option) and param.deprecated:
+                names.update(param.opts)
+                names.update(param.secondary_opts)
+
+    if isinstance(ctx.command, Group):
+        for name, command in _complete_visible_commands(ctx, incomplete):
+            if command.deprecated:
+                names.add(name)
+
+    parent = ctx.parent
+
+    while parent is not None:
+        if isinstance(parent.command, Group) and parent.command.chain:
+            for name, command in _complete_visible_commands(parent, incomplete):
+                if command.deprecated:
+                    names.add(name)
+
+        parent = parent.parent
+
+    return names
+```
+
+(symbols in src/click/shell_completion.py include: shell_complete, CompletionItem, CompletionItem.__init__, CompletionItem.__getattr__, _SourceVarsDict, ShellComplete, ShellComplete.__init__, ShellComplete.func_name, ShellComplete.source_vars, ShellComplete.source, ShellComplete.get_completion_args, ShellComplete.get_completions, ShellComplete.format_completion, ShellComplete.complete, BashComplete, BashComplete._check_version, BashComplete.source, BashComplete.get_completion_args, BashComplete.format_completion, ZshComplete, ZshComplete.get_completion_args, ZshComplete.format_completion, FishComplete, FishComplete.get_completion_args, FishComplete.format_completion, PowerShellComplete, PowerShellComplete.get_completion_args, PowerShellComplete.format_completion, add_completion_class, get_completion_class, get_completion_class, get_completion_class, get_completion_class, get_completion_class, split_arg_string, _is_incomplete_argument, _start_of_option, _is_incomplete_option, _resolve_context, _resolve_incomplete, _deprecated_completion_names)
+</source>
+
+Answer with one JSON object matching the response schema. No prose outside it.

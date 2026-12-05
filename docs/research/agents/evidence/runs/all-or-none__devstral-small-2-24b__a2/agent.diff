@@ -1,0 +1,106 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..3667ff3 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1032,6 +1032,7 @@ class Command:
+     no_args_is_help: bool
+     hidden: bool
+     deprecated: bool | str
++    all_or_none: list[list[str]] | None
+ 
+     def __init__(
+         self,
+@@ -1047,6 +1048,7 @@ class Command:
+         no_args_is_help: bool = False,
+         hidden: bool = False,
+         deprecated: bool | str = False,
++        all_or_none: list[list[str]] | None = None,
+     ) -> None:
+         #: the name the command thinks it has.  Upon registering a command
+         #: on a :class:`Group` the group will default the command name
+@@ -1076,6 +1078,7 @@ class Command:
+         self.no_args_is_help = no_args_is_help
+         self.hidden = hidden
+         self.deprecated = deprecated
++        self.all_or_none = all_or_none or []
+ 
+     def to_info_dict(self, ctx: Context) -> dict[str, t.Any]:
+         return {
+@@ -1384,6 +1387,9 @@ class Command:
+             if value is UNSET:
+                 ctx.params[name] = None
+ 
++        # Validate all-or-none option groups
++        self._validate_all_or_none(ctx)
++
+         if args and not ctx.allow_extra_args and not ctx.resilient_parsing:
+             ctx.fail(
+                 ngettext(
+@@ -1397,6 +1403,67 @@ class Command:
+         ctx._opt_prefixes.update(parser._opt_prefixes)
+         return args
+ 
++    def _validate_all_or_none(self, ctx: Context):
++        '''Validate all-or-none option groups.'''
++        if not self.all_or_none:
++            return
++
++        # Build a mapping from parameter name to its Option object and declaration order
++        param_map = {}
++        for param in self.get_params(ctx):
++            if isinstance(param, Option) and param.name is not None:
++                param_map[param.name] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            if not group:  # Skip empty groups
++                continue
++
++            # Get all options in this group that exist as parameters
++            group_params = []
++            for param_name in group:
++                if param_name in param_map:
++                    group_params.append(param_name)
++            
++            if not group_params:
++                continue  # Skip groups with no valid parameters
++
++            # Find which options in the group were explicitly provided
++            given_options = []
++            missing_options = []
++            
++            for param_name in group_params:
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source < ParameterSource.DEFAULT_MAP:
++                    # Option was explicitly provided (command line or environment)
++                    given_options.append(param_name)
++                else:
++                    # Option was not provided or came from default/default_map
++                    missing_options.append(param_name)
++            
++            # If some but not all options in the group were provided, fail
++            if given_options and missing_options:
++                # Find the earliest-declared given option and missing option
++                def get_declaration_order(param_name):
++                    for idx, param in enumerate(self.get_params(ctx)):
++                        if isinstance(param, Option) and param.name == param_name:
++                            return idx
++                    return float('inf')  # Should not happen if param_name is in group_params
++                
++                given_option = min(given_options, key=get_declaration_order)
++                missing_option = min(missing_options, key=get_declaration_order)
++                
++                # Get the option strings for display
++                given_param = param_map[given_option]
++                missing_param = param_map[missing_option]
++                
++                given_opts = " / ".join([opt for opt in given_param.opts if opt.startswith('-')])
++                missing_opt = next((opt for opt in missing_param.opts if opt.startswith('-')), missing_param.name)
++                
++                raise UsageError(
++                    f"Option {missing_opt} is required when option '{given_opts}' is used."
++                )
++
+     def invoke(self, ctx: Context) -> t.Any:
+         """Given a context, this invokes the attached callback (if it exists)
+         in the right way.

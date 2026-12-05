@@ -1,0 +1,33 @@
+# Phase 3 Stage 7: new task (human-authored by this session). Pin click 8.5.1. A declaration check plus help.
+schema_version: repoforge-ir/1
+id: option-hint
+kind: feature
+title: Options can carry a short hint shown in help
+summary: >-
+  click.Option gains hint=. A set hint ends the option's bracketed help extras as "hint: <text>"; declaring
+  an empty hint is a ValueError.
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}
+provenance: human-authored
+api:
+  - {kind: new_parameter, owner: Option, name: hint, value_type: str, signature: "click.Option(..., hint=None)",
+     doc: "A short usage hint shown at the end of the option's help as 'hint: <text>'. It must not be empty."}
+command:
+  name: cli
+  params:
+    - {name: output, decls: ["-o", "--output"], default: out.txt, attrs: {help: Output file., show_default: true},
+       api_args: {hint: use - for stdout}}
+    - {name: mode, decls: ["--mode"], attrs: {help: Mode.}}
+ops:
+  - {id: o_cli, op: read_source, param: output, source: cli}
+  - {id: o_cfg, op: read_source, param: output, source: config}
+  - {id: o_def, op: read_source, param: output, source: default}
+  - {id: m_cli, op: read_source, param: mode, source: cli}
+  - {id: m_cfg, op: read_source, param: mode, source: config}
+  - {id: m_def, op: read_source, param: mode, source: default}
+  - {id: help_names, op: help_fragment, slot: names}
+  - {id: help_text, op: help_fragment, slot: help}
+  - {id: help_default, op: help_fragment, slot: extra, key: default, template: "default: {value}"}
+  - {id: help_hint, op: help_fragment, slot: extra, key: attr, attr: hint, template: "hint: {value}"}
+  - {id: hint_not_empty, op: declare_check, when: [{attr: hint, is: ""}], error_class: ValueError,
+     template: "hint must not be empty."}
+unexpressed: []

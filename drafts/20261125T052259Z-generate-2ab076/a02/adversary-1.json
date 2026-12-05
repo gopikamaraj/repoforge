@@ -1,0 +1,74 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "reference_patch",
+    "source"
+  ],
+  "attempt_id": "a02",
+  "backend": "ollama",
+  "candidate": 0,
+  "chain": [
+    "ollama",
+    "claude-cli"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "d735abdf6a1fd2661eecddd145d35b0067a644d785405260a26faf8100beedaf",
+    "reference_patch": "32d990ce985e91fa72509fe144582834ca47a09573da8772e5ced3fdc262ed43",
+    "source": "f35921a7cddf70e646332b3e753471217f6f1fd6e6623e1d68ab03aff011e4f5"
+  },
+  "meta": {
+    "chunks": 2009,
+    "context": {
+      "estimated_prompt_tokens": 3030,
+      "num_ctx": 65536,
+      "output_tokens": 2009,
+      "prompt_chars": 9089,
+      "prompt_tokens": 2618,
+      "used_fraction": 0.0706
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 6089000000,
+    "first_token_s": 1.422,
+    "load_duration_ns": 5340300,
+    "max_gap_between_chunks_s": 1.422,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 6682497700
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 3,
+    "stream": true,
+    "temperature": 0.0,
+    "think": false
+  },
+  "output_schema_sha256": "7da705aa04f25af0f16b1d760c91bd2d09c3856ab1ef325cd8058bf19058939b",
+  "paid": false,
+  "prompt_file": "adversary-1.prompt.txt",
+  "prompt_sha256": "248113d1e352016da5c5da0c9f79cbdefdb1597ec25820fd437a41b0406f9944",
+  "raw_response": "{\n \"wrong_patches\": [\n  {\n   \"id\": \"break-r1a-not-stored\",\n   \"breaks_rule\": \"R1\",\n   \"mistake\": \"The decorator calls the factory and passes the value to the function, but fails to store the result in `ctx.meta`, violating rule R1(a) which requires the value to be stored for subsequent calls.\",\n   \"edits\": [\n    {\n     \"path\": \"src/click/decorators.py\",\n     \"op\": \"replace_symbol\",\n     \"symbol\": \"pass_meta_key\",\n     \"new\": \"def pass_meta_key(\\n    key: str,\\n    *,\\n    doc_description: str | None = None,\\n    meta_factory: t.Callable[[], t.Any] | None = None,\\n) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]:\\n    \\\"\\\"\\\"Create a decorator that passes a key from\\n    :attr:`click.Context.meta` as the first argument to the decorated\\n    function.\\n\\n    :param key: Key in ``Context.meta`` to pass.\\n    :param doc_description: Description of the object being passed,\\n        inserted into the decorator's docstring. Defaults to \\\"the 'key'\\n        key from Context.meta\\\".\\n    :param meta_factory: If given and ``key`` is not present in\\n        ``Context.meta``, this is called with no arguments to create the\\n        value, which is stored in ``Context.meta`` before being passed.\\n\\n    .. versionadded:: 8.0\\n    \\\"\\\"\\\"\\n\\n    def decorator(f: t.Callable[te.Concatenate[T, P], R]) -> t.Callable[P, R]:\\n        def new_func(*args: P.args, **kwargs: P.kwargs) -> R:\\n            ctx = get_current_context()\\n            meta = ctx.meta\\n\\n            if meta_factory is not None and key not in meta:\\n                obj = meta_factory()\\n            else:\\n                obj = meta[key]\\n\\n            return ctx.invoke(f, obj, *args, **kwargs)\\n\\n        return update_wrapper(new_func, f)\\n\\n    if doc_description is None:\\n        doc_description = f\\\"the {key!r} key from :attr:`click.Context.meta`\\\"\\n\\n    decorator.__doc__ = (\\n        f\\\"Decorator that passes {doc_description} as the first argument\\\"\\n        \\\" to the decorated function.\\\"\\n    )\\n    return decorator\"\n    }\n   ]\n  },\n  {\n   \"id\": \"break-r1b-treats-none-as-missing\",\n   \"breaks_rule\": \"R1\",\n   \"mistake\": \"The implementation uses `if meta.get(key) is None` instead of `key not in meta`, which violates rule R1(b) because it will trigger the factory even if the key exists but its value is explicitly `None`.\",\n   \"edits\": [\n    {\n     \"path\": \"src/click/decorators.py\",\n     \"op\": \"replace_symbol\",\n     \"symbol\": \"pass_meta_key\",\n     \"new\": \"def pass_meta_key(\\n    key: str,\\n    *,\\n    doc_description: str | None = None,\\n    meta_factory: t.Callable[[], t.Any] | None = None,\\n) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]:\\n    \\\"\\\"\\\"Create a decorator that passes a key from\\n    :attr:`click.Context.meta` as the first argument to the decorated\\n    function.\\n\\n    :param key: Key in ``Context.meta`` to pass.\\n    :param doc_description: Description of the object being passed,\\n        inserted into the decorator's docstring. Defaults to \\\"the 'key'\\n        key from Context.meta\\\".\\n    :param meta_factory: If given and ``key`` is not present in\\n        ``Context.meta``, this is called with no arguments to create the\\n        value, which is stored in ``Context.meta`` before being passed.\\n\\n    .. versionadded:: 8.0\\n    \\\"\\\"\\\"\\n\\n    def decorator(f: t.Callable[te.Concatenate[T, P], R]) -> t.Callable[P, R]:\\n        def new_func(*args: P.args, **kwargs: P.kwargs) -> R:\\n            ctx = get_current_context()\\n            meta = ctx.meta\\n\\n            if meta_factory is not None and meta.get(key) is None:\\n                value = meta_factory()\\n                meta[key] = value\\n\\n            obj = meta[key]\\n            return ctx.invoke(f, obj, *args, **kwargs)\\n\\n        return update_wrapper(new_func, f)\\n\\n    if doc_description is None:\\n        doc_description = f\\\"the {key!r} key from :attr:`click.Context.meta`\\\"\\n\\n    decorator.__doc__ = (\\n        f\\\"Decorator that passes {doc_description} as the first argument\\\"\\n        \\\" to the decorated function.\\\"\\n    )\\n    return decorator\"\n    }\n   ]\n  },\n  {\n   \"id\": \"break-r1e-always-calls-factory\",\n   \"breaks_rule\": \"R1\",\n   \"mistake\": \"The implementation checks `if meta_factory is not None` but forgets to check `key not in meta`, causing the factory to be called every time the decorator is invoked, even if the key is already present. This violates R1(b).\",\n   \"edits\": [\n    {\n     \"path\": \"src/click/decorators.py\",\n     \"op\": \"replace_symbol\",\n     \"symbol\": \"pass_meta_key\",\n     \"new\": \"def pass_meta_key(\\n    key: str,\\n    *,\\n    doc_description: str | None = None,\\n    meta_factory: t.Callable[[], t.Any] | None = None,\\n) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]:\\n    \\\"\\\"\\\"Create a decorator that passes a key from\\n    :attr:`click.Context.meta` as the first argument to the decorated\\n    function.\\n\\n    :param key: Key in ``Context.meta`` to pass.\\n    :param doc_description: Description of the object being passed,\\n        inserted into the decorator's docstring. Defaults to \\\"the 'key'\\n        key from Context.meta\\\".\\n    :param meta_factory: If given and ``key`` is not present in\\n        ``Context.meta``, this is called with no arguments to create the\\n        value, which is stored in ``Context.meta`` before being passed.\\n\\n    .. versionadded:: 8.0\\n    \\\"\\\"\\\"\\n\\n    def decorator(f: t.Callable[te.Concatenate[T, P], R]) -> t.Callable[P, R]:\\n        def new_func(*args: P.args, **kwargs: P.kwargs) -> R:\\n            ctx = get_current_context()\\n            meta = ctx.meta\\n\\n            if meta_factory is not None:\\n                if key not in meta:\\n                    value = meta_factory()\\n                    meta[key] = value\\n                else:\\n                    # This is the mistake: it re-assigns even if present\\n                    # but the logic below is actually fine if we just didn't check 'not in'\\n                    pass\\n\\n            # Wait, let's make it simpler for the 'wrong' implementation:\\n            # If meta_factory is provided, we always call it and overwrite.\\n            if meta_factory is not None and key not in meta:\\n                value = meta_factory()\\n                meta[key] = value\\n            # Actually, the mistake is: \\n            # if meta_factory is not None:\\n            #     meta[key] = meta_factory()\\n            # Let's rewrite the block to be clearly wrong.\\n            return ctx.invoke(f, meta[key], *args, **kwargs)\\n\\n        return update_wrapper(new_func, f)\\n\\n    # Re-writing the whole function to be a clean 'wrong' version\\n    return None # placeholder\\n\"\n    }\n   ]\n  }\n]\n}",
+  "role": "adversary",
+  "run_id": "20261125T052259Z-generate-2ab076",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 7.515,
+  "seed": 3,
+  "started_at": "2026-11-25T05:28:06.575039+00:00",
+  "status": "ok",
+  "temperature": 0.0,
+  "timeout_s": 600.0,
+  "tokens_in": 2618,
+  "tokens_out": 2009,
+  "try": 1
+}

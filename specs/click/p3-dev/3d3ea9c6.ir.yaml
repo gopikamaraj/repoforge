@@ -1,0 +1,34 @@
+# Phase 3 Stage 6 dev spec for click 3d3ea9c6 (B1, opened in Phase 2 Stage 3: dev). Written with the diff open
+# (dev). Provenance: human-authored (this session). The nargs family (IR + interpreter, Phase 3); no hand binding.
+# "nargs=-1 works with envvar; nargs > 1 is validated for envvar and default values."
+# Commit-time delta (rules): variadic_env replace-cli (the 8.0.0 era's rule). Revised after its first replay (dev):
+# with a tuple default, click infers a composite Tuple type and a wrong count raises TypeError, and without one the
+# era raises for every invocation that leaves --point unset; so the nargs > 1 half is listed as unexpressed.
+schema_version: repoforge-ir/1
+id: d-3d3ea9c6
+kind: feature
+title: A variadic argument reads its envvar
+summary: A variadic argument (nargs=-1) with an envvar takes its values from the environment (at this commit even
+  when values are given on the command line).
+provenance: human-authored
+repo: {adapter: click, commit: 3d3ea9c64420fd8978a41ce8b4db3ac2d245849c, tag: ""}
+target: {repo: click, version: 8.0.0}
+rules: {variadic_env: replace-cli}
+command:
+  name: cli
+  params:
+    - {name: name, decls: ["--name"], default: anon}
+    - {name: files, kind: argument, nargs: -1, envvar: APP_FILES}
+ops:
+  - {id: name_cli, op: read_source, param: name, source: cli}
+  - {id: name_cfg, op: read_source, param: name, source: config}
+  - {id: name_def, op: read_source, param: name, source: default}
+  - {id: files_cli, op: read_source, param: files, source: cli}
+  - {id: files_env, op: read_source, param: files, source: env}
+  - {id: files_cfg, op: read_source, param: files, source: config}
+  - {id: files_def, op: read_source, param: files, source: default}
+unexpressed:
+  - rule: an option with nargs=2 rejects an envvar or default with the wrong number of values (usage error)
+    why: at this commit the fixture cannot declare it so that every invocation is in the IR's domain. A tuple default
+      makes click infer a composite type (a wrong count raises TypeError instead), and no default makes nargs > 1
+      raise whenever no value is given (lifted only by 25a88794).

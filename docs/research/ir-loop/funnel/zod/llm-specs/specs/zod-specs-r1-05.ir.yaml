@@ -1,0 +1,43 @@
+# Research candidate zod-specs-r1-05 (llm-specs); counted = false. Do not edit: regenerate from the decision log.
+schema_version: repoforge-ir/1
+api:
+- {doc: Separator used when parsing the environment variable as a list., kind: new_parameter, name: env_separator,
+  owner: Option, signature: 'Option(..., env_separator='','')', value_type: string}
+command:
+  params:
+  - api_args: {env_separator: ','}
+    decls: [--server]
+    dest: server_list
+    kind: option
+    multiple: true
+    name: servers
+    type: string
+id: env-list-precedence
+kind: feature
+ops:
+- {id: s_cli, op: read_source, param: servers, source: cli}
+- {id: s_env, op: read_source, param: servers, source: env}
+- after: [s_cli, s_env]
+  id: s_src
+  op: resolve_precedence
+  order: [cli, env]
+  param: servers
+- after: [s_src]
+  grammar:
+    kind: list_with_separator
+    separator: ','
+    sources: [env]
+    strip_items: true
+  id: s_parse
+  on_error: s_err
+  op: parse
+  param: servers
+- error_class: bad_parameter
+  fields: {value: raw.repr}
+  id: s_err
+  op: format_error
+  template: 'Invalid list format for servers: {value}'
+summary: Allows comma-separated lists in env vars to be parsed and prioritized against CLI inputs.
+title: Environment variable precedence for lists
+provenance: search
+repo: {adapter: zod, commit: b500a2ee95134f81d74da7911d7378dd2853d042, tag: ''}

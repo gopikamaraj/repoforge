@@ -1,0 +1,79 @@
+{
+  "allowed_inputs": [
+    "api",
+    "brief",
+    "error",
+    "example",
+    "idea"
+  ],
+  "attempt_id": "a02",
+  "backend": "ollama",
+  "candidate": 0,
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "api": "e9d84702b55e807cdafc41903c709911112de599383b37431f44816c2a3dc5e5",
+    "brief": "d546ae11d3ae6f82ab7541ae533ef647d205cc1da86e541e2b71771a6c2da2d8",
+    "error": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "example": "23fc9f0f086e715491694b1fd7a9cbab04d8204433476495ba55ec184b10ee0e",
+    "idea": "2ed3249f172c64194e4ee1aa137b3e8aab9f251dadf41d3415ef61dfe6b729d7"
+  },
+  "meta": {
+    "chunks": 1076,
+    "context": {
+      "estimated_prompt_tokens": 825,
+      "num_ctx": 65536,
+      "output_tokens": 187,
+      "prompt_chars": 2474,
+      "prompt_tokens": 1835,
+      "used_fraction": 0.0309
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 2981912000,
+    "failover_reason": "primary busy with ['gemma4:31b', 'gpt-oss:20b']",
+    "first_token_s": 19.281,
+    "load_duration_ns": 355678599,
+    "max_gap_between_chunks_s": 1.703,
+    "server": "secondary",
+    "thinking": "*   Feature: `click.shell_completion.parse_completion_env`.\n    *   Goal: Extract and split completion arguments from a shell environment using `COMP_WORDS` and `COMP_CWORD`.\n    *   API: `def parse_completion_env(env: dict[str, str]) -> tuple[list[str], str]`.\n    *   Rules needed: 2.\n    *   Rule kind required: `parsing`.\n\n    *   `COMP_WORDS`: A string of words (usually space-separated or quoted). Needs to be split using `split_arg_string`.\n    *   `COMP_CWORD`: The index of the word currently being completed.\n    *   Return value: `(args, incomplete)`.\n        *   `args`: Words from index 1 up to (but not including) `COMP_CWORD`.\n        *   `incomplete`: Word at index `COMP_CWORD`. If out of bounds, empty string.\n\n    *   R1: Basic parsing case.\n        *   Given: `env = {\"COMP_WORDS\": \"mycmd arg1 arg2 cur\", \"COMP_CWORD\": \"3\"}`.\n        *   When: Calling `parse_completion_env(env)`.\n        *   Then: Return value should be `(['arg1', 'arg2'], 'cur')`. (Wait, index 0 is the command itself).\n        *   Let's check indices:\n            *   `COMP_WORDS` split -> `['mycmd', 'arg1', 'arg2', 'cur']`\n            *   Index 0: mycmd\n            *   Index 1: arg1\n            *   Index 2: arg2\n            *   Index 3: cur (this is COMP_CWORD)\n            *   `args` = slice from index 1 to `COMP_CWORD` (index 3) -> `['arg1', 'arg2']`.\n            *   `incomplete` = word at index 3 -> `'cur'`.\n\n    *   R2: Boundary case - out of bounds or empty.\n        *   Given: `env = {\"COMP_WORDS\": \"mycmd arg1\", \"COMP_CWORD\": \"5\"}`.\n        *   When: Calling `parse_completion_env(env)`.\n        *   Then: Return value should be `(['arg1'], '')`? No, wait.\n        *   If `COMP_WORDS` is `['mycmd', 'arg1']`, index 0=mycmd, index 1=arg1.\n        *   Slice from 1 to 5 -> `['arg1']`.\n        *   Word at index 5 -> out of bounds -> `''`.\n\n    *   R3 (Alternative for R2): Minimal case.\n        *   Given: `env = {\"COMP_WORDS\": \"mycmd\", \"COMP_CWORD\": \"0\"}`.\n        *   When: Calling `parse_completion_env(env)`.\n        *   Then: Return value should be `([], 'mycmd')`? No, usually the command is index 0. If CWORD is 0, incomplete is the command itself.\n        *   Slice from 1 to 0 -> `[]`.\n        *   Word at index 0 -> `'mycmd'`.\n\n    *   Let's refine R1 and R2 based on the rule sketch provided in the idea:\n        *   R1: \"The function must parse the 'COMP_WORDS' value from the provided environment using `split_arg_string`.\" (This is a requirement, but for a test case we need specific inputs/outputs).\n        *   R2: \"It must return a tuple (args, incomplete) where args is the slice of words from index 1 to COMP_CWORD and incomplete is the word at index COMP_CWORD or an empty string if the index is out of bounds.\"\n\n    *   Rule 1 (Standard case):\n        *   Given: `env = {\"COMP_WORDS\": \"click run --help\", \"COMP_CWORD\": \"2\"}`.\n        *   When: calling `parse_completion_env(env)`.\n        *   Then: it returns `(['run'], '--help')`.\n\n    *   Rule 2 (Out of bounds case):\n        *   Given: `env = {\"COMP_WORDS\": \"click run\", \"COMP_CWORD\": \"5\"}`.\n        *   When: calling `parse_completion_env(env)`.\n        *   Then: it returns `(['run'], '')`.\n\n    *   Check rule count: 2.\n    *   Check rule kind: `parsing` (at least one).\n    *   Check literal return values: Yes, tuples of lists and strings.",
+    "thinking_chars": 3322,
+    "total_duration_ns": 21740703974
+  },
+  "model_digest": "6316f0629137b426c9d9b853ffc4c8209589f30ee39aebede6285096c0ff47e7",
+  "model_reported": "gemma4:31b",
+  "model_requested": "gemma4:31b",
+  "n": 2,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 5,
+    "stream": true,
+    "temperature": 0.2,
+    "think": true
+  },
+  "output_schema_sha256": "6e37295012d3ee0dd288a15049e2523f77677e6bcdae0081271c7a79ccf85f2f",
+  "paid": false,
+  "prompt_file": "C2-rules-2.prompt.txt",
+  "prompt_sha256": "6d36fcb1c3b4900379751afe7eff97ae286bb59f95472f7264b243427c3f0058",
+  "raw_response": "{\n \"rules\": [\n  {\n   \"id\": \"R1\",\n   \"kind\": \"parsing\",\n   \"given\": \"an environment `env = {'COMP_WORDS': 'click run --help', 'COMP_CWORD': '2'}`\",\n   \"when\": \"calling `parse_completion_env(env)`\",\n   \"then\": \"it returns `(['run'], '--help')`\"\n  },\n  {\n   \"id\": \"R2\",\n   \"kind\": \"parsing\",\n   \"given\": \"an environment `env = {'COMP_WORDS': 'click run', 'COMP_CWORD': '5'}`\",\n   \"when\": \"calling `parse_completion_env(env)`\",\n   \"then\": \"it returns `(['run'], '')`\"\n  }\n ]\n}",
+  "role": "C2-rules",
+  "run_id": "20261126T124106Z-generate-92c8bf",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 22.281,
+  "seed": 5,
+  "started_at": "2026-11-26T13:17:33.104352+00:00",
+  "status": "ok",
+  "temperature": 0.2,
+  "timeout_s": 600.0,
+  "tokens_in": 1835,
+  "tokens_out": 187,
+  "try": 1
+}

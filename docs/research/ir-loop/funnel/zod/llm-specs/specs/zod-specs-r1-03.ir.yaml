@@ -1,0 +1,38 @@
+# Research candidate zod-specs-r1-03 (llm-specs); counted = false. Do not edit: regenerate from the decision log.
+schema_version: repoforge-ir/1
+api:
+- {doc: Minimum allowed length of the string., kind: new_parameter, name: min_len, owner: Option, signature: 'Option(...,
+    min_len=8)', value_type: int}
+- {doc: Maximum allowed length of the string., kind: new_parameter, name: max_len, owner: Option, signature: 'Option(...,
+    max_len=32)', value_type: int}
+command:
+  params:
+  - api_args: {max_len: 32, min_len: 8}
+    decls: [--token]
+    kind: option
+    name: token
+    type: string
+id: string-length-range
+kind: feature
+ops:
+- {id: t_cli, op: read_source, param: token, source: cli}
+- after: [t_cli]
+  id: t_src
+  op: resolve_precedence
+  order: [cli]
+  param: token
+- after: [t_src]
+  id: t_len
+  on_error: t_err
+  op: validate
+  param: token
+  predicate: {kind: length, max: 32, min: 8}
+- error_class: bad_parameter
+  fields: {limit: limit}
+  id: t_err
+  op: format_error
+  template: Token length must be between {limit} characters.
+summary: Validates that a string's length falls within a specified minimum and maximum range.
+title: Restrict string length range
+provenance: search
+repo: {adapter: zod, commit: b500a2ee95134f81d74da7911d7378dd2853d042, tag: ''}

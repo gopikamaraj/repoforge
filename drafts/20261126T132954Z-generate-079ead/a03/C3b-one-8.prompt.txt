@@ -1,0 +1,156 @@
+[system]
+Write ONE case of kind <kind> for <rule>, using <pattern>. <problem> says why it is needed: a case that already passed with the current code, a replacement for a case that had to be dropped, or a careless implementation that passes every existing case.
+
+The new case must differ from every case in <existing_cases> and must fail with the current code unless its kind is 'guard'. Same format as <example>: slots with a JSON value for every slot of <pattern>, and exactly one expected result that follows from the rule text alone.
+
+[user]
+<idea>
+{
+ "name": "tuple-single-item",
+ "title": "Allow Tuple to accept a single value if it has one type",
+ "behaviour": "Tuple([type]) will accept a single non-sequence value instead of requiring a list/tuple of one item.",
+ "new_names": [],
+ "changed_names": [
+  "click.Tuple"
+ ],
+ "anchors": [
+  "src/click/types.py::Tuple"
+ ],
+ "rule_sketch": [
+  "If Tuple has one type, convert accepts a non-sequence value by treating it as a single-item list.",
+  "If Tuple has multiple types, convert still requires a sequence of the correct length."
+ ],
+ "estimated_changed_lines": 5,
+ "tags": {
+  "task_type": "change",
+  "area": "types",
+  "rule_kind": "cross-command",
+  "api_surface": "changed-behaviour",
+  "rule_count": 1
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.Tuple",
+  "kind": "class",
+  "signature": "class Tuple(CompositeParamType[tuple[t.Any, ...]])",
+  "summary": "A composite type that allows a single non-sequence value to be accepted if it contains only one type."
+ }
+]
+</api>
+
+<rule>
+{
+ "id": "*",
+ "kind": "guard",
+ "given": "existing behaviour of click.Tuple",
+ "when": "it is used WITHOUT the new feature (no new names, parameters or values)",
+ "then": "the result is exactly what the library returns today"
+}
+</rule>
+
+<pattern>
+{
+ "type": "call",
+ "setup": "t = click.Tuple({types})",
+ "expr": "t.convert({value}, None, None)",
+ "command": null,
+ "args": null,
+ "input_slot": null,
+ "slots": [
+  {
+   "name": "types",
+   "meaning": "the list of types passed to click.Tuple"
+  },
+  {
+   "name": "value",
+   "meaning": "the value to convert"
+  }
+ ]
+}
+</pattern>
+
+<kind>
+guard
+</kind>
+
+<problem>
+this guard fails with the current code (AttributeError: 'str' object has no attribute '__name__'. Did you mean: '__ne__'?); a guard must describe what the library does today
+</problem>
+
+<existing_cases>
+[
+ {
+  "id": "G-guard-1",
+  "rule": "*",
+  "kind": "guard",
+  "visibility": "hidden",
+  "origin": "pin-repair",
+  "type": "call",
+  "setup": "t = click.Tuple(['click.STRING'])",
+  "expr": "t.convert('hello', None, None)",
+  "expect": {
+   "raises": "click.BadParameter",
+   "match": "is not a valid tuple"
+  },
+  "why": "Existing behavior: Tuple with one type requires a sequence (e.g., ['hello']). Passing a single string 'hello' should be treated as a non-sequence value and fail before the new feature is implemented.",
+  "slots": {
+   "types": [
+    "click.STRING"
+   ],
+   "value": "hello"
+  }
+ },
+ {
+  "id": "G-guard-2",
+  "rule": "*",
+  "kind": "guard",
+  "visibility": "hidden",
+  "origin": "pin-repair",
+  "type": "call",
+  "setup": "t = click.Tuple(['click.FLOAT'])",
+  "expr": "t.convert('not-a-float', None, None)",
+  "expect": {
+   "raises": "click.BadParameter",
+   "match": "is not a valid tuple"
+  },
+  "why": "Existing behavior: Tuple with one type requires a sequence; passing a single non-sequence value (even if it's a string) should fail with BadParameter.",
+  "slots": {
+   "types": [
+    "click.FLOAT"
+   ],
+   "value": "not-a-float"
+  }
+ }
+]
+</existing_cases>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.types`: BOOL, BoolParamType, Choice, CompositeParamType, DateTime, DateTimeInfoDict, FLOAT, File, FileInfoDict, FloatParamType, FloatRange, FuncParamType, INT, IntParamType, IntRange, OptionHelpExtra, ParamType, ParamTypeInfoDict, Path, PathInfoDict, STRING, StringParamType, Tuple, TupleInfoDict, UNPROCESSED, UUID, UUIDParameterType, UnprocessedParamType, convert_type.
+NOT importable from `click` top level: BoolParamType (use click.types.BoolParamType), CompositeParamType (use click.types.CompositeParamType), DateTimeInfoDict (use click.types.DateTimeInfoDict), FileInfoDict (use click.types.FileInfoDict), FloatParamType (use click.types.FloatParamType), FuncParamType (use click.types.FuncParamType), IntParamType (use click.types.IntParamType), OptionHelpExtra (use click.types.OptionHelpExtra), ParamTypeInfoDict (use click.types.ParamTypeInfoDict), PathInfoDict (use click.types.PathInfoDict), StringParamType (use click.types.StringParamType), TupleInfoDict (use click.types.TupleInfoDict), UUIDParameterType (use click.types.UUIDParameterType), UnprocessedParamType (use click.types.UnprocessedParamType), convert_type (use click.types.convert_type).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "case": {
+  "kind": "invalid",
+  "slots": {
+   "step": 5,
+   "value": "7"
+  },
+  "expected": {
+   "kind": "raises",
+   "exception": "click.BadParameter",
+   "message_fragment": "not a multiple of 5"
+  },
+  "why": "a value off the grid is rejected"
+ }
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

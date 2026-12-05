@@ -1,0 +1,83 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..e60025b 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2999,6 +2999,8 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        max_uses: int | None = None,
++        min_uses: int | None = None,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3010,6 +3012,9 @@ class Option(Parameter):
+             **attrs,
+         )
+ 
++        self.max_uses = max_uses
++        self.min_uses = min_uses
++
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+         if prompt is True:
+@@ -3691,6 +3696,59 @@ class Option(Parameter):
+ 
+             return value
+ 
++        # Validate max_uses for command line and environment sources before processing
++        if (self.max_uses is not None and value is not UNSET and 
++            not isinstance(value, str) and self.multiple):
++            source = ctx.get_parameter_source(self.name)
++            if source in (ParameterSource.COMMANDLINE, ParameterSource.ENVIRONMENT):
++                # Count the number of values
++                if isinstance(value, list) or isinstance(value, tuple):
++                    count = len(value)
++                else:
++                    count = 1
++                
++                if count > self.max_uses:
++                    raise UsageError(
++                        _("Option {option} was used {count} times; at most {limit} are allowed.").format(
++                            option=" / ".join(f"'{opt}'" for opt in self.opts),
++                            count=count,
++                            limit=self.max_uses
++                        ),
++                        ctx=ctx
++                    )
++
++        # Process the value normally first using Parameter.process_value
++        processed_value = Parameter.process_value(self, ctx, value)
++        
++        # Validate min_uses after all processing is done
++        if self.min_uses is not None and processed_value is not UNSET:
++            # Count the number of values in the final result
++            if isinstance(processed_value, list) or isinstance(processed_value, tuple):
++                count = len(processed_value)
++            else:
++                count = 1 if processed_value is not None else 0
++                
++            if count < self.min_uses:
++                raise BadParameter(
++                    _("got {count} values, but at least {limit} are required.").format(
++                        count=count,
++                        limit=self.min_uses
++                    ),
++                    ctx=ctx,
++                    param=self
++                )
++        
++        return processed_value
++        # process_value has to be overridden on Options in order to capture
++        # `value == UNSET` cases before `type_cast_value()` gets called.
++        if self.is_flag and not self.required and self.is_bool_flag and value is UNSET:
++            value = False
++
++            if self.callback is not None:
++                value = self.callback(ctx, self, value)
++
++            return value
++
+         # in the normal case, rely on Parameter.process_value
+         return super().process_value(ctx, value)
+ 

@@ -1,0 +1,76 @@
+[system]
+You write plausible WRONG implementations of a feature contract, to prove that its tests catch real
+mistakes. You see the contract and a correct reference patch. Write exactly 3 wrong patches.
+
+Requirements:
+- Each wrong patch violates EXACTLY ONE named rule (breaks_rule) in a subtle, realistic way that a careless
+  engineer could make (an off-by-one, a wrong precedence, a missing case, a slightly different message).
+  Everything else must still behave like the reference.
+- The 3 patches should break different rules where the contract has more than one rule.
+- Each patch is a list of edits applied ON TOP OF the reference patch (same edit operations as an
+  implementer: replace_symbol, insert_after_symbol, replace_text, create_file).
+- The code must still import and run; do not break unrelated behaviour.
+
+[user]
+<contract>
+{
+ "title": "Add validation for input stream and input content in CliRunner.invoke",
+ "task_type": "feature",
+ "instruction": "# Add validation for input stream and input content in CliRunner.invoke\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the feature below in click's source code (`/app/src/click`).\n\n## Goal\n\nAdd a cross-parameter validation to `CliRunner.invoke` to prevent ambiguous input definitions.\n\n## Public API\n\nThe `CliRunner.invoke` method currently accepts `input`. We want to add a new keyword parameter `input_as_bytes` to `CliRunner.invoke`. If both `input` and `input_as_bytes` are provided and are truthy, it should raise a `TypeError`.\n\n## Rules\n\n- **R1.** If `CliRunner.invoke` is called with both `input` and `input_as_bytes` being non-None, it must raise a `TypeError` with the message 'cannot provide both input and input_as_bytes'.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "cross-parameter",
+   "text": "If `CliRunner.invoke` is called with both `input` and `input_as_bytes` being non-None, it must raise a `TypeError` with the message 'cannot provide both input and input_as_bytes'."
+  }
+ ],
+ "api_sketch": "The `CliRunner.invoke` method currently accepts `input`. We want to add a new keyword parameter `input_as_bytes` to `CliRunner.invoke`. If both `input` and `input_as_bytes` are provided and are truthy, it should raise a `TypeError`."
+}
+</contract>
+
+<reference_patch>
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..73f2881 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -597,6 +597,7 @@ class CliRunner:
+         cli: Command,
+         args: str | cabc.Sequence[str] | None = None,
+         input: str | bytes | t.IO[t.Any] | None = None,
++        input_as_bytes: str | bytes | t.IO[t.Any] | None = None,
+         env: cabc.Mapping[str, str | None] | None = None,
+         catch_exceptions: bool | None = None,
+         color: bool = False,
+@@ -615,6 +616,7 @@ class CliRunner:
+                      as a Unix shell command. More details at
+                      :func:`shlex.split`.
+         :param input: the input data for `sys.stdin`.
++        :param input_as_bytes: the input data for `sys.stdin` as bytes.
+         :param env: the environment overrides.
+         :param catch_exceptions: Whether to catch any other exceptions than
+                                  ``SystemExit``. If :data:`None`, the value
+@@ -632,8 +634,8 @@ class CliRunner:
+             The result object always returns the ``stderr_bytes`` stream.
+ 
+         .. versionchanged:: 8.0
+-            The result object has the ``return_value`` attribute with
+-            the value returned from the invoked command.
++            The result object has the ``return_value`` attribute with the
++            value returned from the invoked command.
+ 
+         .. versionchanged:: 4.0
+             Added the ``color`` parameter.
+@@ -645,6 +647,9 @@ class CliRunner:
+             The result object has the ``exc_info`` attribute with the
+             traceback if available.
+         """
++        if input is not None and input_as_bytes is not None:
++            raise TypeError("cannot provide both input and input_as_bytes")
++
+         exc_info = None
+         if catch_exceptions is None:
+             catch_exceptions = self.catch_exceptions
+
+</reference_patch>
+
+Answer with one JSON object matching the response schema. No prose outside it.

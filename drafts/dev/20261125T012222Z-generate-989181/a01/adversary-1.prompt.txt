@@ -1,0 +1,86 @@
+[system]
+You write plausible WRONG implementations of a feature contract, to prove that its tests catch real
+mistakes. You see the contract and a correct reference patch. Write exactly 3 wrong patches.
+
+Requirements:
+- Each wrong patch violates EXACTLY ONE named rule (breaks_rule) in a subtle, realistic way that a careless
+  engineer could make (an off-by-one, a wrong precedence, a missing case, a slightly different message).
+  Everything else must still behave like the reference.
+- The 3 patches should break different rules where the contract has more than one rule.
+- Each patch is a list of edits applied ON TOP OF the reference patch (same edit operations as an
+  implementer: replace_symbol, insert_after_symbol, replace_text, create_file).
+- The code must still import and run; do not break unrelated behaviour.
+
+[user]
+<contract>
+{
+ "title": "Add a stateful execution guard decorator",
+ "task_type": "feature",
+ "instruction": "# Add a stateful execution guard decorator\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the feature below in click's source code (`/app/src/click`).\n\n## Goal\n\nAdd a decorator that checks a predicate function before executing a command, allowing for state-dependent command execution.\n\n## Public API\n\nclick.ensure_state(predicate: Callable[[], bool], error_message: str) -> Callable[[FC], FC]\n\n## Rules\n\n- **R1.** If `click.ensure_state(predicate, error_message)` is applied to a command, and `predicate()` returns `False` when the command is invoked, the command must not execute, and a `click.ClickException` must be raised with the exact message provided in `error_message`.\n- **R2.** If `click.ensure_state(predicate, error_message)` is applied to a command, and `predicate()` returns `True` when the command is invoked, the command must execute normally, and the return value of the command must be returned by the decorated function.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "state",
+   "text": "If `click.ensure_state(predicate, error_message)` is applied to a command, and `predicate()` returns `False` when the command is invoked, the command must not execute, and a `click.ClickException` must be raised with the exact message provided in `error_message`."
+  },
+  {
+   "id": "R2",
+   "kind": "state",
+   "text": "If `click.ensure_state(predicate, error_message)` is applied to a command, and `predicate()` returns `True` when the command is invoked, the command must execute normally, and the return value of the command must be returned by the decorated function."
+  }
+ ],
+ "api_sketch": "click.ensure_state(predicate: Callable[[], bool], error_message: str) -> Callable[[FC], FC]"
+}
+</contract>
+
+<reference_patch>
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..683447c 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -27,6 +27,7 @@ from .decorators import pass_context as pass_context
+ from .decorators import pass_obj as pass_obj
+ from .decorators import password_option as password_option
+ from .decorators import version_option as version_option
++from .decorators import ensure_state as ensure_state
+ from .exceptions import Abort as Abort
+ from .exceptions import BadArgumentUsage as BadArgumentUsage
+ from .exceptions import BadOptionUsage as BadOptionUsage
+diff --git a/src/click/decorators.py b/src/click/decorators.py
+index 0c7b6c4..0efd7e9 100644
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -623,3 +623,29 @@ def help_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]:
+     kwargs.setdefault("callback", show_help)
+ 
+     return option(*param_decls, **kwargs)
++
++
++def ensure_state(
++    predicate: t.Callable[[], bool],
++    error_message: str,
++) -> t.Callable[[FC], FC]:
++    """Decorator that checks a predicate before executing a command.
++
++    If the predicate returns `False`, a `ClickException` is raised with
++    the provided `error_message`.
++
++    :param predicate: A callable that returns `True` if the command
++        should be allowed to execute, `False` otherwise.
++    :param error_message: The error message to raise if the predicate
++        returns `False`.
++    """
++    def decorator(f: FC) -> FC:
++        def new_func(*args: P.args, **kwargs: P.kwargs) -> R:
++            if not predicate():
++                from .exceptions import ClickException
++                raise ClickException(error_message)
++            return f(*args, **kwargs)
++
++        return update_wrapper(new_func, f)
++
++    return decorator
+
+</reference_patch>
+
+Answer with one JSON object matching the response schema. No prose outside it.

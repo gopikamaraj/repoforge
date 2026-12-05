@@ -1,0 +1,82 @@
+{
+  "allowed_inputs": [
+    "anchor_source",
+    "api",
+    "api_facts",
+    "error",
+    "feedback",
+    "public_cases",
+    "rules"
+  ],
+  "attempt_id": "a02",
+  "backend": "ollama",
+  "candidate": 0,
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "anchor_source": "fdb039387998482740cc6668eeaf900542b0a16136ec278efea82218979f1807",
+    "api": "e85b8206fa20d384e0553ba1e79e7e47bb1095f0009bfcf8db31964cb62f1342",
+    "api_facts": "a0d87880ce236d995dfd7ef97bcb383b8c3f41faddeec879a99aa6f6d6162c96",
+    "error": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "feedback": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "public_cases": "c15a64f598a85e5bf7b78d71e9c9906482aebd6db25aa4df6090522f5d6f558f",
+    "rules": "228ab0145393a275c69f8e7307e1e30553bf8198bbe87d48f2006dcfabd1607d"
+  },
+  "meta": {
+    "chunks": 1436,
+    "context": {
+      "estimated_prompt_tokens": 2833,
+      "num_ctx": 65536,
+      "output_tokens": 1436,
+      "prompt_chars": 8497,
+      "prompt_tokens": 2332,
+      "used_fraction": 0.0575
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 4456992000,
+    "first_token_s": 4.563,
+    "load_duration_ns": 4711400,
+    "max_gap_between_chunks_s": 4.563,
+    "server": "primary",
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 4962895000
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 5,
+    "stream": true,
+    "temperature": 0.0,
+    "think": false
+  },
+  "output_schema_sha256": "5a7a3acee5612f001c72ae736b6f1c30863f2ecabc5918f027aa167d66fe70e6",
+  "paid": false,
+  "prompt_file": "D-reference-1.prompt.txt",
+  "prompt_sha256": "d549a5d999e41bc222bb940c731873757034fdc97c2fe80b6afde281220606b5",
+  "raw_response": "{\n \"edits\": [\n  {\n   \"path\": \"src/click/shell_completion.py\",\n   \"op\": \"insert_after_symbol\",\n   \"symbol\": \"split_arg_string\",\n   \"new\": \"def parse_completion_args(words_str: str, cword_str: str) -> tuple[list[str], str]:\\n    \\\"\\\"\\\"Split a shell completion string into a list of preceding arguments and the current incomplete token.\\n\\n    :param words_str: The full command line string.\\n    :param cword_str: The index of the current word being completed.\\n\\n    :return: A tuple containing a list of preceding arguments and the current incomplete token.\\n    \\\"\\\"\\\"\\n    words = split_arg_string(words_str)\\n    try:\\n        cword_idx = int(cword_str)\\n    except ValueError:\\n        cword_idx = 0\\n\\n    if cword_idx >= len(words):\\n        # If cword_idx is out of bounds, it means we are completing a new token.\\n        # However, split_arg_string might have missed the partial token if it's at the end.\\n        # But if it's out of bounds, we check if there's a trailing partial token.\\n        # Actually, split_arg_string handles partial tokens by appending them to the list.\\n        # If cword_idx is len(words), it means the current token is the last one in 'words'.\\n        # But if the user is typing a NEW token, cword_idx would be len(words).\\n        # In that case, the current token is empty.\\n        return words[:-1], \\\"\\\"\\n\\n    # If cword_idx is within bounds, the current token is words[cword_idx].\\n    # We want all words before it, and the current word itself.\\n    # But wait, if cword_idx is 0, we want [] and words[0].\\n    # If cword_idx is 1, we want [words[0]] and words[1].\\n    # If cword_idx is len(words)-1, we want words[:-1] and words[-1].\\n\\n    # Let's re-evaluate R2: words_str='cmd', cword_str='1' -> ([], '')\\n    # words = ['cmd'], len(words) = 1. cword_idx = 1. 1 >= 1 is True. Returns ([], ''). Correct.\\n\\n    # R1: words_str='cmd \\\"arg 1\\\" arg2', cword_str='2' -> (['arg 1'], 'arg2')\\n    # words = ['cmd', 'arg 1', 'arg2'], len(words) = 3. cword_idx = 2.\\n    # 2 >= 3 is False. Returns (words[:2], words[2])? No, that's (['cmd', 'arg 1'], 'arg2').\\n    # The rule says (['arg 1'], 'arg2'). This implies 'cmd' is not part of the preceding args?\\n    # No, 'cmd' is the command. Usually shell completion args are the arguments to the command.\\n    # Let's look at R1 again: words_str='cmd \\\"arg 1\\\" arg2', cword_str='2' -> (['arg 1'], 'arg2')\\n    # Wait, if words = ['cmd', 'arg 1', 'arg2'], then words[:2] is ['cmd', 'arg 1'].\\n    # If the result is (['arg 1'], 'arg2'), it means 'cmd' was skipped.\\n    # Let's check R2: words_str='cmd \\\"arg 1\\\" arg2 arg3', cword_str='3' -> (['arg 1', 'arg2'], 'arg3')\\n    # words = ['cmd', 'arg 1', 'arg2', 'arg3'], len(words) = 4. cword_idx = 3.\\n    # Result is (['arg 1', 'arg2'], 'arg3'). Again, 'cmd' is skipped.\\n    # So the preceding args are words[1:cword_idx].\\n\\n    # Let's refine:\\n    # words = split_arg_string(words_str)\\n    # cword_idx = int(cword_str)\\n    # if cword_idx >= len(words):\\n    #     return words[1:cword_idx], \\\"\\\"\\n    # else:\\n    #     return words[1:cword_idx], words[cword_idx]\\n\\n    # Let's test R1 with this: words=['cmd', 'arg 1', 'arg2'], cword_idx=2.\\n    # 2 >= 3 is False. Return words[1:2], words[2] -> (['arg 1'], 'arg2'). Correct.\\n    # Let's test R2 with this: words=['cmd', 'arg 1', 'arg2', 'arg3'], cword_idx=3.\\n    # 3 >= 4 is False. Return words[1:3], words[3] -> (['arg 1', 'arg2'], 'arg3'). Correct.\\n    # Let's test R2 boundary: words=['cmd'], cword_idx=1.\\n    # 1 >= 1 is True. Return words[1:1], \\\"\\\" -> ([], \\\"\\\"). Correct.\\n\\n    # One more check: what if words_str is empty?\\n    # words = [], cword_idx = 0. 0 >= 0 is True. Return words[1:0], \\\"\\\" -> ([], \\\"\\\"). Correct.\\n\\n    # Implementation:\\n    words = split_arg_string(words_str)\\n    try:\\n        cword_idx = int(cword_str)\\n    except ValueError:\\n        cword_idx = 0\\n\\n    if cword_idx >= len(words):\\n        return words[1:cword_idx], \\\"\\\"\\n\\n    return words[1:cword_idx], words[cword_idx]\\n\"\n  }\n ]\n}",
+  "role": "D-reference",
+  "run_id": "20261125T153113Z-generate-0bb11d",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 9.078,
+  "seed": 5,
+  "started_at": "2026-11-25T15:59:37.014826+00:00",
+  "status": "ok",
+  "temperature": 0.0,
+  "timeout_s": 600.0,
+  "tokens_in": 2332,
+  "tokens_out": 1436,
+  "try": 1
+}

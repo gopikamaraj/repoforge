@@ -1,0 +1,132 @@
+# Phase 1 Stage 8 held-out replay spec for click c53d3732, written only from the commit message and its
+# CHANGES entry (evidence/08/read/c53d3732.txt). Provenance: human-authored (this session).
+schema_version: repoforge-ir/1
+id: h-c53d3732
+kind: bugfix
+title: An empty envvar is shown like no envvar
+summary: 'With show_envvar=True, an option whose envvar is empty shows the same help and error message as one without
+  an envvar: no ''[env var: ]'' in help and no env-var hint in the error.'
+repo:
+  adapter: click
+  commit: c53d3732b98c764932e146c007146ad402acb229
+  tag: ''
+provenance: human-authored
+command:
+  name: cli
+  params:
+  - name: foo
+    decls:
+    - --foo
+    envvar: ''
+    attrs:
+      show_envvar: true
+      help: Foo.
+      required: true
+  - name: bar
+    decls:
+    - --bar
+    envvar: APP_BAR
+    attrs:
+      show_envvar: true
+      help: Bar.
+      required: true
+ops:
+- id: foo_cli
+  op: read_source
+  param: foo
+  source: cli
+- id: foo_con
+  op: read_source
+  param: foo
+  source: config
+- id: foo_def
+  op: read_source
+  param: foo
+  source: default
+- id: foo_src
+  op: resolve_precedence
+  param: foo
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - foo_cli
+  - foo_con
+  - foo_def
+- id: bar_cli
+  op: read_source
+  param: bar
+  source: cli
+- id: bar_env
+  op: read_source
+  param: bar
+  source: env
+- id: bar_con
+  op: read_source
+  param: bar
+  source: config
+- id: bar_def
+  op: read_source
+  param: bar
+  source: default
+- id: bar_src
+  op: resolve_precedence
+  param: bar
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - bar_cli
+  - bar_env
+  - bar_con
+  - bar_def
+- id: help_names
+  op: help_fragment
+  slot: names
+  params: &id001
+  - foo
+  - bar
+- id: help_text
+  op: help_fragment
+  slot: help
+  params: *id001
+- id: help_envvar
+  op: help_fragment
+  slot: extra
+  key: envvar
+  template: 'env var: {value}'
+  params: *id001
+- id: foo_req
+  op: validate
+  param: foo
+  predicate:
+    kind: required
+  after:
+  - foo_src
+  on_error: missing
+- id: bar_req
+  op: validate
+  param: bar
+  predicate:
+    kind: required
+  after:
+  - bar_src
+  on_error: missing
+- id: missing
+  op: format_error
+  error_class: usage
+  template: Missing option {hint}{env}.
+  fields:
+    hint: param.opts
+  conditional:
+    env:
+      when:
+      - attr: show_envvar
+      - attr: envvar
+      template: ' (env var: ''{envvar}'')'
+unexpressed:
+- rule: An envvar sequence prints all its variables in the error message
+  why: ParamSpec.envvar is a single string; envvar sequences are not in the IR.

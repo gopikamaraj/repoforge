@@ -1,0 +1,41 @@
+# Research candidate click-specs-r1-03 (llm-specs); counted = false. Do not edit: regenerate from the decision log.
+schema_version: repoforge-ir/1
+api: []
+command:
+  params:
+  - {kind: argument, name: user_id}
+id: combine-validation
+kind: feature
+ops:
+- {id: uid_cli, op: read_source, param: user_id, source: cli}
+- after: [uid_cli]
+  id: uid_res
+  op: resolve_precedence
+  order: [cli]
+  param: user_id
+- after: [uid_res]
+  id: uid_req
+  on_error: uid_err_req
+  op: validate
+  param: user_id
+  predicate: {kind: required}
+- after: [uid_req]
+  id: uid_reg
+  on_error: uid_err_reg
+  op: validate
+  param: user_id
+  predicate: {kind: regex, pattern: '^[0-9a-fA-F]{8}$'}
+- error_class: usage
+  fields: {missing.opts: missing.opts}
+  id: uid_err_req
+  op: format_error
+  template: 'Missing required argument: {missing.opts}'
+- error_class: bad_parameter
+  fields: {param.opts: param.opts}
+  id: uid_err_reg
+  op: format_error
+  template: Argument {param.opts} must be an 8-char hex string.
+summary: Allow applying multiple validation rules to a single command argument.
+title: Combine Multiple Argument Validation Rules
+provenance: search
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}

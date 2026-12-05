@@ -1,0 +1,33 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..c14a30c 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -360,6 +360,7 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        strip_value: bool = False,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -385,6 +386,7 @@ class Context:
+ 
+         #: the user object stored.
+         self.obj = obj
++        self.strip_value = strip_value
+         self._meta = getattr(parent, "meta", {})
+ 
+         #: A dictionary (-like object) with defaults for parameters.
+@@ -2561,6 +2563,12 @@ class Parameter(ABC):
+                 value = default_value
+                 source = ParameterSource.DEFAULT
+ 
++
++        if ctx.strip_value and value is not UNSET:
++            if isinstance(value, str):
++                value = value.strip()
++            elif isinstance(value, (list, tuple)):
++                value = type(value)(x.strip() if isinstance(x, str) else x for x in value)
+         return value, source
+ 
+     def type_cast_value(self, ctx: Context, value: t.Any) -> t.Any:

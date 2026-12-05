@@ -1,0 +1,45 @@
+[system]
+A test case fails against an implementation. Decide who is wrong, using ONLY the rule text.
+
+- implementation_wrong: the case's expected result follows from the rule; the implementation must change.
+- case_contradicts_rule: the case's expected result contradicts the rule text; give corrected_expect, which must be stated by the rule itself.
+- case_ambiguous: the rule does not decide this input; the case should be dropped.
+
+<expected> is what the case expects, <actual> what the implementation did. Explain in one or two sentences.
+
+[user]
+<rule>
+R1 (compatibility): given a CliRunner instance with environment variable 'X' set to 'Y' and overrides {'A': '1'}, when calling make_env(overrides={'A': '1'}, merge=False), then returns {'A': '1'}
+</rule>
+
+<case>
+{
+ "type": "call",
+ "setup": "import os\nimport click\nrunner = click.testing.CliRunner()\nos.environ['X'] = 'Y'\noverrides = {'A': '1'}",
+ "expr": "runner.make_env(overrides=overrides, merge=True)",
+ "why": "When merge=True (the default), the overrides must be merged with the existing environment variables."
+}
+</case>
+
+<expected>
+{
+ "value": "{'X': 'Y', 'A': '1'}"
+}
+</expected>
+
+<actual>
+AssertionError: expected {'X': 'Y', 'A': '1'}, got {'A': '1'}
+assert {'A': '1'} == {'A': '1', 'X': 'Y'}
+  
+  Omitting 1 identical items, use -vv to show
+  Right contains 1 more item:
+  {'X': 'Y'}
+  Use -v to get more diff
+</actual>
+
+<error>
+Your previous answer was rejected by automatic checks. Fix exactly these problems and answer again:
+- case_contradicts_rule needs corrected_expect
+</error>
+
+Answer with one JSON object that matches the response schema. Nothing else.

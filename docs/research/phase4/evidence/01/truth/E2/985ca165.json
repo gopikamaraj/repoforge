@@ -1,0 +1,97 @@
+{
+ "id": "985ca165",
+ "set": "E2",
+ "spec": "specs/click/p2-b1/985ca165.ir.yaml",
+ "commit": "985ca1651be08747ce713eb52568f8c8a932131f",
+ "parent": "1b4915931c1b32ad1bcd043132a0831d71be3aa4",
+ "truth": {
+  "upstream": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.get_help_record",
+    "kind": "edit",
+    "lines": [
+     2703,
+     2710,
+     2704,
+     2711,
+     2722,
+     2723
+    ],
+    "code": [
+     "default_value = self.get_default(ctx, call=False)",
+     "default_string: t.Union[str, t.Any] = f\"({self.show_default})\"",
+     "resilient = ctx.resilient_parsing",
+     "ctx.resilient_parsing = True",
+     "try:",
+     "finally:",
+     "ctx.resilient_parsing = resilient",
+     "default_string = f\"({self.show_default})\"",
+     "default_string = default_value",
+     "default_string = str(default_value)"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/core.py",
+    "qualname": "Parameter",
+    "kind": "edit",
+    "lines": [
+     2218
+    ],
+    "code": [
+     "try:",
+     "return self.type_cast_value(ctx, value)",
+     "except BadParameter:",
+     "if ctx.resilient_parsing:",
+     "return value",
+     "raise"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/core.py",
+    "qualname": "Parameter.get_default",
+    "kind": "edit",
+    "lines": [
+     2217
+    ],
+    "code": [
+     "return self.type_cast_value(ctx, value)"
+    ],
+    "imports_only": false
+   }
+  ],
+  "phase3_model": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.get_help_record",
+    "kind": "edit",
+    "lines": [
+     2703,
+     2706,
+     2707,
+     2708,
+     2709,
+     2724,
+     2725
+    ],
+    "code": [
+     "default_value = self.get_default(ctx, call=False)",
+     "if show_default_is_str or (",
+     "default_value is not None and (self.show_default or ctx.show_default)",
+     "):",
+     "if show_default_is_str or (self.show_default or ctx.show_default):",
+     "try:",
+     "except Exception:",
+     "default_value = self.default",
+     "extra.append(_(\"default: {default}\").format(default=default_string))",
+     "if default_value is not None or show_default_is_str:"
+    ],
+    "imports_only": false
+   }
+  ]
+ },
+ "upstream_diff": "diff --git a/CHANGES.rst b/CHANGES.rst\nindex 6d807d1..9bc6e54 100644\n--- a/CHANGES.rst\n+++ b/CHANGES.rst\n@@ -25,6 +25,8 @@ Unreleased\n     ``default_map`` lookups. When using patterns like ``AliasedGroup``,\n     override ``resolve_command`` to change the name that is returned if\n     needed. :issue:`1895`\n+-   If a default value is invalid, it does not prevent showing help\n+    text. :issue:`1889`\n \n \n Version 8.0.0\ndiff --git a/src/click/core.py b/src/click/core.py\nindex 3a7533b..7000cff 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2196,6 +2196,10 @@ class Parameter:\n         :param call: If the default is a callable, call it. Disable to\n             return the callable instead.\n \n+        .. versionchanged:: 8.0.1\n+            Type casting can fail in resilient parsing mode. Invalid\n+            defaults will not prevent showing help text.\n+\n         .. versionchanged:: 8.0\n             Looks at ``ctx.default_map`` first.\n \n@@ -2214,7 +2218,13 @@ class Parameter:\n \n             value = value()\n \n-        return self.type_cast_value(ctx, value)\n+        try:\n+            return self.type_cast_value(ctx, value)\n+        except BadParameter:\n+            if ctx.resilient_parsing:\n+                return value\n+\n+            raise\n \n     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:\n         raise NotImplementedError()\n@@ -2700,14 +2710,24 @@ class Option(Parameter):\n                 )\n                 extra.append(_(\"env var: {var}\").format(var=var_str))\n \n-        default_value = self.get_default(ctx, call=False)\n+        # Temporarily enable resilient parsing to avoid type casting\n+        # failing for the default. Might be possible to extend this to\n+        # help formatting in general.\n+        resilient = ctx.resilient_parsing\n+        ctx.resilient_parsing = True\n+\n+        try:\n+            default_value = self.get_default(ctx, call=False)\n+        finally:\n+            ctx.resilient_parsing = resilient\n+\n         show_default_is_str = isinstance(self.show_default, str)\n \n         if show_default_is_str or (\n             default_value is not None and (self.show_default or ctx.show_default)\n         ):\n             if show_default_is_str:\n-                default_string: t.Union[str, t.Any] = f\"({self.show_default})\"\n+                default_string = f\"({self.show_default})\"\n             elif isinstance(default_value, (list, tuple)):\n                 default_string = \", \".join(str(d) for d in default_value)\n             elif callable(default_value):\n@@ -2719,7 +2739,7 @@ class Option(Parameter):\n                     (self.opts if self.default else self.secondary_opts)[0]\n                 )[1]\n             else:\n-                default_string = default_value\n+                default_string = str(default_value)\n \n             extra.append(_(\"default: {default}\").format(default=default_string))\n \n",
+ "phase3_patch": "docs/research/phase3/evidence/02/replay/985ca165.diff"
+}

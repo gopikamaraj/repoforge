@@ -1,0 +1,99 @@
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..276653a 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1094,6 +1094,14 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+ 
+     envvar_list_splitter: t.ClassVar[str] = os.path.pathsep
+ 
++    exists: bool
++    file_okay: bool
++    dir_okay: bool
++    readable: bool
++    writable: bool
++    executable: bool
++    resolve_path: bool
++    allow_dash: bool
+     exists: bool
+     file_okay: bool
+     dir_okay: bool
+@@ -1103,19 +1111,17 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+     resolve_path: bool
+     allow_dash: bool
+     name: str
+-
+-    def __init__(
+-        self,
+-        exists: bool = False,
+-        file_okay: bool = True,
+-        dir_okay: bool = True,
+-        writable: bool = False,
+-        readable: bool = True,
+-        resolve_path: bool = False,
+-        allow_dash: bool = False,
++    trim_value: bool
+         path_type: type[_PathT_co] | None = None,
+         executable: bool = False,
++        trim_value: bool = False,
++        min_size: int | None = None,
++        value_regex: str | None = None,
+     ) -> None:
++        self.resolve_path = resolve_path
++        self.allow_dash = allow_dash
++        self.type: type[_PathT_co] | None = path_type
++
+         self.exists = exists
+         self.file_okay = file_okay
+         self.dir_okay = dir_okay
+@@ -1125,6 +1131,9 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         self.resolve_path = resolve_path
+         self.allow_dash = allow_dash
+         self.type: type[_PathT_co] | None = path_type
++        self.trim_value = trim_value
++        self.min_size = min_size
++        self.value_regex = value_regex
+ 
+         if self.file_okay and not self.dir_okay:
+             self.name = _("file")
+@@ -1132,11 +1141,6 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+             self.name = _("directory")
+         else:
+             self.name = _("path")
+-
+-    def to_info_dict(self) -> PathInfoDict:
+-        return {
+-            "exists": self.exists,
+-            "file_okay": self.file_okay,
+             "dir_okay": self.dir_okay,
+             "writable": self.writable,
+             "readable": self.readable,
+@@ -1173,6 +1177,29 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+             if self.resolve_path:
+                 rv = os.path.realpath(rv)
+ 
++        # Apply trim_value if enabled
++        if self.trim_value and isinstance(rv, str):
++            rv = rv.strip()
++
++        # Apply min_size validation
++        if self.min_size is not None and len(rv) < self.min_size:
++            self.fail(
++                _("got {count} characters or items, but at least {limit} are required.").format(
++                    count=len(rv), limit=self.min_size
++                ),
++                param,
++                ctx,
++            )
++
++        # Apply value_regex validation
++        if self.value_regex is not None:
++            import re
++            if not re.fullmatch(self.value_regex, str(rv)):
++                self.fail(
++                    _("the value does not match the required pattern."),
++                    param,
++                    ctx,
++                )
+             try:
+                 st = os.stat(rv)
+             except OSError:

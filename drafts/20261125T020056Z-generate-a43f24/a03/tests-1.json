@@ -1,0 +1,66 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "public_api",
+    "required_cases"
+  ],
+  "attempt_id": "a03",
+  "backend": "ollama",
+  "chain": [
+    "ollama",
+    "gemini"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "613252f595b08caa4262084fbbdd95de8120894e8a0ec583b2fc748a9f813070",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "public_api": "cd0c0f2a5262fbabba751d5ceef3db83b07aa9c518c756b12c2692d966beb393",
+    "required_cases": "d76ea8a093c2733130d0f69bd7434f31a146a1a909ddcfdc51ec40c8acf423ab"
+  },
+  "meta": {
+    "chunks": 1963,
+    "done_reason": "stop",
+    "eval_duration_ns": 5823934000,
+    "first_token_s": 5.188,
+    "load_duration_ns": 6691600,
+    "max_gap_between_chunks_s": 5.188,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 6388295000
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 2,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "062a61564955f058a9e6122b9a38d842b1487e7d09e724daf200a740f67c6e4d",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport io\\nimport sys\\nimport click\\nfrom unittest.mock import patch\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_prompt_default_behavior(monkeypatch):\\n    \\\"\\\"\\\"Ensure existing prompt behavior is unchanged (not silent by default).\\\"\\\"\\\"\\n    input_data = \\\"hello\\\\n\\\"\\n    monkeypatch.setattr('sys.stdin', io.StringIO(input_data))\\n    captured = io.StringIO()\\n    monkeypatch.setattr('sys.stdout', captured)\\n    \\n    result = click.termui.prompt(\\\"Enter name\\\")\\n    \\n    assert result == \\\"hello\\\"\\n    assert \\\"Enter name\\\" in captured.getvalue()\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_prompt_silent_mode_suppresses_output(monkeypatch):\\n    \\\"\\\"\\\"R1: prompt with silent=True must not print text to stdout.\\\"\\\"\\\"\\n    input_data = \\\"secret_input\\\\n\\\"\\n    monkeypatch.setattr('sys.stdin', io.StringIO(input_data))\\n    captured = io.StringIO()\\n    monkeypatch.setattr('sys.stdout', captured)\\n    \\n    result = click.termui.prompt(\\\"Sensitive Prompt\\\", silent=True)\\n    \\n    assert result == \\\"secret_input\\\"\\n    assert \\\"Sensitive Prompt\\\" not in captured.getvalue()\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_prompt_silent_mode_with_empty_input(monkeypatch):\\n    \\\"\\\"\\\"R1: prompt with silent=True and empty input.\\\"\\\"\\\"\\n    input_data = \\\"\\\\n\\\"\\n    monkeypatch.setattr('sys.stdin', io.StringIO(input_data))\\n    captured = io.StringIO()\\n    monkeypatch.setattr('sys.stdout', captured)\\n    \\n    result = click.termui.prompt(\\\"Prompt\\\", silent=True)\\n    \\n    assert result == \\\"\\\"\\n    assert \\\"Prompt\\\" not in captured.getvalue()\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_prompt_silent_mode_with_custom_file(monkeypatch):\\n    \\\"\\\"\\\"R1: prompt with silent=True using a custom file object.\\\"\\\"\\\"\\n    input_data = \\\"custom_val\\\\n\\\"\\n    monkeypatch.setattr('sys.stdin', io.StringIO(input_data))\\n    custom_file = io.StringIO()\\n    \\n    result = click.termui.prompt(\\\"Custom File Prompt\\\", silent=True, file=custom_file)\\n    \\n    assert result == \\\"custom_val\\\"\\n    assert \\\"Custom File Prompt\\\" not in custom_file.getvalue()\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_pause_silent_mode_suppresses_output(monkeypatch):\\n    \\\"\\\"\\\"R2: pause with silent=True must not print info message.\\\"\\\"\\\"\\n    captured = io.StringIO()\\n    monkeypatch.setattr('sys.stdout', captured)\\n    \\n    # We mock getchar to simulate the keypress so the test doesn't hang\\n    with patch('click.termui.getchar', return_value=' '):\\n        click.termui.pause(\\\"Press any key to continue\\\", silent=True)\\n    \\n    assert \\\"Press any key to continue\\\" not in captured.getvalue()\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_pause_silent_mode_with_none_info(monkeypatch):\\n    \\\"\\\"\\\"R2: pause with silent=True and no info message.\\\"\\\"\\\"\\n    captured = io.StringIO()\\n    monkeypatch.setattr('sys.stdout', captured)\\n    \\n    with patch('click.termui.getchar', return_value=' '):\\n        click.termui.pause(None, silent=True)\\n    \\n    assert captured.getvalue() == \\\"\\\"\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_pause_silent_mode_waits_for_input(monkeypatch):\\n    \\\"\\\"\\\"R2: pause with silent=True still waits for input (verified by mock call).\\\"\\\"\\\"\\n    captured = io.StringIO()\\n    monkeypatch.setattr('sys.stdout', captured)\\n    \\n    with patch('click.termui.getchar') as mock_getchar:\\n        mock_getchar.return_value = ' ' \\n        click.termui.pause(\\\"Wait\\\", silent=True)\\n        \\n        mock_getchar.assert_called_once()\\n        assert \\\"Wait\\\" not in captured.getvalue()\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_prompt_silent_mode_with_default_value(monkeypatch):\\n    \\\"\\\"\\\"R1: prompt with silent=True and a default value.\\\"\\\"\\\"\\n    input_data = \\\"\\\\n\\\"\\n    monkeypatch.setattr('sys.stdin', io.StringIO(input_data))\\n    captured = io.StringIO()\\n    monkeypatch.setattr('sys.stdout', captured)\\n    \\n    result = click.termui.prompt(\\\"Name\\\", default=\\\"Guest\\\", silent=True)\\n    \\n    assert result == \\\"Guest\\\"\\n    assert \\\"Name\\\" not in captured.getvalue()\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_prompt_silent_mode_with_confirmation(monkeypatch):\\n    \\\"\\\"\\\"R1: prompt with silent=True and confirmation_prompt enabled.\\\"\\\"\\\"\\n    # prompt(..., confirmation_prompt=True) usually calls prompt again internally\\n    # We need to provide two inputs: the value and the confirmation\\n    input_data = \\\"val\\\\ny\\\\n\\\"\\n    monkeypatch.setattr('sys.stdin', io.StringIO(input_data))\\n    captured = io.StringIO()\\n    monkeypatch.setattr('sys.stdout', captured)\\n    \\n    result = click.termui.prompt(\\\"Confirm me\\\", confirmation_prompt=True, silent=True)\\n    \\n    assert result == \\\"val\\\"\\n    assert \\\"Confirm me\\\" not in captured.getvalue()\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_prompt_silent_mode_with_type_conversion(monkeypatch):\\n    \\\"\\\"\\\"R1: prompt with silent=True and type conversion.\\\"\\\"\\\"\\n    input_data = \\\"42\\\\n\\\"\\n    monkeypatch.setattr('sys.stdin', io.StringIO(input_data))\\n    captured = io.StringIO()\\n    monkeypatch.setattr('sys.stdout', captured)\\n    \\n    result = click.termui.prompt(\\\"Number\\\", type=int, silent=True)\\n    \\n    assert result == 42\\n    assert \\\"Number\\\" not in captured.getvalue()\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_prompt_silent_mode_with_hide_input(monkeypatch):\\n    \\\"\\\"\\\"R1: prompt with silent=True and hide_input=True.\\\"\\\"\\\"\\n    input_data = \\\"password\\\\n\\\"\\n    monkeypatch.setattr('sys.stdin', io.StringIO(input_data))\\n    captured = io.StringIO()\\n    monkeypatch.setattr('sys.stdout', captured)\\n    \\n    result = click.termui.prompt(\\\"Password\\\", hide_input=True, silent=True)\\n    \\n    assert result == \\\"password\\\"\\n    assert \\\"Password\\\" not in captured.getvalue()\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_pause_silent_mode_with_error_stream(monkeypatch):\\n    \\\"\\\"\\\"R2: pause with silent=True but outputting to err instead of stdout.\\\"\\\"\\\"\\n    captured_err = io.StringIO()\\n    monkeypatch.setattr('sys.stderr', captured_err)\\n    \\n    with patch('click.termui.getchar', return_value=' '):\\n        click.termui.pause(\\\"Error message\\\", err=True, silent=True)\\n    \\n    # Even if err=True, silent=True should suppress it\\n    assert \\\"Error message\\\" not in captured_err.getvalue()\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T020056Z-generate-a43f24",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 9.391,
+  "seed": 2,
+  "started_at": "2026-11-25T02:02:44.135133+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 3303,
+  "tokens_out": 1963,
+  "try": 1
+}

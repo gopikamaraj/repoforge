@@ -1,0 +1,91 @@
+[system]
+You write black-box pytest tests for a feature contract in a Python repository. You see only the contract,
+not any implementation. Write ONE complete test module.
+
+Requirements:
+- Import only pytest, the standard library and the package under test, and use only its PUBLIC API.
+- The new API does not exist yet when the tests are first run. Never import a NEW name at module level
+  ('from pkg import new_thing' makes the whole module fail to import); write 'import pkg' and use
+  pkg.new_thing inside each test, so each test fails on its own.
+- Copy the `rule` function from <harness> into the module after the imports (do not import it from
+  anywhere; there is no harness module), then decorate EVERY test with
+  @rule("<rule id>", "<case kind>") (one or more), using the rule ids and kinds from <required_cases>.
+  Every required (rule, kind) pair must be covered by at least one test. Guard tests use @rule("*", "guard")
+  and check existing behaviour that must NOT change; they must pass before and after the change.
+- Each test asserts exact values or exact messages from the contract. No test may pass when the feature is
+  missing, except guard tests.
+- Prefer many small tests (10-25) with descriptive names. Plain functions only, no classes.
+- Deterministic: no network, no sleeping, no randomness, no files outside tmp_path.
+- If a CLI is involved, use the package's own test runner.
+- Only assert what the contract states. If the contract does not fix a detail, do not test it.
+
+Notes for this repository:
+- Drive commands with click.testing.CliRunner().invoke(cli, [args]).
+- A command's return value is NOT printed; a command must call click.echo(...) to produce output.
+- With CliRunner, a click.ClickException (or subclass) sets exit_code 1 (UsageError/BadParameter: 2) and its message appears in result.output; any other exception is caught and stored in result.exception with exit_code 1, and its message is NOT in result.output.
+- Prefer calling public functions and methods directly where the contract allows it.
+
+[user]
+<contract>
+{
+ "title": "Add strip_ansi parameter to secho",
+ "task_type": "feature",
+ "instruction": "# Add strip_ansi parameter to secho\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the feature below in click's source code (`/app/src/click`).\n\n## Goal\n\nImplement a new parameter `strip_ansi` for the `click.termui.secho` function. This parameter should allow the user to strip any existing ANSI styling from the input message before applying the new styles provided via keyword arguments.\n\n## Public API\n\nclick.termui.secho(message, ..., strip_ansi: bool = False) -> None\n\n## Rules\n\n- **R1.** If `strip_ansi=True` is passed to `secho`, any ANSI escape sequences present in the original `message` must be removed before the new styles are applied. For example, if `message` is `style('hello', fg='red')` and `secho(message, strip_ansi=True, bold=True)` is called, the resulting output must contain the ANSI code for bold but must NOT contain the ANSI code for red.\n- **R2.** If `strip_ansi=True` is passed but the `message` provided is not a string or bytes-like object, `secho` must raise a `TypeError` with the exact message: 'The strip_ansi parameter requires a string or bytes-like message'.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "output-format",
+   "text": "If `strip_ansi=True` is passed to `secho`, any ANSI escape sequences present in the original `message` must be removed before the new styles are applied. For example, if `message` is `style('hello', fg='red')` and `secho(message, strip_ansi=True, bold=True)` is called, the resulting output must contain the ANSI code for bold but must NOT contain the ANSI code for red."
+  },
+  {
+   "id": "R2",
+   "kind": "error-format",
+   "text": "If `strip_ansi=True` is passed but the `message` provided is not a string or bytes-like object, `secho` must raise a `TypeError` with the exact message: 'The strip_ansi parameter requires a string or bytes-like message'."
+  }
+ ],
+ "api_sketch": "click.termui.secho(message, ..., strip_ansi: bool = False) -> None"
+}
+</contract>
+
+<required_cases>
+[
+ {
+  "rule": "R1",
+  "kind": "normal"
+ },
+ {
+  "rule": "R1",
+  "kind": "boundary"
+ },
+ {
+  "rule": "R2",
+  "kind": "normal"
+ },
+ {
+  "rule": "R2",
+  "kind": "invalid"
+ },
+ {
+  "rule": "R1",
+  "kind": "interaction"
+ },
+ {
+  "rule": "R2",
+  "kind": "interaction"
+ }
+]
+</required_cases>
+
+<harness>
+def rule(rule_id, kind):
+    """RepoForge coverage tag: the contract rule and case kind this test pins (checked statically)."""
+
+    def tag(fn):
+        fn.repoforge_rules = getattr(fn, "repoforge_rules", ()) + ((rule_id, kind),)
+        return fn
+
+    return tag
+
+</harness>
+
+Answer with one JSON object matching the response schema. No prose outside it.

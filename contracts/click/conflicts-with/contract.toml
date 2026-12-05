@@ -1,0 +1,54 @@
+# Golden contract: Step 1's hand-made task (tasks/click-conflicts-with, v1.1.0) expressed as a contract.
+# Building it must reproduce Step 1's behaviour on the full validation matrix.
+schema_version = "repoforge-contract/1"
+instruction = "instruction.md"
+reference_patch = "reference.diff"
+feature_tests = "test_feature.py"
+
+[repo]
+url = "https://github.com/pallets/click"
+tag = "8.5.1"
+commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+adapter = "click"
+
+[task]
+id = "conflicts-with"
+title = "Add mutually exclusive options to click (conflicts_with)"
+type = "feature"
+description = "Add a conflicts_with parameter to click options for mutually exclusive options"
+difficulty = "medium"
+expert_time_estimate_min = 45
+junior_time_estimate_min = 180
+keywords = ["click", "python", "cli", "feature", "option-validation"]
+
+[task.variation]
+area = "core-parsing"
+rule_kinds = ["source-precedence", "cross-parameter", "ordering", "error-format"]
+api_surface = "new-parameter"
+
+[task.public_prior_attempt]
+# No pallets/click PR or issue proposes conflicts_with (checked for Step 1 and again on 2026-11-24).
+kind = "none"
+urls = []
+
+[[wrong_patches]]
+id = "w1-non-default-source-counts"
+path = "wrong/w1-non-default-source-counts.diff"
+breaks = "Treats every non-DEFAULT source as explicit, so DEFAULT_MAP and PROMPT values wrongly conflict"
+expect_failing = ["test_default_map_never_conflicts", "test_prompted_value_never_conflicts"]
+
+[[wrong_patches]]
+id = "w2-declaring-option-listed-first"
+path = "wrong/w2-declaring-option-listed-first.diff"
+breaks = "Lists the option that declared the conflict first instead of using declaration order"
+expect_failing = [
+    "test_declared_on_later_option_only_is_symmetric",
+    "test_first_conflicting_pair_in_declaration_order_is_reported",
+]
+
+[resources]
+cpus = 2
+memory_mb = 4096
+agent_timeout_sec = 1800
+verifier_timeout_sec = 600
+build_timeout_sec = 900

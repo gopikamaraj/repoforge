@@ -1,0 +1,101 @@
+# Phase 1 replay spec for click 17874977 "Added functionality to set flag_value correctly when using envvar (#2788)".
+# Provenance: human-authored (this session), from CHANGES and tests (dev set).
+# migrated by scripts/research/p2_migrate.py (preserve); target era 8.2; explicit deltas left: none
+schema_version: repoforge-ir/1
+id: r-17874977
+kind: bugfix
+title: A flag's envvar gives its flag_value
+summary: When a flag option has an envvar and a flag_value, any non-empty value of the environment variable makes the option
+  take its flag_value, instead of the variable's text.
+repo:
+  adapter: click
+  commit: 1787497713fa389435ed732c9b26274c3cdc458d
+  tag: ''
+provenance: human-authored
+command:
+  name: cli
+  params:
+  - name: upper
+    decls:
+    - --upper
+    kind: flag
+    flag_value: upper
+    envvar: UPPER
+  - name: shout
+    decls:
+    - --shout
+    kind: flag
+    envvar: SHOUT
+ops:
+- id: upper_cli
+  op: read_source
+  param: upper
+  source: cli
+- id: upper_env
+  op: read_source
+  param: upper
+  source: env
+- id: upper_con
+  op: read_source
+  param: upper
+  source: config
+- id: upper_def
+  op: read_source
+  param: upper
+  source: default
+- id: upper_src
+  op: resolve_precedence
+  param: upper
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - upper_cli
+  - upper_env
+  - upper_con
+  - upper_def
+- id: shout_cli
+  op: read_source
+  param: shout
+  source: cli
+- id: shout_env
+  op: read_source
+  param: shout
+  source: env
+- id: shout_con
+  op: read_source
+  param: shout
+  source: config
+- id: shout_def
+  op: read_source
+  param: shout
+  source: default
+- id: shout_src
+  op: resolve_precedence
+  param: shout
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - shout_cli
+  - shout_env
+  - shout_con
+  - shout_def
+- id: upper_act
+  op: activate
+  param: upper
+  after:
+  - upper_cli
+- id: shout_act
+  op: activate
+  param: shout
+  after:
+  - shout_cli
+unexpressed: []
+target:
+  repo: click
+  version: 8.2.0

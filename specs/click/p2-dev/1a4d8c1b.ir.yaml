@@ -1,0 +1,125 @@
+# Phase 1 Stage 8 held-out replay spec for click 1a4d8c1b, written only from the commit message and its
+# CHANGES entry (evidence/08/read/1a4d8c1b.txt). Provenance: human-authored (this session).
+# migrated by scripts/research/p2_migrate.py (native); target era 8.2; explicit deltas left: none
+schema_version: repoforge-ir/1
+id: h-1a4d8c1b
+kind: bugfix
+title: Choice metavar with show_choices=False
+summary: In help, a Choice option with show_choices=False shows the type's name instead of the choices.
+repo:
+  adapter: click
+  commit: 1a4d8c1bb1e8f8e214ede7223bd2c05dc2ce006a
+  tag: ''
+provenance: human-authored
+command:
+  name: cli
+  params:
+  - name: fruit
+    decls:
+    - --fruit
+    type: Choice
+    type_args:
+      choices: &id002
+      - apple
+      - pear
+    attrs:
+      show_choices: false
+      help: Fruit.
+  - name: veg
+    decls:
+    - --veg
+    type: Choice
+    type_args:
+      choices: &id003
+      - leek
+      - kale
+    attrs:
+      help: Veg.
+ops:
+- id: fruit_cli
+  op: read_source
+  param: fruit
+  source: cli
+- id: fruit_con
+  op: read_source
+  param: fruit
+  source: config
+- id: fruit_def
+  op: read_source
+  param: fruit
+  source: default
+- id: fruit_src
+  op: resolve_precedence
+  param: fruit
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - fruit_cli
+  - fruit_con
+  - fruit_def
+- id: veg_cli
+  op: read_source
+  param: veg
+  source: cli
+- id: veg_con
+  op: read_source
+  param: veg
+  source: config
+- id: veg_def
+  op: read_source
+  param: veg
+  source: default
+- id: veg_src
+  op: resolve_precedence
+  param: veg
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - veg_cli
+  - veg_con
+  - veg_def
+- id: help_names
+  op: help_fragment
+  slot: names
+  params: &id001
+  - fruit
+  - veg
+- id: help_text
+  op: help_fragment
+  slot: help
+  params: *id001
+- id: fruit_ok
+  op: validate
+  param: fruit
+  after:
+  - fruit_src
+  predicate:
+    kind: one_of
+    values: *id002
+  on_error: bad
+- id: veg_ok
+  op: validate
+  param: veg
+  after:
+  - veg_src
+  predicate:
+    kind: one_of
+    values: *id003
+  on_error: bad
+- id: bad
+  op: format_error
+  error_class: bad_parameter
+  template: '{value} is not one of {choices}.'
+  fields:
+    value: raw.repr
+    choices: choices.repr
+unexpressed:
+- rule: the metavar becomes the ParamType name
+  why: 'The help oracle''s metavar has no show_choices rule (written anyway: replay decides).'
+target:
+  repo: click
+  version: 8.2.0

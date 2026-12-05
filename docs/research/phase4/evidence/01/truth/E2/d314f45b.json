@@ -1,0 +1,194 @@
+{
+ "id": "d314f45b",
+ "set": "E2",
+ "spec": "specs/click/p2-b1/d314f45b.ir.yaml",
+ "commit": "d314f45b8e9e59e0e82604868de41624ec8d13ed",
+ "parent": "7332f00ed4c27d8da041788ca6a7aa405f062c76",
+ "truth": {
+  "upstream": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "<module>",
+    "kind": "edit",
+    "lines": [
+     21
+    ],
+    "code": [
+     "from .parser import _flag_needs_value"
+    ],
+    "imports_only": true
+   },
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.__init__",
+    "kind": "edit",
+    "lines": [
+     2180,
+     2204,
+     2208,
+     2210,
+     2211,
+     2212,
+     2213,
+     2215,
+     2217,
+     2219
+    ],
+    "code": [
+     "prompt_required=True,",
+     "self.prompt_required = prompt_required",
+     "self._flag_needs_value = self.prompt is not None and not self.prompt_required",
+     "elif self._flag_needs_value:",
+     "is_flag = False",
+     "elif is_flag is False and not self._flag_needs_value:",
+     "self._flag_needs_value = flag_value is not None"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.consume_value",
+    "kind": "edit",
+    "lines": [
+     2491,
+     2489,
+     2492,
+     2494
+    ],
+    "code": [
+     "if (",
+     "if value is _flag_needs_value:",
+     "if self.prompt is not None and not ctx.resilient_parsing:",
+     "value = self.prompt_for_value(ctx)",
+     "source = ParameterSource.PROMPT",
+     "else:",
+     "value = self.flag_value",
+     "source = ParameterSource.COMMANDLINE",
+     "elif (",
+     "and (self.required or self.prompt_required)"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/parser.py",
+    "qualname": "<module>",
+    "kind": "edit",
+    "lines": [
+     32
+    ],
+    "code": [
+     "_flag_needs_value = object()"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/parser.py",
+    "qualname": "OptionParser",
+    "kind": "add-method",
+    "lines": [
+     410
+    ],
+    "code": [
+     "def _get_value_from_state(self, option_name, option, state):",
+     "nargs = option.nargs",
+     "if len(state.rargs) < nargs:",
+     "if option.obj._flag_needs_value:",
+     "value = _flag_needs_value",
+     "else:",
+     "n_str = \"an argument\" if nargs == 1 else f\"{nargs} arguments\"",
+     "raise BadOptionUsage(",
+     "option_name, f\"{option_name} option requires {n_str}.\"",
+     ")",
+     "elif nargs == 1:",
+     "next_rarg = state.rargs[0]",
+     "if (",
+     "option.obj._flag_needs_value",
+     "and isinstance(next_rarg, str)",
+     "and next_rarg[:1] in self._opt_prefixes",
+     "and len(next_rarg) > 1",
+     "):",
+     "value = state.rargs.pop(0)",
+     "value = tuple(state.rargs[:nargs])",
+     "del state.rargs[:nargs]",
+     "return value"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/parser.py",
+    "qualname": "OptionParser._match_long_opt",
+    "kind": "edit",
+    "lines": [
+     346,
+     347,
+     348,
+     349,
+     350,
+     351,
+     352,
+     353,
+     354
+    ],
+    "code": [
+     "nargs = option.nargs",
+     "if len(state.rargs) < nargs:",
+     "_error_opt_args(nargs, opt)",
+     "elif nargs == 1:",
+     "value = state.rargs.pop(0)",
+     "else:",
+     "value = tuple(state.rargs[:nargs])",
+     "del state.rargs[:nargs]",
+     "value = self._get_value_from_state(opt, option, state)"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/parser.py",
+    "qualname": "OptionParser._match_short_opt",
+    "kind": "edit",
+    "lines": [
+     386,
+     387,
+     388,
+     389,
+     390,
+     391,
+     392,
+     393,
+     394
+    ],
+    "code": [
+     "nargs = option.nargs",
+     "if len(state.rargs) < nargs:",
+     "_error_opt_args(nargs, opt)",
+     "elif nargs == 1:",
+     "value = state.rargs.pop(0)",
+     "else:",
+     "value = tuple(state.rargs[:nargs])",
+     "del state.rargs[:nargs]",
+     "value = self._get_value_from_state(opt, option, state)"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/parser.py",
+    "qualname": "_error_opt_args",
+    "kind": "edit",
+    "lines": [
+     84,
+     85,
+     86,
+     87
+    ],
+    "code": [
+     "def _error_opt_args(nargs, opt):",
+     "if nargs == 1:",
+     "raise BadOptionUsage(opt, f\"{opt} option requires an argument\")",
+     "raise BadOptionUsage(opt, f\"{opt} option requires {nargs} arguments\")"
+    ],
+    "imports_only": false
+   }
+  ]
+ },
+ "upstream_diff": "diff --git a/CHANGES.rst b/CHANGES.rst\nindex 04bf4c2..4b70796 100644\n--- a/CHANGES.rst\n+++ b/CHANGES.rst\n@@ -137,6 +137,13 @@ Unreleased\n -   ``Parameter.get_default()`` checks ``Context.default_map`` to\n     handle overrides consistently in help text, ``invoke()``, and\n     prompts. :issue:`1548`\n+-   Add ``prompt_required`` param to ``Option``. When set to ``False``,\n+    the user will only be prompted for an input if no value was passed.\n+    :issue:`736`\n+-   Providing the value to an option can be made optional through\n+    ``is_flag=False``, and the value can instead be prompted for or\n+    passed in as a default value.\n+    :issue:`549, 736, 764, 921, 1015, 1618`\n \n \n Version 7.1.2\ndiff --git a/src/click/core.py b/src/click/core.py\nindex b62a591..403a282 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -18,6 +18,7 @@ from .formatting import HelpFormatter\n from .formatting import join_options\n from .globals import pop_context\n from .globals import push_context\n+from .parser import _flag_needs_value\n from .parser import OptionParser\n from .parser import split_opt\n from .termui import confirm\n@@ -2148,6 +2149,9 @@ class Option(Parameter):\n                    option name capitalized.\n     :param confirmation_prompt: if set then the value will need to be confirmed\n                                 if it was prompted for.\n+    :param prompt_required: If set to ``False``, the user will be\n+        prompted for input only when the option was specified as a flag\n+        without a value.\n     :param hide_input: if this is `True` then the input on the prompt will be\n                        hidden from the user.  This is useful for password\n                        input.\n@@ -2177,6 +2181,7 @@ class Option(Parameter):\n         show_default=False,\n         prompt=False,\n         confirmation_prompt=False,\n+        prompt_required=True,\n         hide_input=False,\n         is_flag=None,\n         flag_value=None,\n@@ -2201,21 +2206,38 @@ class Option(Parameter):\n             prompt_text = prompt\n         self.prompt = prompt_text\n         self.confirmation_prompt = confirmation_prompt\n+        self.prompt_required = prompt_required\n         self.hide_input = hide_input\n         self.hidden = hidden\n \n-        # Flags\n+        # If prompt is enabled but not required, then the option can be\n+        # used as a flag to indicate using prompt or flag_value.\n+        self._flag_needs_value = self.prompt is not None and not self.prompt_required\n+\n         if is_flag is None:\n             if flag_value is not None:\n+                # Implicitly a flag because flag_value was set.\n                 is_flag = True\n+            elif self._flag_needs_value:\n+                # Not a flag, but when used as a flag it shows a prompt.\n+                is_flag = False\n             else:\n+                # Implicitly a flag because flag options were given.\n                 is_flag = bool(self.secondary_opts)\n+        elif is_flag is False and not self._flag_needs_value:\n+            # Not a flag, and prompt is not enabled, can be used as a\n+            # flag if flag_value is set.\n+            self._flag_needs_value = flag_value is not None\n+\n         if is_flag and default_is_missing:\n             self.default = False\n+\n         if flag_value is None:\n             flag_value = not self.default\n+\n         self.is_flag = is_flag\n         self.flag_value = flag_value\n+\n         if self.is_flag and isinstance(self.flag_value, bool) and type in [None, bool]:\n             self.type = BOOL\n             self.is_bool_flag = True\n@@ -2486,11 +2508,23 @@ class Option(Parameter):\n     def consume_value(self, ctx, opts):\n         value, source = super().consume_value(ctx, opts)\n \n+        # The parser will emit a sentinel value if the option can be\n+        # given as a flag without a value. This is different from None\n+        # to distinguish from the flag not being given at all.\n+        if value is _flag_needs_value:\n+            if self.prompt is not None and not ctx.resilient_parsing:\n+                value = self.prompt_for_value(ctx)\n+                source = ParameterSource.PROMPT\n+            else:\n+                value = self.flag_value\n+                source = ParameterSource.COMMANDLINE\n+\n         # The value wasn't set, or used the param's default, prompt if\n         # prompting is enabled.\n-        if (\n+        elif (\n             source in {None, ParameterSource.DEFAULT}\n             and self.prompt is not None\n+            and (self.required or self.prompt_required)\n             and not ctx.resilient_parsing\n         ):\n             value = self.prompt_for_value(ctx)\ndiff --git a/src/click/parser.py b/src/click/parser.py\nindex f613947..92c9354 100644\n--- a/src/click/parser.py\n+++ b/src/click/parser.py\n@@ -29,6 +29,11 @@ from .exceptions import BadOptionUsage\n from .exceptions import NoSuchOption\n from .exceptions import UsageError\n \n+# Sentinel value that indicates an option was passed as a flag without a\n+# value but is not a flag option. Option.consume_value uses this to\n+# prompt or use the flag_value.\n+_flag_needs_value = object()\n+\n \n def _unpack_args(args, nargs_spec):\n     \"\"\"Given an iterable of arguments and an iterable of nargs specifications,\n@@ -81,12 +86,6 @@ def _unpack_args(args, nargs_spec):\n     return tuple(rv), list(args)\n \n \n-def _error_opt_args(nargs, opt):\n-    if nargs == 1:\n-        raise BadOptionUsage(opt, f\"{opt} option requires an argument\")\n-    raise BadOptionUsage(opt, f\"{opt} option requires {nargs} arguments\")\n-\n-\n def split_opt(opt):\n     first = opt[:1]\n     if first.isalnum():\n@@ -343,14 +342,7 @@ class OptionParser:\n             if explicit_value is not None:\n                 state.rargs.insert(0, explicit_value)\n \n-            nargs = option.nargs\n-            if len(state.rargs) < nargs:\n-                _error_opt_args(nargs, opt)\n-            elif nargs == 1:\n-                value = state.rargs.pop(0)\n-            else:\n-                value = tuple(state.rargs[:nargs])\n-                del state.rargs[:nargs]\n+            value = self._get_value_from_state(opt, option, state)\n \n         elif explicit_value is not None:\n             raise BadOptionUsage(opt, f\"{opt} option does not take a value\")\n@@ -383,14 +375,7 @@ class OptionParser:\n                     state.rargs.insert(0, arg[i:])\n                     stop = True\n \n-                nargs = option.nargs\n-                if len(state.rargs) < nargs:\n-                    _error_opt_args(nargs, opt)\n-                elif nargs == 1:\n-                    value = state.rargs.pop(0)\n-                else:\n-                    value = tuple(state.rargs[:nargs])\n-                    del state.rargs[:nargs]\n+                value = self._get_value_from_state(opt, option, state)\n \n             else:\n                 value = None\n@@ -407,6 +392,38 @@ class OptionParser:\n         if self.ignore_unknown_options and unknown_options:\n             state.largs.append(f\"{prefix}{''.join(unknown_options)}\")\n \n+    def _get_value_from_state(self, option_name, option, state):\n+        nargs = option.nargs\n+\n+        if len(state.rargs) < nargs:\n+            if option.obj._flag_needs_value:\n+                # Option allows omitting the value.\n+                value = _flag_needs_value\n+            else:\n+                n_str = \"an argument\" if nargs == 1 else f\"{nargs} arguments\"\n+                raise BadOptionUsage(\n+                    option_name, f\"{option_name} option requires {n_str}.\"\n+                )\n+        elif nargs == 1:\n+            next_rarg = state.rargs[0]\n+\n+            if (\n+                option.obj._flag_needs_value\n+                and isinstance(next_rarg, str)\n+                and next_rarg[:1] in self._opt_prefixes\n+                and len(next_rarg) > 1\n+            ):\n+                # The next arg looks like the start of an option, don't\n+                # use it as the value if omitting the value is allowed.\n+                value = _flag_needs_value\n+            else:\n+                value = state.rargs.pop(0)\n+        else:\n+            value = tuple(state.rargs[:nargs])\n+            del state.rargs[:nargs]\n+\n+        return value\n+\n     def _process_opts(self, arg, state):\n         explicit_value = None\n         # Long option handling happens in two parts.  The first part is\n"
+}

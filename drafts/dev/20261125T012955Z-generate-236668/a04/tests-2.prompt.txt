@@ -1,0 +1,97 @@
+[system]
+You write black-box pytest tests for a feature contract in a Python repository. You see only the contract,
+not any implementation. Write ONE complete test module.
+
+Requirements:
+- Import only pytest, the standard library and the package under test, and use only its PUBLIC API.
+- Copy the `rule` function from <harness> into the module after the imports (do not import it from
+  anywhere; there is no harness module), then decorate EVERY test with
+  @rule("<rule id>", "<case kind>") (one or more), using the rule ids and kinds from <required_cases>.
+  Every required (rule, kind) pair must be covered by at least one test. Guard tests use @rule("*", "guard")
+  and check existing behaviour that must NOT change; they must pass before and after the change.
+- Each test asserts exact values or exact messages from the contract. No test may pass when the feature is
+  missing, except guard tests.
+- Prefer many small tests (10-25) with descriptive names. Plain functions only, no classes.
+- Deterministic: no network, no sleeping, no randomness, no files outside tmp_path.
+- If a CLI is involved, use the package's own test runner.
+- Only assert what the contract states. If the contract does not fix a detail, do not test it.
+
+Notes for this repository:
+- Drive commands with click.testing.CliRunner().invoke(cli, [args]).
+- A command's return value is NOT printed; a command must call click.echo(...) to produce output.
+- With CliRunner, a click.ClickException (or subclass) sets exit_code 1 (UsageError/BadParameter: 2) and its message appears in result.output; any other exception is caught and stored in result.exception with exit_code 1, and its message is NOT in result.output.
+- Prefer calling public functions and methods directly where the contract allows it.
+
+[user]
+<contract>
+{
+ "title": "Add argument parsing mode to CliRunner.invoke",
+ "task_type": "feature",
+ "instruction": "# Add argument parsing mode to CliRunner.invoke\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the feature below in click's source code (`/app/src/click`).\n\n## Goal\n\nImplement a new capability in `CliRunner.invoke` to control how the `args` argument is processed before being passed to the command, specifically allowing for a mode that treats the entire string as a single argument (useful for testing commands that take a single string argument containing spaces).\n\n## Public API\n\nclick.testing.CliRunner.invoke(cli, args=None, input=None, env=None, catch_exceptions=True, color=False, parsing_mode='shell', **extra)\n\n## Rules\n\n- **R1.** If `parsing_mode` is set to 'shell', the `args` string is parsed using standard shell-like rules (e.g., handling quotes). If `parsing_mode` is set to 'literal', the `args` string is treated as a single, undivided argument, regardless of spaces or quotes within it.\n- **R2.** If `parsing_mode` is provided with a value other than 'shell' or 'literal', `CliRunner.invoke` must raise a `ValueError` with the exact message 'invalid parsing_mode: must be one of shell, literal'.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "parsing",
+   "text": "If `parsing_mode` is set to 'shell', the `args` string is parsed using standard shell-like rules (e.g., handling quotes). If `parsing_mode` is set to 'literal', the `args` string is treated as a single, undivided argument, regardless of spaces or quotes within it."
+  },
+  {
+   "id": "R2",
+   "kind": "error-format",
+   "text": "If `parsing_mode` is provided with a value other than 'shell' or 'literal', `CliRunner.invoke` must raise a `ValueError` with the exact message 'invalid parsing_mode: must be one of shell, literal'."
+  }
+ ],
+ "api_sketch": "click.testing.CliRunner.invoke(cli, args=None, input=None, env=None, catch_exceptions=True, color=False, parsing_mode='shell', **extra)"
+}
+</contract>
+
+<required_cases>
+[
+ {
+  "rule": "R1",
+  "kind": "normal"
+ },
+ {
+  "rule": "R1",
+  "kind": "boundary"
+ },
+ {
+  "rule": "R1",
+  "kind": "invalid"
+ },
+ {
+  "rule": "R2",
+  "kind": "normal"
+ },
+ {
+  "rule": "R2",
+  "kind": "invalid"
+ },
+ {
+  "rule": "R1",
+  "kind": "interaction"
+ },
+ {
+  "rule": "R2",
+  "kind": "interaction"
+ }
+]
+</required_cases>
+
+<harness>
+def rule(rule_id, kind):
+    """RepoForge coverage tag: the contract rule and case kind this test pins (checked statically)."""
+
+    def tag(fn):
+        fn.repoforge_rules = getattr(fn, "repoforge_rules", ()) + ((rule_id, kind),)
+        return fn
+
+    return tag
+
+</harness>
+
+<feedback>
+Your previous answer was rejected by automatic checks. Fix every problem:
+- on the unchanged repository (feature missing) these tests fail with an error that is neither an assertion nor a missing name/keyword (they should fail cleanly): test_shell_mode_with_unclosed_quote_fails: ValueError: No closing quotation
+</feedback>
+
+Answer with one JSON object matching the response schema. No prose outside it.

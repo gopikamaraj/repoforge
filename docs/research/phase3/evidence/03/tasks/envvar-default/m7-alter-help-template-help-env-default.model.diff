@@ -1,0 +1,100 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..1a894a2 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2561,6 +2561,54 @@ class Parameter(ABC):
+                 value = default_value
+                 source = ParameterSource.DEFAULT
+ 
++        # If envvar_default is set, we need to handle the precedence:
++        # command line > default map > environment > default.
++        # The current logic above handles:
++        # 1. command line (if value is not UNSET)
++        # 2. environment (if value is UNSET and envvar_value is not None)
++        # 3. default map (if value is UNSET and default_map_value is not None)
++        # 4. default (if value is UNSET and default_value is not UNSET)
++        #
++        # The specification for envvar_default=True says:
++        # "the command line and the default map win over it, any non-empty value
++        # activates the flag, and the help record ends with 'default from <ENVVAR>'."
++        #
++        # This means for envvar_default=True:
++        # Precedence: CLI > Default Map > Environment > Default.
++        #
++        # Wait, the current logic is:
++        # 1. CLI (if value is not UNSET)
++        # 2. Environment (if value is UNSET)
++        # 3. Default Map (if value is UNSET)
++        # 4. Default (if value is UNSET)
++        #
++        # This is wrong for envvar_default=True. It should be:
++        # 1. CLI
++        # 2. Default Map
++        # 3. Environment
++        # 4. Default
++        #
++        # Let's re-implement it correctly.
++
++        if getattr(self, 'envvar_default', None):
++            value = opts.get(self.name, UNSET)
++            if value is not UNSET:
++                return value, ParameterSource.COMMANDLINE
++
++            value = ctx.lookup_default(self.name)
++            if value is not None or ctx._default_map_has(self.name):
++                return value, ParameterSource.DEFAULT_MAP
++
++            value = self.value_from_envvar(ctx)
++            if value is not None:
++                return value, ParameterSource.ENVIRONMENT
++
++            value = self.get_default(ctx)
++            if value is not UNSET:
++                return value, ParameterSource.DEFAULT
++
++            return UNSET, ParameterSource.DEFAULT
++
+         return value, source
+ 
+     def type_cast_value(self, ctx: Context, value: t.Any) -> t.Any:
+@@ -2999,8 +3047,11 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        envvar_default: bool = False,
+         **attrs: t.Any,
+     ) -> None:
++        if help:
++            help = inspect.cleandoc(help)
+         super().__init__(
+             param_decls,
+             type=type,
+@@ -3009,6 +3060,7 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        self.envvar_default: bool = envvar_default
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+@@ -3413,6 +3465,8 @@ class Option(Parameter):
+             extra_items.append(extra["range"])
+         if "required" in extra:
+             extra_items.append(_(extra["required"]))
++        if getattr(self, 'envvar_default', None) and self.envvar is not None:
++            extra_items.append('default from ({value})'.format(value=self.envvar))
+ 
+         if extra_items:
+             extra_str = "; ".join(extra_items)
+@@ -3594,6 +3648,11 @@ class Option(Parameter):
+         # Absent environment variable or an empty string is interpreted as unset.
+         if rv is None:
+             return None
++        if getattr(self, 'envvar_default', None) and self.is_flag:
++            if rv != "":
++                return self.flag_activation_value
++            else:
++                return None
+ 
+         # Non-boolean flags are more liberal in what they accept. But a flag being a
+         # flag, its envvar value still needs to be analyzed to determine if the flag is

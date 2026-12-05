@@ -1,0 +1,58 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..1922ae9 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2999,6 +2999,7 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        env_presence: bool = False,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3053,6 +3054,7 @@ class Option(Parameter):
+         self.show_default = show_default
+         self.show_choices = show_choices
+         self.show_envvar = show_envvar
++        self.env_presence = env_presence
+ 
+         # Phase 5: validate. Raises on illegal kwarg combinations.
+         self._validate(prompt, deprecated)
+@@ -3196,6 +3198,8 @@ class Option(Parameter):
+                 raise TypeError("'count' is not valid with 'multiple'.")
+             if self.is_flag:
+                 raise TypeError("'count' is not valid with 'is_flag'.")
++        if self.env_presence and not self.envvar:
++            raise TypeError("`env_presence` requires `envvar` to be set.")
+ 
+     def to_info_dict(self) -> dict[str, t.Any]:
+         """
+@@ -3372,6 +3376,8 @@ class Option(Parameter):
+         option is :attr:`hidden`.
+ 
+         .. versionadded:: 8.5.1
++        if self.env_presence and not self.envvar:
++            raise TypeError("`env_presence` requires `envvar` to be set.")
+         """
+         any_prefix_is_slash = False
+ 
+@@ -3651,6 +3657,19 @@ class Option(Parameter):
+                 value = self.flag_activation_value
+                 source = ParameterSource.COMMANDLINE
+ 
++        # Handle env_presence for flags: any non-empty environment variable activates the flag
++        elif (
++            value is UNSET
++            and self.env_presence
++            and self.is_flag
++            and source == ParameterSource.DEFAULT
++        ):
++            envvar_value = self.resolve_envvar_value(ctx)
++            if envvar_value is not None:
++                # Any non-empty value activates the flag with its flag_value
++                value = self.flag_activation_value
++                source = ParameterSource.ENVIRONMENT
++
+         # Re-interpret a multiple option that the parser sent through as a list still
+         # containing the FLAG_NEEDS_VALUE sentinel, replacing each occurrence with the
+         # activation value.

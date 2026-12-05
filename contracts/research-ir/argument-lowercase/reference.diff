@@ -1,0 +1,25 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..6c90985 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2655,6 +2655,8 @@ class Parameter(ABC):
+         # Subclasses can override the public `type_cast_value`, so the internal sentinel
+         # must not reach it. A missing value skips the call rather than passing `None`,
+         # which `value_is_missing` would not detect.
++        if getattr(self, 'force_lower', None) and isinstance(value, str):
++            value = value.lower()
+         if value is UNSET:
+             if self.multiple or self.nargs == -1:
+                 value = ()
+@@ -3715,9 +3717,11 @@ class Argument(Parameter):
+         param_decls: cabc.Sequence[str],
+         required: bool | None = None,
+         help: str | None = None,
++        force_lower: bool = False,
+         **attrs: t.Any,
+     ) -> None:
+         # Auto-detect the requirement status of the argument if not explicitly set.
++        self.force_lower = force_lower
+         if required is None:
+             # The argument gets automatically required if it has no explicit default
+             # value set and is setup to match at least one value.

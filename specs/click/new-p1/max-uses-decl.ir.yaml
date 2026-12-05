@@ -1,0 +1,67 @@
+# Phase 1 Stage 4.4 retrofit of Phase 0's max-uses: declaration-time checks added (human-authored).
+# Phase 0 Stage 6, shape 2: accumulate + validate.
+# Provenance: human-authored (this Claude Code session, standing in for the curated world engine).
+schema_version: repoforge-ir/1
+id: max-uses-decl
+kind: feature
+title: Limit how often a multiple option may be used (min_uses / max_uses)
+summary: >-
+  Options with multiple=True gain max_uses and min_uses. Explicit uses (command-line occurrences, or the
+  items of an environment variable) above max_uses are a usage error; fewer than min_uses values, from any
+  source including the default, are an invalid value.
+provenance: human-authored
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: "8.5.1"}
+
+api:
+  - kind: new_parameter
+    owner: Option
+    name: max_uses
+    signature: "click.Option(..., max_uses=None)"
+    value_type: int
+    default: null
+    info_dict: true
+    binds: accumulate.max_count
+    doc: Largest number of values the option accepts from the command line or the environment. None means no limit.
+  - kind: new_parameter
+    owner: Option
+    name: min_uses
+    signature: "click.Option(..., min_uses=None)"
+    value_type: int
+    default: null
+    info_dict: true
+    binds: length.min
+    doc: Smallest number of values the option must end up with, from whatever source. None means no minimum.
+
+command:
+  name: cli
+  params:
+    - {name: tag, decls: ["-t", "--tag"], kind: option, type: str, multiple: true, envvar: APP_TAGS,
+       api_args: {max_uses: 3, min_uses: 2}}
+    - {name: name, decls: ["--name"], kind: option, type: str}
+
+ops:
+  - {id: tag_cli, op: read_source, param: tag, source: cli}
+  - {id: tag_env, op: read_source, param: tag, source: env}
+  - {id: tag_cfg, op: read_source, param: tag, source: config}
+  - {id: tag_def, op: read_source, param: tag, source: default}
+  - {id: tag_src, op: resolve_precedence, param: tag, order: [cli, env, config, default],
+     after: [tag_cli, tag_env, tag_cfg, tag_def]}
+  - {id: tag_uses, op: accumulate, param: tag, policy: append, max_count: 3, inclusive: true,
+     count_sources: [cli, env], after: [tag_src], on_error: too_many_msg}
+  - {id: tag_min, op: validate, param: tag, after: [tag_uses], on_error: too_few_msg,
+     predicate: {kind: length, min: 2, min_inclusive: true, applies_to: items, skip_when_default: false}}
+  - {id: too_many_msg, op: format_error, error_class: usage,
+     template: "Option {option} was used {count} times; at most {limit} are allowed.",
+     fields: {option: param.opts, count: count, limit: limit}}
+  - {id: too_few_msg, op: format_error, error_class: bad_parameter,
+     template: "got {count} values, but at least {limit} are required.",
+     fields: {count: count, limit: limit}}
+
+  - {id: max_uses_positive, op: declare_check, when: [{attr: max_uses, lt: 1}], base: {multiple: true},
+     error_class: ValueError, template: "max_uses must be at least 1, got {attr_max_uses}."}
+  - {id: min_not_above_max, op: declare_check, when: [{attr: min_uses, gt_attr: max_uses}], base: {multiple: true},
+     error_class: ValueError, template: "min_uses ({attr_min_uses}) cannot be greater than max_uses ({attr_max_uses})."}
+
+unexpressed:
+  - rule: "max_uses / min_uses on an option without multiple=True"
+    why: "Declaration-time behaviour; not specified and not tested."

@@ -1,0 +1,74 @@
+{
+ "id": "047adef2",
+ "set": "E1",
+ "spec": "specs/click/p2-dev/047adef2.ir.yaml",
+ "commit": "047adef258fc25566163ffc3efd14effc0ef7352",
+ "parent": "00e592cea702e0b2caa0dee42489fdb1c22cd845",
+ "truth": {
+  "binding": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Command",
+    "kind": "edit",
+    "lines": [
+     1184
+    ],
+    "code": [
+     "return [name for name in dict.fromkeys(ctx.help_option_names) if name in all_names]"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/core.py",
+    "qualname": "Command.get_help_option_names",
+    "kind": "edit",
+    "lines": [
+     1183
+    ],
+    "code": [
+     "return list(all_names)"
+    ],
+    "imports_only": false
+   }
+  ],
+  "upstream": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Command.get_help_option_names",
+    "kind": "edit",
+    "lines": [
+     1179,
+     1181,
+     1182,
+     1180,
+     1183
+    ],
+    "code": [
+     "all_names = set(ctx.help_option_names)",
+     "all_names.difference_update(param.opts)",
+     "all_names.difference_update(param.secondary_opts)",
+     "\"\"\"Returns the names for the help option.",
+     "Drops duplicates and names already reserved by another parameter. Order of",
+     ":attr:`Context.help_option_names` is preserved, so the result is stable.",
+     ".. versionchanged:: 8.5.0",
+     "Names keep their declaration order.",
+     "\"\"\"",
+     "all_names = dict.fromkeys(ctx.help_option_names)",
+     "for name in (*param.opts, *param.secondary_opts):",
+     "all_names.pop(name, None)"
+    ],
+    "imports_only": false
+   }
+  ]
+ },
+ "binding": {
+  "rung": "deterministic",
+  "tried": 1,
+  "units": [
+   "help-option:names-order"
+  ],
+  "unresolved": [],
+  "patch": "diff --git a/src/click/core.py b/src/click/core.py\nindex f29dc46..94997f6 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1180,7 +1180,7 @@ class Command:\n         for param in self.params:\n             all_names.difference_update(param.opts)\n             all_names.difference_update(param.secondary_opts)\n-        return list(all_names)\n+        return [name for name in dict.fromkeys(ctx.help_option_names) if name in all_names]\n \n     def get_help_option(self, ctx: Context) -> Option | None:\n         \"\"\"Returns the help option object.\n"
+ },
+ "upstream_diff": "diff --git a/CHANGES.md b/CHANGES.md\nindex f7ff22b..fc44099 100644\n--- a/CHANGES.md\n+++ b/CHANGES.md\n@@ -63,6 +63,8 @@ Unreleased\n   {class}`ParamType` takes a second optional type parameter describing the\n   input value it accepts (`ParamType[int, str]` for a type converting\n   strings to integers), defaulting to `Any`. {pr}`3407`\n+- {meth}`Command.get_help_option_names` returns the help option names in the\n+  order they were declared. {pr}`3728`\n \n ## Version 8.4.2\n \ndiff --git a/src/click/core.py b/src/click/core.py\nindex f29dc46..de129ec 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1175,11 +1175,18 @@ class Command:\n         return rv\n \n     def get_help_option_names(self, ctx: Context) -> list[str]:\n-        \"\"\"Returns the names for the help option.\"\"\"\n-        all_names = set(ctx.help_option_names)\n+        \"\"\"Returns the names for the help option.\n+\n+        Drops duplicates and names already reserved by another parameter. Order of\n+        :attr:`Context.help_option_names` is preserved, so the result is stable.\n+\n+        .. versionchanged:: 8.5.0\n+            Names keep their declaration order.\n+        \"\"\"\n+        all_names = dict.fromkeys(ctx.help_option_names)\n         for param in self.params:\n-            all_names.difference_update(param.opts)\n-            all_names.difference_update(param.secondary_opts)\n+            for name in (*param.opts, *param.secondary_opts):\n+                all_names.pop(name, None)\n         return list(all_names)\n \n     def get_help_option(self, ctx: Context) -> Option | None:\n"
+}

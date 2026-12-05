@@ -1,0 +1,57 @@
+# Set B candidate b1-05. Source: world-gap scn:restrict-values-to-custom-enums:536dc332. Run: b1.
+# Chosen by: model (model: gemma4:31b): the gap, the attach point and the rules, from code-made lists.
+# Names, this specification, tests, wrong solutions and code: produced by code. Do not edit.
+schema_version: repoforge-ir/1
+id: lowercasedcolorname
+kind: feature
+title: 'LowercasedColorName: new parameter type'
+summary: 'New API LowercasedColorName (a NEW parameter type, used by an argument): lower-case the value before any
+  check; accept only values from a fixed set.'
+provenance: world-gap
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}
+api:
+- {kind: new_type, owner: click, name: LowercasedColorName, signature: click.LowercasedColorName(), metavar: LOWERCASEDCOLORNAME,
+  value_type: lowercasedcolorname, doc: 'A parameter type that does the following: lower-case the value before any
+    check; accept only values from a fixed set.'}
+command:
+  name: cli
+  params:
+  - {name: color, kind: argument, type: LowercasedColorName}
+  - name: name
+    decls: [--name]
+ops:
+- {id: color_cli, op: read_source, param: color, source: cli}
+- {id: name_cli, op: read_source, param: name, source: cli}
+- {id: color_con, op: read_source, param: color, source: config}
+- {id: color_def, op: read_source, param: color, source: default}
+- {id: name_con, op: read_source, param: name, source: config}
+- {id: name_def, op: read_source, param: name, source: default}
+- id: color_src
+  op: resolve_precedence
+  param: color
+  order: [cli, config, default]
+  after: [color_cli, color_con, color_def]
+- id: name_src
+  op: resolve_precedence
+  param: name
+  order: [cli, config, default]
+  after: [name_cli, name_con, name_def]
+- id: color_lower
+  op: transform
+  param: color
+  after: [color_src]
+  fn: {kind: lower}
+- id: color_one_of
+  op: validate
+  param: color
+  after: [color_lower]
+  on_error: color_one_of_msg
+  predicate:
+    kind: one_of
+    values: [red, green, blue]
+- id: color_one_of_msg
+  op: format_error
+  error_class: bad_parameter
+  template: '{value} is not an allowed value.'
+  fields: {value: raw.repr}
+unexpressed: []

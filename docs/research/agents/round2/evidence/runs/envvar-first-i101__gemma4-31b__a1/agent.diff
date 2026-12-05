@@ -1,0 +1,97 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..17c372a 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1040,6 +1040,7 @@ class Command:
+         callback: t.Callable[..., t.Any] | None = None,
+         params: list[Parameter] | None = None,
+         help: str | None = None,
++        envvar_first: bool = False,
+         epilog: str | None = None,
+         short_help: str | None = None,
+         options_metavar: str | None = "[OPTIONS]",
+@@ -1068,6 +1069,7 @@ class Command:
+         #: will automatically be handled before non eager ones.
+         self.params = params or []
+         self.help = help
++        self.envvar_first = envvar_first
+         self.epilog = epilog
+         self.options_metavar = options_metavar
+         self.short_help = short_help
+@@ -2352,6 +2354,7 @@ class Parameter(ABC):
+         | None = None,
+         deprecated: bool | str = False,
+         help: str | None = None,
++        envvar_first: bool = False,
+     ) -> None:
+         self.name, self.opts, self.secondary_opts = self._parse_decls(
+             param_decls or (), expose_value
+@@ -2379,6 +2382,7 @@ class Parameter(ABC):
+         self._default_explicit = default is not UNSET
+         self.is_eager = is_eager
+         self.metavar = metavar
++        self.envvar_first = envvar_first
+         self.envvar = envvar
+         self._custom_shell_complete = shell_complete
+         self.deprecated = deprecated
+@@ -2528,15 +2532,25 @@ class Parameter(ABC):
+ 
+         :meta private:
+         """
+-        # Collect from the parse the value passed by the user to the CLI.
+-        value = opts.get(self.name, UNSET)
+-        # If the value is set, it means it was sourced from the command line by the
+-        # parser, otherwise it left unset by default.
+-        source = (
+-            ParameterSource.COMMANDLINE
+-            if value is not UNSET
+-            else ParameterSource.DEFAULT
+-        )
++        if self.envvar_first:
++            envvar_value = self.value_from_envvar(ctx)
++            if envvar_value is not None:
++                value = envvar_value
++                source = ParameterSource.ENVIRONMENT
++            else:
++                value = opts.get(self.name, UNSET)
++                source = (
++                    ParameterSource.COMMANDLINE
++                    if value is not UNSET
++                    else ParameterSource.DEFAULT
++                )
++        else:
++            value = opts.get(self.name, UNSET)
++            source = (
++                ParameterSource.COMMANDLINE
++                if value is not UNSET
++                else ParameterSource.DEFAULT
++            )
+ 
+         if value is UNSET:
+             envvar_value = self.value_from_envvar(ctx)
+@@ -2562,7 +2576,6 @@ class Parameter(ABC):
+                 source = ParameterSource.DEFAULT
+ 
+         return value, source
+-
+     def type_cast_value(self, ctx: Context, value: t.Any) -> t.Any:
+         """Convert and validate a value against the parameter's
+         :attr:`type`, :attr:`multiple`, and :attr:`nargs`.
+@@ -2998,6 +3011,7 @@ class Option(Parameter):
+         hidden: bool = False,
+         show_choices: bool = True,
+         show_envvar: bool = False,
++        envvar_first: bool = False,
+         deprecated: bool | str = False,
+         **attrs: t.Any,
+     ) -> None:
+@@ -3009,6 +3023,9 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        self.envvar_first = envvar_first
++        if envvar_first and not self.envvar:
++            raise TypeError("'envvar_first' requires 'envvar' to be set.")
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.

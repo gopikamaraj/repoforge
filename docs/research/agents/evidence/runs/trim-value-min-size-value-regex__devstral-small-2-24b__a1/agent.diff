@@ -1,0 +1,92 @@
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..90fa7a2 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1078,6 +1078,13 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+     :param path_type: Convert the incoming path value to this type. If
+         ``None``, keep Python's default, which is ``str``. Useful to
+         convert to :class:`pathlib.Path`.
++    :param trim_value: When set to ``True``, surrounding whitespace is removed
++        from the value before any other checks are performed.
++    :param min_size: The minimum length of the value in characters (or items for
++        repeated parameters). If the value is shorter than this, a validation error
++        is raised.
++    :param value_regex: A regular expression pattern that the value must fully match.
++        If the value does not match this pattern, a validation error is raised.
+ 
+     .. versionchanged:: 8.5.1
+         Reveal the actual type of the value as converted from raw input.
+@@ -1086,7 +1093,7 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         Added the ``executable`` parameter.
+ 
+     .. versionchanged:: 8.0
+-        Allow passing ``path_type=pathlib.Path``.
++        Allow passing ``pathlib.Path``.
+ 
+     .. versionchanged:: 6.0
+         Added the ``allow_dash`` parameter.
+@@ -1115,6 +1122,9 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         allow_dash: bool = False,
+         path_type: type[_PathT_co] | None = None,
+         executable: bool = False,
++        trim_value: bool = False,
++        min_size: int | None = None,
++        value_regex: str | None = None,
+     ) -> None:
+         self.exists = exists
+         self.file_okay = file_okay
+@@ -1125,6 +1135,9 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         self.resolve_path = resolve_path
+         self.allow_dash = allow_dash
+         self.type: type[_PathT_co] | None = path_type
++        self.trim_value = trim_value
++        self.min_size = min_size
++        self.value_regex = value_regex
+ 
+         if self.file_okay and not self.dir_okay:
+             self.name = _("file")
+@@ -1164,6 +1177,36 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         param: Parameter | None,
+         ctx: Context | None,
+     ) -> _PathT_co:
++        # Convert to string for processing
++        if isinstance(value, os.PathLike):
++            value = os.fsdecode(value)
++        
++        # Apply trim_value if enabled
++        if self.trim_value and isinstance(value, str):
++            value = value.strip()
++        
++        # Validate min_size constraint
++        if self.min_size is not None:
++            value_str = str(value) if not isinstance(value, str) else value
++            if len(value_str) < self.min_size:
++                self.fail(
++                    _("got {count} characters or items, but at least {limit} are required.").format(
++                        count=len(value_str), limit=self.min_size
++                    ),
++                    param,
++                    ctx,
++                )
++        
++        # Validate value_regex pattern if provided
++        if self.value_regex is not None:
++            import re
++            if not re.fullmatch(self.value_regex, str(value)):
++                self.fail(
++                    _("the value does not match the required pattern."),
++                    param,
++                    ctx,
++                )
++        
+         rv = value
+ 
+         dash = b"-" if isinstance(rv, bytes) else "-"
+@@ -1251,6 +1294,7 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         return [CompletionItem(incomplete, type=type)]
+ 
+ 
++
+ class TupleInfoDict(ParamTypeInfoDict):
+     types: cabc.Sequence[ParamTypeInfoDict]
+ 

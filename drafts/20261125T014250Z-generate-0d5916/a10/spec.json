@@ -1,0 +1,34 @@
+{
+  "task_id": "choice-case-insensitivity-cross-command",
+  "title": "Make Choice type case-insensitivity respect the command context",
+  "description": "Currently, the `Choice` type's `case_sensitive` parameter only affects how the value is matched against the allowed list, but it does not influence how the error message is generated or how the value'",
+  "goal": "Modify the `Choice` type so that when `case_sensitive=False`, the error message for an invalid choice uses the lowercase version of the invalid input, and ensure this behavior is consistent when the choice is used within a sub-command context.",
+  "api_sketch": "The change modifies the existing `click.Choice` class behavior. No new public names are added.",
+  "rules": [
+    {
+      "id": "R1",
+      "kind": "cross-command",
+      "text": "If a `click.Choice` is configured with `case_sensitive=False`, and a user provides an invalid value 'UPPER' that does not match any choice, the resulting `click.BadParameter` exception must contain a message where the invalid value is presented as 'upper' (lowercase)."
+    },
+    {
+      "id": "R2",
+      "kind": "cross-command",
+      "text": "When a `click.Choice` with `case_sensitive=False` is defined on a sub-command, and the parent command is invoked via `ctx.invoke`, an invalid input provided to the sub-command must still trigger the lowercase error message rule defined in R1."
+    }
+  ],
+  "new_public_names": [],
+  "touch_points": [
+    "src/click/types.py::Choice.convert",
+    "src/click/types.py::Choice.get_invalid_choice_message"
+  ],
+  "guard_note": "When `case_sensitive=True`, the error message must continue to display the invalid value exactly as the user typed it.",
+  "difficulty": "medium",
+  "expert_time_estimate_min": 45,
+  "junior_time_estimate_min": 120,
+  "keywords": [
+    "click.Choice",
+    "case_sensitive",
+    "BadParameter",
+    "error message"
+  ]
+}

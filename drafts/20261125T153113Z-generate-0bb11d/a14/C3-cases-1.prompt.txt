@@ -1,0 +1,186 @@
+[system]
+You write test cases (inputs and exact expected results) for ONE rule of a feature. Code turns them into tests.
+
+Write one case for each kind in <required_kinds> (normal, boundary, invalid, interaction), for rule <rule>:
+- type 'call': setup (Python statements, may be empty) + expr (ONE Python expression; statements such as `with`, `for` or assignments go in setup, which can store a result in a variable that expr then names) + expect.value (a Python literal: a string needs its quotes, e.g. "'abc'") OR expect.raises (exception type) + expect.match (a fragment of the message; required for the package's own exceptions, optional for a Python builtin such as UnicodeDecodeError whose message Python writes);
+- type 'cli' (only if the rule is about a command line): setup + command (Python code that defines a command named cli) + args (list of strings) + expect.exit_code + expect.output_contains.
+- 'interaction': a case where this rule and another rule of <rules> apply together.
+
+Use the package as `click.<name>` with names from <api_facts> or the new API in <api>; import nothing. Never patch or mock the names the task adds or changes: the case must run the real code. Every case must be self-contained (define what you use in setup). The expected result must follow from the rule text alone. Different cases must use different inputs. <example> shows the format for a different task; <style_examples> show how this library's own tests look.
+
+[user]
+<idea>
+{
+ "name": "runner-assert-output",
+ "title": "Add CliRunner.run_and_assert",
+ "behaviour": "CliRunner.run_and_assert(cmd, expected=None, stream='stdout', exit_code=None) invokes a command and asserts its output and exit code.",
+ "new_names": [
+  "click.testing.CliRunner.run_and_assert"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/testing.py::CliRunner.__init__"
+ ],
+ "rule_sketch": [
+  "If expected is provided and stream is 'stdout', it must match result.stdout.",
+  "If exit_code is provided, it must match result.exit_code."
+ ],
+ "estimated_changed_lines": 15,
+ "tags": {
+  "task_type": "feature",
+  "area": "testing",
+  "rule_kind": "cross-parameter",
+  "api_surface": "new-function",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.testing.CliRunner.run_and_assert",
+  "kind": "method",
+  "signature": "def run_and_assert(self, cmd: Any, expected: str | None = None, stream: str = 'stdout', exit_code: int | None = None) -> click.testing.Result",
+  "summary": "Invokes a command and asserts its output and exit code."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "cross-parameter",
+  "given": "a command that prints 'Hello\\n' to stdout and a CliRunner instance",
+  "when": "calling `runner.run_and_assert(cmd, expected='Hello\\n', stream='stderr')`",
+  "then": "it raises AssertionError"
+ },
+ {
+  "id": "R2",
+  "kind": "cross-parameter",
+  "given": "a command that exits with code 1 and a CliRunner instance",
+  "when": "calling `runner.run_and_assert(cmd, exit_code=0)`",
+  "then": "it raises AssertionError"
+ }
+]
+</rules>
+
+<rule>
+{
+ "id": "R1",
+ "kind": "cross-parameter",
+ "given": "a command that prints 'Hello\\n' to stdout and a CliRunner instance",
+ "when": "calling `runner.run_and_assert(cmd, expected='Hello\\n', stream='stderr')`",
+ "then": "it raises AssertionError"
+}
+</rule>
+
+<required_kinds>
+[
+ "normal",
+ "invalid",
+ "interaction"
+]
+</required_kinds>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.testing`: BytesIOCopy, CliRunner, EchoingStdin, ExceptionInfo, Result, StreamMixer, make_input_stream.
+NOT importable from `click` top level: BytesIOCopy (use click.testing.BytesIOCopy), CliRunner (use click.testing.CliRunner), EchoingStdin (use click.testing.EchoingStdin), ExceptionInfo (use click.testing.ExceptionInfo), Result (use click.testing.Result), StreamMixer (use click.testing.StreamMixer), make_input_stream (use click.testing.make_input_stream).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<style_examples>
+# from tests/test_testing.py
+def test_prompts():
+    @click.command()
+    @click.option("--foo", prompt=True)
+    def test(foo):
+        click.echo(f"foo={foo}")
+
+    runner = CliRunner()
+    result = runner.invoke(test, input="wau wau\n")
+    assert not result.exception
+    assert result.output == "Foo: wau wau\nfoo=wau wau\n"
+
+    @click.command()
+    @click.option("--foo", prompt=True, hide_input=True)
+    def test(foo):
+        click.echo(f"foo={foo}")
+
+    runner = CliRunner()
+    result = runner.invoke(test, input="wau wau\n")
+    assert not result.exception
+    assert result.output == "Foo: \nfoo=wau wau\n"
+
+# from tests/test_testing.py
+def test_catch_exceptions():
+    class CustomError(Exception):
+        pass
+
+    @click.command()
+    def cli():
+        raise CustomError(1)
+
+    runner = CliRunner()
+
+    result = runner.invoke(cli)
+    assert isinstance(result.exception, CustomError)
+    assert type(result.exc_info) is tuple
+    assert len(result.exc_info) == 3
+
+    with pytest.raises(CustomError):
+        runner.invoke(cli, catch_exceptions=False)
+
+    CustomError = SystemExit
+
+    result = runner.invoke(cli)
+    assert result.exit_code == 1
+</style_examples>
+
+<example>
+{
+ "cases": [
+  {
+   "kind": "normal",
+   "type": "call",
+   "setup": "t = click.Range(0, 10, step=5)",
+   "expr": "t.convert('5', None, None)",
+   "expect": {
+    "value": "5"
+   },
+   "why": "a value on the grid is accepted"
+  },
+  {
+   "kind": "invalid",
+   "type": "call",
+   "setup": "t = click.Range(0, 10, step=5)",
+   "expr": "t.convert('7', None, None)",
+   "expect": {
+    "raises": "click.BadParameter",
+    "match": "not a multiple of 5"
+   },
+   "why": "a value off the grid is rejected"
+  },
+  {
+   "kind": "boundary",
+   "type": "cli",
+   "command": "@click.command()\n@click.option('--n', type=click.Range(0, 10, step=5))\ndef cli(n):\n    click.echo(n)",
+   "args": [
+    "--n",
+    "10"
+   ],
+   "expect": {
+    "exit_code": 0,
+    "output_contains": [
+     "10"
+    ]
+   },
+   "why": "the upper bound is on the grid"
+  }
+ ]
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

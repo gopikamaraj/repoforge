@@ -1,0 +1,81 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..afdbb25 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -59,6 +59,7 @@ from .types import DateTime as DateTime
+ from .types import File as File
+ from .types import FLOAT as FLOAT
+ from .types import FloatRange as FloatRange
++from .types import Identifier as Identifier
+ from .types import INT as INT
+ from .types import IntRange as IntRange
+ from .types import ParamType as ParamType
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..56c6e69 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2528,6 +2528,20 @@ class Parameter(ABC):
+ 
+         :meta private:
+         """
++        if isinstance(self.type, types.Identifier):
++            value = self.value_from_envvar(ctx)
++            if value is not None:
++                return value, ParameterSource.ENVIRONMENT
++            value = opts.get(self.name, UNSET)
++            if value is not UNSET:
++                return value, ParameterSource.COMMANDLINE
++            value = ctx.lookup_default(self.name)
++            if value is not None or ctx._default_map_has(self.name):
++                return value, ParameterSource.DEFAULT_MAP
++            value = self.get_default(ctx)
++            if value is not UNSET:
++                return value, ParameterSource.DEFAULT
++            return UNSET, ParameterSource.DEFAULT
+         # Collect from the parse the value passed by the user to the CLI.
+         value = opts.get(self.name, UNSET)
+         # If the value is set, it means it was sourced from the command line by the
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..da0dacc 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -11,6 +11,7 @@ import uuid
+ from datetime import datetime
+ from gettext import gettext as _
+ from gettext import ngettext
++import re
+ 
+ from ._compat import _get_argv_encoding
+ from ._compat import open_stream
+@@ -590,6 +591,31 @@ class DateTime(ParamType[datetime]):
+         return "DateTime"
+ 
+ 
++class Identifier(ParamType[str]):
++    """A parameter type that does the following: accept only values from a fixed set.
++
++    .. versionadded:: 8.6
++    """
++
++    name = 'identifier'
++
++    def __init__(self) -> None:
++        pass
++
++    def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
++        return 'IDENTIFIER'
++
++    def convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> str:
++        result = value
++
++        if result not in ('red', 'green', 'blue'):
++            self.fail(_('{value} is not an allowed value.').format(value=repr(value)), param, ctx)
++        return result
++
++    def __repr__(self) -> str:
++        return 'Identifier'
++
++
+ class _NumberParamTypeBase(
+     ParamType[_ValueT_co], t.Generic[_ValueT_contra, _ValueT_co]
+ ):

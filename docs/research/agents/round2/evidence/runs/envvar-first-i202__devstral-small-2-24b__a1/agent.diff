@@ -1,0 +1,127 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..7f4713d 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2346,6 +2346,7 @@ class Parameter(ABC):
+         expose_value: bool = True,
+         is_eager: bool = False,
+         envvar: str | cabc.Sequence[str] | None = None,
++        envvar_first: bool = False,
+         shell_complete: t.Callable[
+             [Context, Parameter, str], list[CompletionItem] | list[str]
+         ]
+@@ -2380,6 +2381,7 @@ class Parameter(ABC):
+         self.is_eager = is_eager
+         self.metavar = metavar
+         self.envvar = envvar
++        self.envvar_first = envvar_first
+         self._custom_shell_complete = shell_complete
+         self.deprecated = deprecated
+ 
+@@ -2437,6 +2439,7 @@ class Parameter(ABC):
+             "multiple": self.multiple,
+             "default": self._hide_unset(self.default),
+             "envvar": self.envvar,
++            "envvar_first": self.envvar_first,
+             "help": self.help,
+         }
+ 
+@@ -2538,28 +2541,54 @@ class Parameter(ABC):
+             else ParameterSource.DEFAULT
+         )
+ 
+-        if value is UNSET:
+-            envvar_value = self.value_from_envvar(ctx)
+-            if envvar_value is not None:
+-                value = envvar_value
+-                source = ParameterSource.ENVIRONMENT
++        if self.envvar_first:
++            # When envvar_first=True, check environment variable first
++            if value is UNSET:
++                envvar_value = self.value_from_envvar(ctx)
++                if envvar_value is not None:
++                    value = envvar_value
++                    source = ParameterSource.ENVIRONMENT
+ 
+-        if value is UNSET:
+-            default_map_value = ctx.lookup_default(self.name)
+-            if default_map_value is not None or ctx._default_map_has(self.name):
+-                value = default_map_value
+-                source = ParameterSource.DEFAULT_MAP
++            if value is UNSET:
++                default_map_value = ctx.lookup_default(self.name)
++                if default_map_value is not None or ctx._default_map_has(self.name):
++                    value = default_map_value
++                    source = ParameterSource.DEFAULT_MAP
+ 
+-                # A string from default_map must be split for multi-value
+-                # parameters, matching value_from_envvar behavior.
+-                if isinstance(value, str) and self.nargs != 1:
+-                    value = self.type.split_envvar_value(value)
++                    # A string from default_map must be split for multi-value
++                    # parameters, matching value_from_envvar behavior.
++                    if isinstance(value, str) and self.nargs != 1:
++                        value = self.type.split_envvar_value(value)
+ 
+-        if value is UNSET:
+-            default_value = self.get_default(ctx)
+-            if default_value is not UNSET:
+-                value = default_value
+-                source = ParameterSource.DEFAULT
++            if value is UNSET:
++                default_value = self.get_default(ctx)
++                if default_value is not UNSET:
++                    value = default_value
++                    source = ParameterSource.DEFAULT
++        else:
++            # Default behavior: command line first, then environment variable
++            if value is UNSET:
++                envvar_value = self.value_from_envvar(ctx)
++                if envvar_value is not None:
++                    value = envvar_value
++                    source = ParameterSource.ENVIRONMENT
++
++            if value is UNSET:
++                default_map_value = ctx.lookup_default(self.name)
++                if default_map_value is not None or ctx._default_map_has(self.name):
++                    value = default_map_value
++                    source = ParameterSource.DEFAULT_MAP
++
++                    # A string from default_map must be split for multi-value
++                    # parameters, matching value_from_envvar behavior.
++                    if isinstance(value, str) and self.nargs != 1:
++                        value = self.type.split_envvar_value(value)
++
++            if value is UNSET:
++                default_value = self.get_default(ctx)
++                if default_value is not UNSET:
++                    value = default_value
++                    source = ParameterSource.DEFAULT
+ 
+         return value, source
+ 
+@@ -2999,6 +3028,7 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        envvar_first: bool = False,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3007,6 +3037,7 @@ class Option(Parameter):
+             multiple=multiple,
+             deprecated=deprecated,
+             help=help,
++            envvar_first=envvar_first,
+             **attrs,
+         )
+ 
+@@ -3187,6 +3218,8 @@ class Option(Parameter):
+             raise ValueError("`deprecated` options cannot use `prompt`.")
+         if self.nargs == -1:
+             raise TypeError("nargs=-1 is not supported for options.")
++        if self.envvar_first and not self.envvar:
++            raise TypeError("'envvar_first' requires 'envvar' to be set.")
+         if not self.is_bool_flag and self.secondary_opts:
+             raise TypeError("Secondary flag is not valid for non-boolean flag.")
+         if self.is_bool_flag and self.hide_input and self.prompt is not None:

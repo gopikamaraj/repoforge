@@ -1,0 +1,58 @@
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..358b950 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1,4 +1,5 @@
+ from __future__ import annotations
++import re
+ 
+ import abc
+ import collections.abc as cabc
+@@ -1412,6 +1413,47 @@ UNPROCESSED: t.Final[UnprocessedParamType] = UnprocessedParamType()
+ 
+ #: A unicode string parameter type which is the implicit default.  This
+ #: can also be selected by using ``str`` as type.
++
++class KeyValue(ParamType):
++    name = "key_value"
++    envvar_list_splitter = ','
++
++    def get_metavar(self, param, ctx):
++        return "NAME=VALUE"
++
++    def split_envvar_value(self, rv: str):
++        if not rv:
++            return []
++        parts = rv.split(',')
++        result = []
++        for part in parts:
++            stripped = part.strip()
++            if stripped:
++                result.append(stripped)
++        return result
++
++    def convert(self, value, param, ctx):
++        if isinstance(value, tuple):
++            return value
++        
++        if value is None:
++            return None
++
++        if not isinstance(value, str):
++            value = str(value)
++        
++        value = value.strip()
++
++        if '=' not in value:
++            self.fail(f"{repr(value)} is not a valid NAME=VALUE pair.", param=param, ctx=ctx)
++
++        name, val = value.split('=', 1)
++        
++        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', name):
++            self.fail(f"{repr(value)} is not a valid NAME=VALUE pair.", param=param, ctx=ctx)
++
++        return (name, val)
++
+ STRING: t.Final[StringParamType] = StringParamType()
+ 
+ #: An integer parameter.  This can also be selected by using ``int`` as

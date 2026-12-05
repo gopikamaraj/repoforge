@@ -1,0 +1,92 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..3308fa9 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2318,6 +2318,7 @@ class Parameter(ABC):
+     _default_explicit: bool
+     is_eager: bool
+     metavar: str | None
++    envvar_first: bool = False
+     envvar: str | cabc.Sequence[str] | None
+     _custom_shell_complete: (
+         t.Callable[[Context, Parameter, str], list[CompletionItem] | list[str]] | None
+@@ -2345,6 +2346,7 @@ class Parameter(ABC):
+         metavar: str | None = None,
+         expose_value: bool = True,
+         is_eager: bool = False,
++        envvar_first: bool = False,
+         envvar: str | cabc.Sequence[str] | None = None,
+         shell_complete: t.Callable[
+             [Context, Parameter, str], list[CompletionItem] | list[str]
+@@ -2380,6 +2382,9 @@ class Parameter(ABC):
+         self.is_eager = is_eager
+         self.metavar = metavar
+         self.envvar = envvar
++        self.envvar_first = envvar_first
++        if envvar_first and not envvar:
++            raise TypeError("'envvar_first' requires 'envvar' to be set.")
+         self._custom_shell_complete = shell_complete
+         self.deprecated = deprecated
+ 
+@@ -2528,22 +2533,35 @@ class Parameter(ABC):
+ 
+         :meta private:
+         """
+-        # Collect from the parse the value passed by the user to the CLI.
+-        value = opts.get(self.name, UNSET)
+-        # If the value is set, it means it was sourced from the command line by the
+-        # parser, otherwise it left unset by default.
+-        source = (
+-            ParameterSource.COMMANDLINE
+-            if value is not UNSET
+-            else ParameterSource.DEFAULT
+-        )
++        value = UNSET
++        source = ParameterSource.DEFAULT
+ 
+-        if value is UNSET:
++        if self.envvar_first:
++            # 1. Environment variable
+             envvar_value = self.value_from_envvar(ctx)
+             if envvar_value is not None:
+                 value = envvar_value
+                 source = ParameterSource.ENVIRONMENT
+ 
++            # 2. Command line
++            if value is UNSET:
++                value = opts.get(self.name, UNSET)
++                if value is not UNSET:
++                    source = ParameterSource.COMMANDLINE
++        else:
++            # 1. Command line
++            value = opts.get(self.name, UNSET)
++            if value is not UNSET:
++                source = ParameterSource.COMMANDLINE
++
++            # 2. Environment variable
++            if value is UNSET:
++                envvar_value = self.value_from_envvar(ctx)
++                if envvar_value is not None:
++                    value = envvar_value
++                    source = ParameterSource.ENVIRONMENT
++
++        # 3. Default map
+         if value is UNSET:
+             default_map_value = ctx.lookup_default(self.name)
+             if default_map_value is not None or ctx._default_map_has(self.name):
+@@ -2555,6 +2573,7 @@ class Parameter(ABC):
+                 if isinstance(value, str) and self.nargs != 1:
+                     value = self.type.split_envvar_value(value)
+ 
++        # 4. Parameter default
+         if value is UNSET:
+             default_value = self.get_default(ctx)
+             if default_value is not UNSET:
+@@ -2562,7 +2581,6 @@ class Parameter(ABC):
+                 source = ParameterSource.DEFAULT
+ 
+         return value, source
+-
+     def type_cast_value(self, ctx: Context, value: t.Any) -> t.Any:
+         """Convert and validate a value against the parameter's
+         :attr:`type`, :attr:`multiple`, and :attr:`nargs`.

@@ -1,0 +1,66 @@
+{
+ "id": "94cc293e",
+ "set": "E2",
+ "spec": "specs/click/p2-b1/94cc293e.ir.yaml",
+ "commit": "94cc293e1bc6899cead8f8051375969a41658cf3",
+ "parent": "b631e5a5794369f03d57719a446a65e423366f36",
+ "truth": {
+  "upstream": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Parameter.full_process_value",
+    "kind": "edit",
+    "lines": [
+     1991,
+     1993
+    ],
+    "code": [
+     "and self.nargs != len(value)",
+     "and (",
+     "any(len(v) != self.nargs for v in value)",
+     "if self.multiple",
+     "else len(value) != self.nargs",
+     ")"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/types.py",
+    "qualname": "convert_type",
+    "kind": "edit",
+    "lines": [
+     826,
+     827,
+     844,
+     845,
+     825,
+     828,
+     830,
+     834,
+     836,
+     838,
+     846,
+     848
+    ],
+    "code": [
+     "if isinstance(default, tuple):",
+     "ty = tuple(map(type, default))",
+     "if ty is bool and not guessed_type:",
+     "return BOOL",
+     "\"\"\"Find the most appropriate :class:`ParamType` for the given Python",
+     "type. If the type isn't provided, it can be inferred from a default",
+     "value.",
+     "if isinstance(default, (tuple, list)):",
+     "if default:",
+     "item = default[0]",
+     "if isinstance(item, (tuple, list)):",
+     "ty = tuple(map(type, item))",
+     "else:",
+     "ty = type(item)"
+    ],
+    "imports_only": false
+   }
+  ]
+ },
+ "upstream_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex fae95db..0f76156 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1988,8 +1988,12 @@ class Parameter:\n         if (\n             not ctx.resilient_parsing\n             and self.nargs > 1\n-            and self.nargs != len(value)\n             and isinstance(value, (tuple, list))\n+            and (\n+                any(len(v) != self.nargs for v in value)\n+                if self.multiple\n+                else len(value) != self.nargs\n+            )\n         ):\n             were = \"was\" if len(value) == 1 else \"were\"\n             ctx.fail(\ndiff --git a/src/click/types.py b/src/click/types.py\nindex 721c556..658f13c 100644\n--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -818,37 +818,55 @@ class Tuple(CompositeParamType):\n \n \n def convert_type(ty, default=None):\n-    \"\"\"Converts a callable or python type into the most appropriate\n-    param type.\n+    \"\"\"Find the most appropriate :class:`ParamType` for the given Python\n+    type. If the type isn't provided, it can be inferred from a default\n+    value.\n     \"\"\"\n     guessed_type = False\n+\n     if ty is None and default is not None:\n-        if isinstance(default, tuple):\n-            ty = tuple(map(type, default))\n+        if isinstance(default, (tuple, list)):\n+            # If the default is empty, ty will remain None and will\n+            # return STRING.\n+            if default:\n+                item = default[0]\n+\n+                # A tuple of tuples needs to detect the inner types.\n+                # Can't call convert recursively because that would\n+                # incorrectly unwind the tuple to a single type.\n+                if isinstance(item, (tuple, list)):\n+                    ty = tuple(map(type, item))\n+                else:\n+                    ty = type(item)\n         else:\n             ty = type(default)\n+\n         guessed_type = True\n \n     if isinstance(ty, tuple):\n         return Tuple(ty)\n+\n     if isinstance(ty, ParamType):\n         return ty\n+\n     if ty is str or ty is None:\n         return STRING\n+\n     if ty is int:\n         return INT\n-    # Booleans are only okay if not guessed.  This is done because for\n-    # flags the default value is actually a bit of a lie in that it\n-    # indicates which of the flags is the one we want.  See get_default()\n-    # for more information.\n-    if ty is bool and not guessed_type:\n-        return BOOL\n+\n     if ty is float:\n         return FLOAT\n+\n+    # Booleans are only okay if not guessed. For is_flag options with\n+    # flag_value, default=True indicates which flag_value is the\n+    # default.\n+    if ty is bool and not guessed_type:\n+        return BOOL\n+\n     if guessed_type:\n         return STRING\n \n-    # Catch a common mistake\n     if __debug__:\n         try:\n             if issubclass(ty, ParamType):\n@@ -856,7 +874,9 @@ def convert_type(ty, default=None):\n                     f\"Attempted to use an uninstantiated parameter type ({ty}).\"\n                 )\n         except TypeError:\n+            # ty is an instance (correct), so issubclass fails.\n             pass\n+\n     return FuncParamType(ty)\n \n \n"
+}

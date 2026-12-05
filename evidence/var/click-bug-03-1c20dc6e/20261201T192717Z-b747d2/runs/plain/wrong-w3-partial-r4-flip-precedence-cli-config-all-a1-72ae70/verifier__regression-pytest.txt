@@ -1,0 +1,313 @@
+........................................................................ [  2%]
+........................................................................ [  5%]
+........................................................................ [  8%]
+................................x....................................... [ 11%]
+........................................................................ [ 14%]
+........................................................................ [ 17%]
+........................................................................ [ 20%]
+........................................................................ [ 23%]
+....................F...............F....F.............................. [ 26%]
+........................................................................ [ 29%]
+........................................................................ [ 32%]
+........................................................................ [ 35%]
+........................................................................ [ 38%]
+........................................................................ [ 40%]
+........................................................................ [ 43%]
+........................................................................ [ 46%]
+........................................................................ [ 49%]
+........................................................................ [ 52%]
+...............................................FF..F.................... [ 55%]
+........................................................................ [ 58%]
+........................................................................ [ 61%]
+....................................sssssssssssssssssssss............... [ 64%]
+...ss................................................................... [ 67%]
+........................................................................ [ 70%]
+........................................................................ [ 73%]
+.......s................................................................ [ 76%]
+........................................................................ [ 79%]
+........................................................................ [ 81%]
+........................................................................ [ 84%]
+........................................................................ [ 87%]
+........................................................................ [ 90%]
+........................................................................ [ 93%]
+........................................................................ [ 96%]
+........................................................................ [ 99%]
+...........                                                              [100%]
+=================================== FAILURES ===================================
+_________ test_default_map_source[args0-default_map0-cli-COMMANDLINE] __________
+
+runner = <click.testing.CliRunner object at 0x79020276b650>
+args = ['--name', 'cli'], default_map = {'name': 'mapped'}
+expected_value = 'cli', expected_source = 'COMMANDLINE'
+
+    @pytest.mark.parametrize(
+        ("args", "default_map", "expected_value", "expected_source"),
+        [
+            # CLI arg wins over everything.
+            (["--name", "cli"], {"name": "mapped"}, "cli", "COMMANDLINE"),
+            # default_map overrides parameter default.
+            ([], {"name": "mapped"}, "mapped", "DEFAULT_MAP"),
+            # Explicit None in default_map still counts as DEFAULT_MAP.
+            ([], {"name": None}, None, "DEFAULT_MAP"),
+            # Falsy values in default_map are not confused with missing keys.
+            ([], {"name": ""}, "", "DEFAULT_MAP"),
+            ([], {"name": 0}, "0", "DEFAULT_MAP"),
+            # No default_map falls back to parameter default.
+            ([], None, "original", "DEFAULT"),
+        ],
+    )
+    def test_default_map_source(runner, args, default_map, expected_value, expected_source):
+        """``get_parameter_source()`` reports the correct origin for a parameter
+        value across the resolution chain: CLI > default_map > parameter default.
+        """
+    
+        @click.command()
+        @click.option("--name", default="original")
+        @click.pass_context
+        def cli(ctx, name):
+            source = ctx.get_parameter_source("name")
+            click.echo(f"name={name!r} source={source.name}")
+    
+        kwargs = {}
+        if default_map is not None:
+            kwargs["default_map"] = default_map
+        result = runner.invoke(cli, args, **kwargs)
+        assert not result.exception
+>       assert f"name={expected_value!r}" in result.output
+E       assert "name='cli'" in "name='mapped' source=DEFAULT_MAP\n"
+E        +  where "name='mapped' source=DEFAULT_MAP\n" = <Result okay>.output
+
+tests/test_defaults.py:270: AssertionError
+____ test_default_map_with_callable_flag_value[default_map5-args5-_Marker] _____
+
+runner = <click.testing.CliRunner object at 0x790202779d60>
+default_map = {'value': 'from-map'}, args = ['--opt']
+expected = <class 'test_defaults._Marker'>
+
+    @pytest.mark.parametrize(
+        ("default_map", "args", "expected"),
+        [
+            # No default_map: auto-aligned default returns the class, not an instance.
+            (None, [], _Marker),
+            # CLI flag always returns the class.
+            (None, ["--opt"], _Marker),
+            # Static value in default_map overrides the auto-aligned flag_value.
+            ({"value": "from-map"}, [], "from-map"),
+            # Callable in default_map is still invoked, unlike the auto-aligned flag_value.
+            ({"value": lambda: "lazy-map"}, [], "lazy-map"),
+            # None in default_map overrides the flag_value.
+            ({"value": None}, [], None),
+            # CLI arg wins over default_map.
+            ({"value": "from-map"}, ["--opt"], _Marker),
+        ],
+    )
+    def test_default_map_with_callable_flag_value(runner, default_map, args, expected):
+        """``default_map`` entries should override the auto-aligned callable ``flag_value``,
+        and callable entries in ``default_map`` should still be invoked.
+        """
+    
+        @click.command()
+        @click.option("--opt", "value", flag_value=_Marker, type=UNPROCESSED, default=True)
+        def cli(value):
+            click.echo(repr(value), nl=False)
+    
+        kwargs = {}
+        if default_map is not None:
+            kwargs["default_map"] = default_map
+        result = runner.invoke(cli, args, **kwargs)
+        assert result.exit_code == 0
+>       assert result.output == repr(expected)
+E       assert "'from-map'" == "<class 'test...lts._Marker'>"
+E         
+E         - <class 'test_defaults._Marker'>
+E         + 'from-map'
+
+tests/test_defaults.py:496: AssertionError
+___ test_default_map_nargs[default_map4-option_kwargs4-cli_args4-expected4] ____
+
+runner = <click.testing.CliRunner object at 0x790202231b50>
+default_map = {'point': '3 4'}
+option_kwargs = {'nargs': 2, 'type': <class 'int'>}
+cli_args = ['--point', '10', '20'], expected = (10, 20)
+
+    @pytest.mark.parametrize(
+        ("default_map", "option_kwargs", "cli_args", "expected"),
+        [
+            # String is split for nargs=2 option.
+            ({"point": "3 4"}, {"nargs": 2, "type": int}, [], (3, 4)),
+            # String is split for explicit Tuple type.
+            ({"point": "hello world"}, {"type": (str, str)}, [], ("hello", "world")),
+            # Already-structured tuple passes through unchanged.
+            ({"point": ("a", "b")}, {"nargs": 2}, [], ("a", "b")),
+            # Already-structured list passes through unchanged.
+            ({"point": [5, 6]}, {"nargs": 2, "type": int}, [], (5, 6)),
+            # CLI args override default_map for nargs > 1.
+            (
+                {"point": "3 4"},
+                {"nargs": 2, "type": int},
+                ["--point", "10", "20"],
+                (10, 20),
+            ),
+        ],
+    )
+    def test_default_map_nargs(runner, default_map, option_kwargs, cli_args, expected):
+        """A string in ``default_map`` for an option with ``nargs > 1`` should be split the
+        same way an environment variable string is split.
+        """
+    
+        @click.command()
+        @click.option("--point", **option_kwargs)
+        def cli(point):
+            click.echo(repr(point))
+    
+        result = runner.invoke(cli, cli_args, default_map=default_map)
+        assert result.exit_code == 0
+>       assert result.output.strip() == repr(expected)
+E       AssertionError: assert '(3, 4)' == '(10, 20)'
+E         
+E         - (10, 20)
+E         + (3, 4)
+
+tests/test_defaults.py:531: AssertionError
+__ test_bool_flag_group_competition_with_default_map[default_map2-args2-True] __
+
+runner = <click.testing.CliRunner object at 0x790202700bc0>
+default_map = {'enable_xyz': False}, args = ['--with-xyz'], expected = True
+
+    @pytest.mark.parametrize(
+        ("default_map", "args", "expected"),
+        [
+            # ``default_map`` provides DEFAULT_MAP source, beating either default.
+            ({"enable_xyz": True}, [], True),
+            ({"enable_xyz": False}, [], False),
+            # Command-line still beats default_map.
+            ({"enable_xyz": False}, ["--with-xyz"], True),
+            ({"enable_xyz": True}, ["--without-xyz"], False),
+        ],
+    )
+    def test_bool_flag_group_competition_with_default_map(
+        runner, default_map, args, expected
+    ):
+        @click.command()
+        @click.option("--without-xyz", "enable_xyz", flag_value=False)
+        @click.option("--with-xyz", "enable_xyz", flag_value=True, default=True)
+        def cli(enable_xyz):
+            click.echo(repr(enable_xyz), nl=False)
+    
+        result = runner.invoke(cli, args, default_map=default_map)
+        assert result.exit_code == 0, result.output
+>       assert result.output == repr(expected)
+E       AssertionError: assert 'False' == 'True'
+E         
+E         - True
+E         + False
+
+tests/test_options.py:3004: AssertionError
+_ test_bool_flag_group_competition_with_default_map[default_map3-args3-False] __
+
+runner = <click.testing.CliRunner object at 0x790207e46f00>
+default_map = {'enable_xyz': True}, args = ['--without-xyz'], expected = False
+
+    @pytest.mark.parametrize(
+        ("default_map", "args", "expected"),
+        [
+            # ``default_map`` provides DEFAULT_MAP source, beating either default.
+            ({"enable_xyz": True}, [], True),
+            ({"enable_xyz": False}, [], False),
+            # Command-line still beats default_map.
+            ({"enable_xyz": False}, ["--with-xyz"], True),
+            ({"enable_xyz": True}, ["--without-xyz"], False),
+        ],
+    )
+    def test_bool_flag_group_competition_with_default_map(
+        runner, default_map, args, expected
+    ):
+        @click.command()
+        @click.option("--without-xyz", "enable_xyz", flag_value=False)
+        @click.option("--with-xyz", "enable_xyz", flag_value=True, default=True)
+        def cli(enable_xyz):
+            click.echo(repr(enable_xyz), nl=False)
+    
+        result = runner.invoke(cli, args, default_map=default_map)
+        assert result.exit_code == 0, result.output
+>       assert result.output == repr(expected)
+E       AssertionError: assert 'True' == 'False'
+E         
+E         - False
+E         + True
+
+tests/test_options.py:3004: AssertionError
+_ test_bool_flag_group_parameter_source[loser-default-map-restores-winner-source] _
+
+runner = <click.testing.CliRunner object at 0x790202722510>
+opts = [('--without-xyz', {'flag_value': False}), ('--with-xyz', {'default': True, 'flag_value': True})]
+args = ['--without-xyz'], invoke_kwargs = {'default_map': {'enable_xyz': True}}
+expected_value = False, expected_source = 'COMMANDLINE'
+
+    @pytest.mark.parametrize(
+        ("opts", "args", "invoke_kwargs", "expected_value", "expected_source"),
+        [
+            pytest.param(
+                [
+                    ("--without-xyz", {"flag_value": False}),
+                    ("--with-xyz", {"flag_value": True, "default": True}),
+                ],
+                [],
+                {},
+                True,
+                "DEFAULT",
+                id="explicit-default-wins",
+            ),
+            pytest.param(
+                [
+                    ("--without-xyz", {"flag_value": False}),
+                    ("--with-xyz", {"flag_value": True, "default": True}),
+                ],
+                ["--without-xyz"],
+                {},
+                False,
+                "COMMANDLINE",
+                id="cmdline-wins",
+            ),
+            pytest.param(
+                [
+                    ("--without-xyz", {"flag_value": False}),
+                    ("--with-xyz", {"flag_value": True, "default": True}),
+                ],
+                ["--without-xyz"],
+                {"default_map": {"enable_xyz": True}},
+                False,
+                "COMMANDLINE",
+                id="loser-default-map-restores-winner-source",
+            ),
+        ],
+    )
+    def test_bool_flag_group_parameter_source(
+        runner, opts, args, invoke_kwargs, expected_value, expected_source
+    ):
+        """``get_parameter_source()`` stays correct for feature-switch groups."""
+    
+        @click.command()
+        @click.pass_context
+        def cli(ctx, enable_xyz):
+            source = ctx.get_parameter_source("enable_xyz")
+            click.echo(f"value={enable_xyz!r} source={source.name}")
+    
+        for opt_name, opt_kwargs in opts:
+            cli = click.option(opt_name, "enable_xyz", **opt_kwargs)(cli)
+    
+        result = runner.invoke(cli, args, **invoke_kwargs)
+        assert result.exit_code == 0, result.output
+>       assert f"value={expected_value!r}" in result.output
+E       AssertionError: assert 'value=False' in 'value=True source=DEFAULT_MAP\n'
+E        +  where 'value=True source=DEFAULT_MAP\n' = <Result okay>.output
+
+tests/test_options.py:3061: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_defaults.py::test_default_map_source[args0-default_map0-cli-COMMANDLINE]
+FAILED tests/test_defaults.py::test_default_map_with_callable_flag_value[default_map5-args5-_Marker]
+FAILED tests/test_defaults.py::test_default_map_nargs[default_map4-option_kwargs4-cli_args4-expected4]
+FAILED tests/test_options.py::test_bool_flag_group_competition_with_default_map[default_map2-args2-True]
+FAILED tests/test_options.py::test_bool_flag_group_competition_with_default_map[default_map3-args3-False]
+FAILED tests/test_options.py::test_bool_flag_group_parameter_source[loser-default-map-restores-winner-source]
+6 failed, 2428 passed, 24 skipped, 31000 deselected, 1 xfailed in 24.83s

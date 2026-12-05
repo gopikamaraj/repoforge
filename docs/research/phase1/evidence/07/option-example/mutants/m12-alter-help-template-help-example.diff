@@ -1,0 +1,33 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..af88600 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2999,8 +2999,11 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        example: str | None = None,
+         **attrs: t.Any,
+     ) -> None:
++        if help:
++            help = inspect.cleandoc(help)
+         super().__init__(
+             param_decls,
+             type=type,
+@@ -3009,6 +3012,7 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        self.example: str | None = example
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+@@ -3413,6 +3417,8 @@ class Option(Parameter):
+             extra_items.append(extra["range"])
+         if "required" in extra:
+             extra_items.append(_(extra["required"]))
++        if getattr(self, 'example', None) and self.example is not None:
++            extra_items.append('e.g. ({value})'.format(value=self.example))
+ 
+         if extra_items:
+             extra_str = "; ".join(extra_items)

@@ -1,0 +1,63 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a01",
+  "backend": "ollama",
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "699fa8ee6f917db04c2cbf31256f93916be5ffa84c12276870d5e084a23b225d",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "0ad3cf3fa7522ed085c4bf3f82dcb7abb1081cd9b8375191db9ef34df4962274"
+  },
+  "meta": {
+    "chunks": 1375,
+    "done_reason": "stop",
+    "eval_duration_ns": 4362389000,
+    "first_token_s": 0.468,
+    "load_duration_ns": 4559400,
+    "max_gap_between_chunks_s": 0.468,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 4500765600
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 0,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "cb06e99ac079a5855e5075dee0b17b15651b8af42c872ccd5b82ca22f64fb115",
+  "raw_response": "{\n  \"test_source\": \"import click\\nimport pytest\\nfrom click.testing import CliRunner\\n\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_ensure_state_fails_when_predicate_is_false():\\n    \\\"\\\"\\\"R1: Command should not execute and should raise ClickException with error_message when predicate is False.\\\"\\\"\\\"\\n    executed = False\\n\\n    @click.command()\\n    @click.ensure_state(lambda: False, \\\"Access Denied\\\")\\n    def cmd():\\n        nonlocal executed\\n        executed = True\\n        click.echo(\\\"Success\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n\\n    assert result.exit_code == 1\\n    assert \\\"Access Denied\\\" in result.output\\n    assert executed is False\\n\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_ensure_state_fails_with_empty_error_message():\\n    \\\"\\\"\\\"R1: Boundary case - empty error message.\\\"\\\"\\\"\\n    @click.command()\\n    @click.ensure_state(lambda: False, \\\"\\\")\\n    def cmd():\\n        click.echo(\\\"Success\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n\\n    assert result.exit_code == 1\\n    # ClickException message might be wrapped or printed, but the contract says exact message.\\n    # In CliRunner, ClickException message is in result.output.\\n    assert result.output.strip() == \\\"\\\"\\n\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_ensure_state_succeeds_when_predicate_is_true():\\n    \\\"\\\"\\\"R2: Command should execute normally when predicate is True.\\\"\\\"\\\"\\n    @click.command()\\n    @click.ensure_state(lambda: True, \\\"Error\\\")\\n    def cmd():\\n        click.echo(\\\"Hello World\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n\\n    assert result.exit_code == 0\\n    assert \\\"Hello World\\\" in result.output\\n\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_ensure_state_succeeds_with_complex_predicate():\\n    \\\"\\\"\\\"R2: Boundary case - predicate that changes state.\\\"\\\"\\\"\\n    state = {\\\"ready\\\": False}\\n\\n    @click.command()\\n    @click.ensure_state(lambda: state[\\\"ready\\\"], \\\"Not Ready\\\")\\n    def cmd():\\n        click.echo(\\\"Ready!\\\")\\n\\n    runner = CliRunner()\\n    \\n    # First attempt fails\\n    res1 = runner.invoke(cmd)\\n    assert res1.exit_code == 1\\n    \\n    # Change state\\n    state[\\\"ready\\\"] = True\\n    \\n    # Second attempt succeeds\\n    res2 = runner.invoke(cmd)\\n    assert res2.exit_code == 0\\n    assert \\\"Ready!\\\" in res2.output\\n\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_ensure_state_interaction_with_arguments():\\n    \\\"\\\"\\\"R1: Interaction - ensure state works with command arguments.\\\"\\\"\\\"\\n    @click.command()\\n    @click.argument(\\\"name\\\")\\n    @click.ensure_state(lambda: False, \\\"Unauthorized\\\")\\n    def greet(name):\\n        click.echo(f\\\"Hello {name}\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(greet, [\\\"Alice\\\"])\\n\\n    assert result.exit_code == 1\\n    assert \\\"Unauthorized\\\" in result.output\\n\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_ensure_state_interaction_with_return_value():\\n    \\\"\\\"\\\"R2: Interaction - ensure the return value of the command is preserved.\\\"\\\"\\\"\\n    # Note: Click commands usually return None because they are called by the runner,\\n    # but the contract says \\\"the return value of the command must be returned by the decorated function\\\".\\n    # This implies the decorator must not swallow the return value if called directly.\\n\\n    @click.command()\\n    @click.ensure_state(lambda: True, \\\"Error\\\")\\n    def cmd():\\n        return \\\"Return Value\\\"\\n\\n    # Testing direct call to verify return value requirement\\n    # Since click.command() wraps the function, we check if the wrapper returns it.\\n    # However, click.Command.callback is the original function.\\n    \\n    @click.command()\\n    @click.ensure_state(lambda: True, \\\"Error\\\")\\n    def cmd_with_return():\\n        return 42\\n\\n    # We call the underlying callback directly to test the decorator's logic on the function\\n    assert cmd_with_return.callback() == 42\\n\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_existing_click_behavior_not_broken():\\n    \\\"\\\"\\\"Guard: Ensure standard click commands still work without ensure_state.\\\"\\\"\\\"\\n    @click.command()\\n    def simple_cmd():\\n        click.echo(\\\"Standard\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(simple_cmd)\\n    assert result.exit_code == 0\\n    assert \\\"Standard\\\" in result.output\"\n}",
+  "role": "tests",
+  "run_id": "20261125T012143Z-generate-fde733",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 4.828,
+  "seed": 0,
+  "started_at": "2026-11-25T01:21:47.873782+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1228,
+  "tokens_out": 1375,
+  "try": 1
+}

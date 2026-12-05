@@ -1,0 +1,165 @@
+[system]
+You write black-box pytest tests for a feature contract in a Python repository. You see only the contract,
+not any implementation. Write ONE complete test module.
+
+Requirements:
+- Import only pytest, the standard library and the package under test, and use only its PUBLIC API.
+- The new API does not exist yet when the tests are first run. Never import a NEW name at module level
+  ('from pkg import new_thing' makes the whole module fail to import); write 'import pkg' and use
+  pkg.new_thing inside each test, so each test fails on its own.
+- Copy the `rule` function from <harness> into the module after the imports (do not import it from
+  anywhere; there is no harness module), then decorate EVERY test with
+  @rule("<rule id>", "<case kind>") (one or more), using the rule ids and kinds from <required_cases>.
+  Every required (rule, kind) pair must be covered by at least one test. Guard tests use @rule("*", "guard")
+  and check existing behaviour that must NOT change; they must pass before and after the change.
+- Each test asserts exact values or exact messages from the contract. No test may pass when the feature is
+  missing, except guard tests.
+- Guard tests may only rely on existing behaviour you can be sure of from <public_api> (signatures and
+  docstrings at the current version). Keep them simple: the existing API called WITHOUT the new feature
+  behaves as before. If you are not sure what the current output is, compare two calls instead of
+  hard-coding an exact string.
+- Prefer many small tests (10-25) with descriptive names. Plain functions only, no classes.
+- Deterministic: no network, no sleeping, no randomness, no files outside tmp_path.
+- If a CLI is involved, use the package's own test runner.
+- Only assert what the contract states. If the contract does not fix a detail, do not test it.
+- <style_examples> (if given) are existing tests of this repository, to show its idioms. They run with the
+  repository's own fixtures, which your module does NOT have: build everything you need inside each test
+  (pytest's built-in fixtures such as tmp_path and monkeypatch are fine).
+
+Notes for this repository:
+- Drive commands with click.testing.CliRunner().invoke(cli, [args]).
+- A command's return value is NOT printed; a command must call click.echo(...) to produce output.
+- With CliRunner, a click.ClickException (or subclass) sets exit_code 1 (UsageError/BadParameter: 2) and its message appears in result.output; any other exception is caught and stored in result.exception with exit_code 1, and its message is NOT in result.output.
+- Prefer calling public functions and methods directly where the contract allows it.
+
+[user]
+<contract>
+{
+ "title": "Let shell completion re-offer chained subcommands (chained_command_repeats)",
+ "task_type": "change",
+ "instruction": "# Let shell completion re-offer chained subcommands (chained_command_repeats)\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\nA group created with `chain=True` accepts the same subcommand more than once (`cli set -y 1 set -y 2`). Shell completion does not reflect this. Once a subcommand name appears after the chained group, completion never offers it again. Some CLIs are built to repeat steps, such as `pipeline resize crop resize`, and users of these CLIs cannot tab-complete the repeated step.\n\nThis change adds a keyword-only parameter to `ShellComplete` (so it also exists on `BashComplete`, `ZshComplete`, `FishComplete` and `PowerShellComplete`). It sets how many times a chained subcommand may appear before completion stops offering it. The default keeps today's behaviour.\n\n```python\nimport click\nfrom click.shell_completion import ShellComplete\n\ncli = click.Group(\"cli\", chain=True, commands=[\n    click.Command(\"set\", params=[click.Option([\"-y\"])]),\n    click.Command(\"start\"),\n])\n\ncomp = ShellComplete(cli, {}, \"cli\", \"_CLI_COMPLETE\", chained_command_repeats=2)\n[c.value for c in comp.get_completions([\"set\", \"start\"], \"\")]\n# ['set', 'start']   (the default of 1 gives [])\n[c.value for c in comp.get_completions([\"set\", \"start\", \"set\"], \"\")]\n# ['start']\n```\n\n## Public API\n\n```python\n# src/click/shell_completion.py\nclass ShellComplete:\n    def __init__(\n        self,\n        cli: Command,\n        ctx_args: cabc.MutableMapping[str, t.Any],\n        prog_name: str,\n        complete_var: str,\n        *,\n        chained_command_repeats: int | None = 1,\n    ) -> None: ...\n```\n- The parameter is keyword-only. The shell subclasses (`BashComplete`, `ZshComplete`, `FishComplete`, `PowerShellComplete`) inherit it unchanged.\n- The value is checked when the object is constructed (see R2).\n- `get_completions(args, incomplete)` uses the value when it offers names of a chained group's subcommands (see R1).\n- `click.shell_completion.shell_complete(...)` and the `source`/`complete` instructions keep building completion objects without the keyword, so they use the default of 1.\n\n## Rules\n\n- **R1.** Rule R1 covers integer values n >= 1. Suppose `get_completions(args, incomplete)` resolves to a context below a group created with `chain=True`, meaning at least one subcommand of that group has already been given in `args`. For each such chained ancestor group, nearest first, the completions include a visible (non-hidden) subcommand name that starts with `incomplete` only if the name occurs fewer than n times among the tokens that follow that group in `args`. A token counts if it is exactly equal to the name. Names keep their `list_commands` order (alphabetical by default) and their existing position relative to the other items. Example `cli`: `Group('cli', chain=True, commands=[Command('set', params=[Option(['-y'])]), Command('start'), Group('get', commands=[Command('full')]), Command('secret', hidden=True)])`. The completion values are:\n- n=1 (the default), `(['set','start'], '')` → `['get']`. This is unchanged from current behaviour.\n- n=2:\n  - `(['set','start'], '')` → `['get','set','start']`\n  - `(['set','start','set'], '')` → `['get','start']`\n  - `(['get'], '')` → `['full','get','set','start']`\n  - `(['get','full'], '')` → `['get','set','start']`\n  - `(['set','-y','1','set'], 's')` → `['start']`\n- `'secret'` is never offered.\n- **R2.** `chained_command_repeats=None` means there is no limit. Every visible subcommand of a chained ancestor whose name starts with `incomplete` is offered, however many times it already appears, with the ordering from R1. Examples: `(['set','set','set'], 's')` → `['set','start']`, and `(['get','full','get','full'], '')` → `['get','set','start']`. Any other value that is not an `int` of 1 or more, including `0`, negative numbers, `True`/`False` and non-int objects, makes the constructor raise `ValueError` with the message `f\"chained_command_repeats must be a positive integer or None, got {value!r}.\"`. Examples:\n- `0` gives `'chained_command_repeats must be a positive integer or None, got 0.'`\n- `True` gives `'chained_command_repeats must be a positive integer or None, got True.'`\n- `'2'` gives `\"chained_command_repeats must be a positive integer or None, got '2'.\"`\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "cross-command",
+   "text": "Rule R1 covers integer values n >= 1. Suppose `get_completions(args, incomplete)` resolves to a context below a group created with `chain=True`, meaning at least one subcommand of that group has already been given in `args`. For each such chained ancestor group, nearest first, the completions include a visible (non-hidden) subcommand name that starts with `incomplete` only if the name occurs fewer than n times among the tokens that follow that group in `args`. A token counts if it is exactly equal to the name. Names keep their `list_commands` order (alphabetical by default) and their existing position relative to the other items. Example `cli`: `Group('cli', chain=True, commands=[Command('set', params=[Option(['-y'])]), Command('start'), Group('get', commands=[Command('full')]), Command('secret', hidden=True)])`. The completion values are:\n- n=1 (the default), `(['set','start'], '')` → `['get']`. This is unchanged from current behaviour.\n- n=2:\n  - `(['set','start'], '')` → `['get','set','start']`\n  - `(['set','start','set'], '')` → `['get','start']`\n  - `(['get'], '')` → `['full','get','set','start']`\n  - `(['get','full'], '')` → `['get','set','start']`\n  - `(['set','-y','1','set'], 's')` → `['start']`\n- `'secret'` is never offered."
+  },
+  {
+   "id": "R2",
+   "kind": "boundary",
+   "text": "`chained_command_repeats=None` means there is no limit. Every visible subcommand of a chained ancestor whose name starts with `incomplete` is offered, however many times it already appears, with the ordering from R1. Examples: `(['set','set','set'], 's')` → `['set','start']`, and `(['get','full','get','full'], '')` → `['get','set','start']`. Any other value that is not an `int` of 1 or more, including `0`, negative numbers, `True`/`False` and non-int objects, makes the constructor raise `ValueError` with the message `f\"chained_command_repeats must be a positive integer or None, got {value!r}.\"`. Examples:\n- `0` gives `'chained_command_repeats must be a positive integer or None, got 0.'`\n- `True` gives `'chained_command_repeats must be a positive integer or None, got True.'`\n- `'2'` gives `\"chained_command_repeats must be a positive integer or None, got '2'.\"`"
+  }
+ ],
+ "api_sketch": "```python\n# src/click/shell_completion.py\nclass ShellComplete:\n    def __init__(\n        self,\n        cli: Command,\n        ctx_args: cabc.MutableMapping[str, t.Any],\n        prog_name: str,\n        complete_var: str,\n        *,\n        chained_command_repeats: int | None = 1,\n    ) -> None: ...\n```\n- The parameter is keyword-only. The shell subclasses (`BashComplete`, `ZshComplete`, `FishComplete`, `PowerShellComplete`) inherit it unchanged.\n- The value is checked when the object is constructed (see R2).\n- `get_completions(args, incomplete)` uses the value when it offers names of a chained group's subcommands (see R1).\n- `click.shell_completion.shell_complete(...)` and the `source`/`complete` instructions keep building completion objects without the keyword, so they use the default of 1."
+}
+</contract>
+
+<required_cases>
+[
+ {
+  "rule": "R1",
+  "kind": "normal"
+ },
+ {
+  "rule": "R1",
+  "kind": "boundary"
+ },
+ {
+  "rule": "R2",
+  "kind": "normal"
+ },
+ {
+  "rule": "R2",
+  "kind": "boundary"
+ },
+ {
+  "rule": "R2",
+  "kind": "invalid"
+ },
+ {
+  "rule": "R1",
+  "kind": "interaction"
+ },
+ {
+  "rule": "R2",
+  "kind": "interaction"
+ },
+ {
+  "rule": "*",
+  "kind": "guard"
+ }
+]
+</required_cases>
+
+<public_api>
+Area `shell-completion`: files ['src/click/shell_completion.py']
+
+## module click.shell_completion (src/click/shell_completion.py)
+class CompletionItem(t.Generic[_ValueT_co]): Represents a completion value and metadata about the value. The default metadata is ``type`` to indicate special shell handling, and ``help`` if a shell supports showing a help string next to the value.
+    def __init__(self, value: _ValueT_co, type: str='plain', help: str | None=None, **kwargs: t.Any) -> None
+class ShellComplete: Base class for providing shell completion support. A subclass for a given shell will override attributes and methods to implement the completion instructions (``source`` and ``complete``).
+    def __init__(self, cli: Command, ctx_args: cabc.MutableMapping[str, t.Any], prog_name: str, complete_var: str) -> None
+    def func_name(self) -> str  # The name of the shell function defined by the completion script.
+    def source_vars(self) -> _SourceVarsDict  # Vars for formatting :attr:`source_template`.
+    def source(self) -> str  # Produce the shell script that defines the completion function. By default this ``%``-style formats :
+    def get_completion_args(self) -> tuple[list[str], str]  # Use the env vars defined by the shell script to return a tuple of ``args, incomplete``. This must be
+    def get_completions(self, args: list[str], incomplete: str) -> list[CompletionItem[str]]  # Determine the context and last complete command or parameter from the complete args. Call that objec
+    def format_completion(self, item: CompletionItem[str]) -> str  # Format a completion item into the form recognized by the shell script. This must be implemented by s
+    def complete(self) -> str  # Produce the completion data to send back to the shell.
+class BashComplete(ShellComplete): Shell completion for Bash.
+    def source(self) -> str
+    def get_completion_args(self) -> tuple[list[str], str]
+    def format_completion(self, item: CompletionItem[t.Any]) -> str
+class ZshComplete(ShellComplete): Shell completion for Zsh.
+    def get_completion_args(self) -> tuple[list[str], str]
+    def format_completion(self, item: CompletionItem[str]) -> str
+class FishComplete(ShellComplete): Shell completion for Fish.
+    def get_completion_args(self) -> tuple[list[str], str]
+    def format_completion(self, item: CompletionItem[str]) -> str  # .. versionchanged:: 8.4.2     Escape newlines and replace tabs with spaces in the help text to     f
+class PowerShellComplete(ShellComplete): Shell completion for PowerShell (Windows PowerShell 5.1+ and pwsh 7+).
+    def get_completion_args(self) -> tuple[list[str], str]
+    def format_completion(self, item: CompletionItem[str]) -> str
+def shell_complete(cli: Command, ctx_args: cabc.MutableMapping[str, t.Any], prog_name: str, complete_var: str, instruction: str) -> t.Literal[0, 1]  # Perform shell completion for the given CLI program.
+def add_completion_class(cls: type[_ShellCompleteT], name: str | None=None) -> type[_ShellCompleteT]  # Register a :class:`ShellComplete` subclass under the given name. The name will be provided by the co
+def get_completion_class(shell: str) -> type[ShellComplete] | None  # Look up a registered :class:`ShellComplete` subclass by the name provided by the completion instruct
+def split_arg_string(string: str) -> list[str]  # Split an argument string as with :func:`shlex.split`, but don't fail if the string is incomplete. Ig
+
+Existing test files covering these modules: ['tests/test_deprecations.py', 'tests/test_parser.py', 'tests/test_shell_completion.py']
+Names exported by the package: Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text
+</public_api>
+
+<style_examples>
+# from tests/test_shell_completion.py
+def test_completion_item_data():
+    c = CompletionItem("test", a=1)
+    assert c.a == 1
+    assert c.b is None
+
+# from tests/test_shell_completion.py
+def test_source_uses_lf_line_endings(monkeypatch):
+    stdout = io.BytesIO()
+    stream = io.TextIOWrapper(stdout, encoding="utf-8", newline="\r\n")
+    monkeypatch.setattr("click.utils._default_text_stdout", lambda: stream)
+
+    cli = Group("cli", commands=[Command("a"), Command("b")])
+    assert shell_complete(cli, {}, "cli", "_CLI_COMPLETE", "zsh_source") == 0
+
+    stream.flush()
+    output = stdout.getvalue()
+    assert b"\r\n" not in output
+    assert b"\n" in output
+</style_examples>
+
+<harness>
+def rule(rule_id, kind):
+    """RepoForge coverage tag: the contract rule and case kind this test pins (checked statically)."""
+
+    def tag(fn):
+        fn.repoforge_rules = getattr(fn, "repoforge_rules", ()) + ((rule_id, kind),)
+        return fn
+
+    return tag
+
+</harness>
+
+Answer with one JSON object matching the response schema. No prose outside it.

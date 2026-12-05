@@ -1,0 +1,66 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "public_api",
+    "required_cases"
+  ],
+  "attempt_id": "a07",
+  "backend": "ollama",
+  "chain": [
+    "ollama",
+    "gemini"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "a88cae32fa3e025f91b2b1d1abfb6fe00b9afeabc8c6d62aa276ab2cef7270c9",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "public_api": "cd0c0f2a5262fbabba751d5ceef3db83b07aa9c518c756b12c2692d966beb393",
+    "required_cases": "0ad3cf3fa7522ed085c4bf3f82dcb7abb1081cd9b8375191db9ef34df4962274"
+  },
+  "meta": {
+    "chunks": 1551,
+    "done_reason": "stop",
+    "eval_duration_ns": 4765323000,
+    "first_token_s": 1.172,
+    "load_duration_ns": 5284800,
+    "max_gap_between_chunks_s": 1.172,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 5146538100
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 2,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "21a582072de4ee427eb1d1543df1ca3ca67f5aa25e6700cb7c78d2d6a97500d3",
+  "raw_response": "{\n \"test_source\": \"import io\\nimport sys\\nimport pytest\\nimport click\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"R1\\\", \\\"guard\\\")\\ndef test_prompt_existing_behavior_without_silent_input(monkeypatch):\\n    \\\"\\\"\\\"Guard test: ensure existing prompt behavior is unchanged.\\\"\\\"\\\"\\n    input_stream = io.StringIO(\\\"hello\\\\n\\\")\\n    output_stream = io.StringIO()\\n    monkeypatch.setattr(sys.stdin, \\\"read\\\", input_stream.read)\\n    monkeypatch.setattr(sys.stdin, \\\"readline\\\", input_stream.readline)\\n    monkeypatch.setattr(sys.stdout, \\\"write\\\", output_stream.write)\\n    monkeypatch.setattr(sys.stderr, \\\"write\\\", output_stream.write)\\n\\n    result = click.prompt(\\\"Question\\\")\\n    \\n    assert result == \\\"hello\\\"\\n    assert \\\"Question\\\" in output_stream.getvalue()\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_prompt_displays_text_by_default(monkeypatch):\\n    \\\"\\\"\\\"R1: Calling prompt without silent_input displays text.\\\"\\\"\\\"\\n    input_stream = io.StringIO(\\\"answer\\\\n\\\")\\n    output_stream = io.StringIO()\\n    monkeypatch.setattr(sys.stdin, \\\"readline\\\", input_stream.readline)\\n    monkeypatch.setattr(sys.stdout, \\\"write\\\", output_stream.write)\\n\\n    result = click.prompt(\\\"What is your name?\\\")\\n\\n    assert result == \\\"answer\\\"\\n    assert \\\"What is your name?\\\" in output_stream.getvalue()\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_prompt_with_empty_text_displays_nothing(monkeypatch):\\n    \\\"\\\"\\\"R1: Boundary case - empty text still behaves normally (displays empty).\\\"\\\"\\\"\\n    input_stream = io.StringIO(\\\"val\\\\n\\\")\\n    output_stream = io.StringIO()\\n    monkeypatch.setattr(sys.stdin, \\\"readline\\\", input_stream.readline)\\n    monkeypatch.setattr(sys.stdout, \\\"write\\\", output_stream.write)\\n\\n    result = click.prompt(\\\"\\\")\\n\\n    assert result == \\\"val\\\"\\n    # Even with empty text, the prompt might write the suffix ': '\\n    assert \\\": \\\" in output_stream.getvalue() or \\\"\\\" in output_stream.getvalue()\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_prompt_with_default_value_displays_default(monkeypatch):\\n    \\\"\\\"\\\"R1: Interaction - prompt with default value displays default.\\\"\\\"\\\"\\n    input_stream = io.StringIO(\\\"\\\\n\\\")\\n    output_stream = io.StringIO()\\n    monkeypatch.setattr(sys.stdin, \\\"readline\\\", input_stream.readline)\\n    monkeypatch.setattr(sys.stdout, \\\"write\\\", output_stream.write)\\n\\n    result = click.prompt(\\\"Name\\\", default=\\\"Guest\\\")\\n\\n    assert result == \\\"Guest\\\"\\n    assert \\\"Guest\\\" in output_stream.getvalue()\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_prompt_silent_input_does_not_print_text(monkeypatch):\\n    \\\"\\\"\\\"R2: silent_input=True must not write text to output.\\\"\\\"\\\"\\n    input_stream = io.StringIO(\\\"secret\\\\n\\\")\\n    output_stream = io.StringIO()\\n    monkeypatch.setattr(sys.stdin, \\\"readline\\\", input_stream.readline)\\n    monkeypatch.setattr(sys.stdout, \\\"write\\\", output_stream.write)\\n\\n    result = click.prompt(\\\"Secret Question\\\", silent_input=True)\\n\\n    assert result == \\\"secret\\\"\\n    assert \\\"Secret Question\\\" not in output_stream.getvalue()\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_prompt_silent_input_with_empty_text(monkeypatch):\\n    \\\"\\\"\\\"R2: Boundary - silent_input with empty text should print nothing.\\\"\\\"\\\"\\n    input_stream = io.StringIO(\\\"val\\\\n\\\")\\n    output_stream = io.StringIO()\\n    monkeypatch.setattr(sys.stdin, \\\"readline\\\", input_stream.readline)\\n    monkeypatch.setattr(sys.stdout, \\\"write\\\", output_stream.write)\\n\\n    result = click.prompt(\\\"\\\", silent_input=True)\\n\\n    assert result == \\\"val\\\"\\n    assert output_stream.getvalue() == \\\"\\\"\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_prompt_silent_input_returns_processed_type(monkeypatch):\\n    \\\"\\\"\\\"R2: Interaction - silent_input still respects type conversion.\\\"\\\"\\\"\\n    input_stream = io.StringIO(\\\"42\\\\n\\\")\\n    output_stream = io.StringIO()\\n    monkeypatch.setattr(sys.stdin, \\\"readline\\\", input_stream.readline)\\n    monkeypatch.setattr(sys.stdout, \\\"write\\\", output_stream.write)\\n\\n    result = click.prompt(\\\"Number\\\", type=int, silent_input=True)\\n\\n    assert result == 42\\n    assert \\\"Number\\\" not in output_stream.getvalue()\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_prompt_silent_input_with_confirmation(monkeypatch):\\n    \\\"\\\"\\\"R2: Interaction - silent_input works with confirmation_prompt.\\\"\\\"\\\"\\n    # For confirmation, it usually asks (y/n). \\n    # If silent_input is True, the text 'Confirm...' should not appear.\\n    input_stream = io.StringIO(\\\"y\\\\n\\\")\\n    output_stream = io.StringIO()\\n    monkeypatch.setattr(sys.stdin, \\\"readline\\\", input_stream.readline)\\n    monkeypatch.setattr(sys.stdout, \\\"write\\\", output_stream.write)\\n\\n    result = click.prompt(\\\"Confirm deletion?\\\", confirmation_prompt=True, silent_input=True)\\n\\n    # Note: confirmation_prompt usually wraps the text. \\n    # The contract says 'the text string must not be written'.\\n    assert result is True\\n    assert \\\"Confirm deletion?\\\" not in output_stream.getvalue()\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T020056Z-generate-a43f24",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 5.891,
+  "seed": 2,
+  "started_at": "2026-11-25T02:04:56.816356+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 3246,
+  "tokens_out": 1551,
+  "try": 1
+}

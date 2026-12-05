@@ -1,0 +1,83 @@
+{
+  "allowed_inputs": [
+    "anchor_source",
+    "api",
+    "api_facts",
+    "error",
+    "feedback",
+    "public_cases",
+    "rules"
+  ],
+  "attempt_id": "a01",
+  "backend": "ollama",
+  "candidate": 0,
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "anchor_source": "194a02c1f3a82e3f517f4b0cdc3bf134b7cc3a645b8c35c8739841b9d14b9c20",
+    "api": "d840bb0a3f65fb5e6ef75ac6959e750a4de424255c24c4befad4c0b45c264263",
+    "api_facts": "2bce3d2ff475cff1f2a7a343ddc1d1d51e28c4bfea4e1af4c04865a81b93bb31",
+    "error": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "feedback": "35c047e2fe5abdca0bee70655a8109983ab2f8a4b1f6ca627932af0ea4d4b96d",
+    "public_cases": "175b92d8f5c146f4cba15eba5a946b1609d5361e04b1ca3820e5361101deb7f1",
+    "rules": "8f09b22d3ed6253ad37aa978609e5f9d917352ad29514d4547242fb204d8e1c7"
+  },
+  "meta": {
+    "chunks": 1514,
+    "context": {
+      "estimated_prompt_tokens": 4222,
+      "num_ctx": 65536,
+      "output_tokens": 1514,
+      "prompt_chars": 12663,
+      "prompt_tokens": 3553,
+      "used_fraction": 0.0773
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 24613927000,
+    "failover_reason": "primary busy with ['bge-m3:latest', 'gemma4:31b', 'gpt-oss:20b', 'qwen3-vl:latest']",
+    "first_token_s": 1.141,
+    "load_duration_ns": 363064986,
+    "max_gap_between_chunks_s": 1.141,
+    "server": "secondary",
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 25241556932
+  },
+  "model_digest": "6316f0629137b426c9d9b853ffc4c8209589f30ee39aebede6285096c0ff47e7",
+  "model_reported": "gemma4:31b",
+  "model_requested": "gemma4:31b",
+  "n": 12,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 5,
+    "stream": true,
+    "temperature": 0.4,
+    "think": false
+  },
+  "output_schema_sha256": "5a7a3acee5612f001c72ae736b6f1c30863f2ecabc5918f027aa167d66fe70e6",
+  "paid": false,
+  "prompt_file": "D-reference-12.prompt.txt",
+  "prompt_sha256": "6424eee4deae7d69e521ba1ad16169639f633f51738ab3d3cc3e4533c4a4b8d7",
+  "raw_response": "{\"edits\": [{\"path\": \"src/click/_compat.py\", \"op\": \"replace_symbol\", \"symbol\": \"open_stream\", \"new\": \"def open_stream(\\n    filename: str | os.PathLike[str],\\n    mode: str = \\\"r\\\",\\n    encoding: str | None = None,\\n    errors: str | None = \\\"strict\\\",\\n    atomic: bool = False,\\n    wrap_std: bool = True,\\n) -> tuple[t.IO[t.Any], bool]:\\n    binary = \\\"b\\\" in mode\\n    filename = os.fspath(filename)\\n\\n    # Standard streams first. These are simple because they ignore the\\n    # atomic flag. Use fsdecode to handle Path(\\\"-\\\").\\n    if os.fsdecode(filename) == \\\"-\\\":\\n        if any(m in mode for m in [\\\"w\\\", \\\"a\\\", \\\"x\\\"]):\\n            if binary:\\n                f = get_binary_stdout()\\n            else:\\n                f = get_text_stdout(encoding=encoding, errors=errors)\\n        else:\\n            if binary:\\n                f = get_binary_stdin()\\n            else:\\n                f = get_text_stdin(encoding=encoding, errors=errors)\\n        return f, not wrap_std\\n\\n    # Non-atomic writes directly go out through the regular open functions.\\n    if not atomic:\\n        return _wrap_io_open(filename, mode, encoding, errors), True\\n\\n    # Some usability stuff for atomic writes\\n    if \\\"a\\\" in mode:\\n        raise ValueError(\\n            \\\"Appending to an existing file is not supported, because that\\\"\\n            \\\" would involve an expensive `copy`-operation to a temporary\\\"\\n            \\\" file. Open the file in normal `w`-mode and copy explicitly\\\"\\n            \\\" if that's what you're after.\\\"\\n        )\\n    if \\\"x\\\" in mode:\\n        raise ValueError(\\\"Use the `overwrite`-parameter instead.\\\")\\n    if \\\"w\\\" not in mode:\\n        raise ValueError(\\\"Atomic writes only make sense with `w`-mode.\\\")\\n\\n    # Atomic writes are more complicated.  They work by opening a file\\n    # as a proxy in the same folder and then using the fdopen\\n    # functionality to wrap it in a Python file.  Then we wrap it in an\\n    # atomic file that moves the file over on close.\\n    import errno\\n    import random\\n\\n    try:\\n        perm: int | None = os.stat(filename).st_mode\\n    except OSError:\\n        perm = None\\n\\n    flags = os.O_RDWR | os.O_CREAT | os.O_EXCL\\n\\n    if binary:\\n        flags |= getattr(os, \\\"O_BINARY\\\", 0)\\n\\n    while True:\\n        tmp_filename = os.path.join(\\n            os.path.dirname(filename),\\n            f\\\".__atomic-write{random.randrange(1 << 32):08x}\\\",\\n        )\\n        try:\\n            fd = os.open(tmp_filename, flags, 0o666 if perm is None else perm)\\n            break\\n        except OSError as e:\\n            if e.errno == errno.EEXIST or (\\n                os.name == \\\"nt\\\"\\n                and e.errno == errno.EACCES\\n                and os.path.isdir(e.filename)\\n                and os.access(e.filename, os.W_OK)\\n            ):\\n                continue\\n            raise\\n\\n    if perm is not None:\\n        os.chmod(tmp_filename, perm)  # in case perm includes bits in umask\\n\\n    f = _wrap_io_open(fd, mode, encoding, errors)\\n    af = _AtomicFile(f, tmp_filename, os.path.realpath(filename))\\n    return t.cast(t.IO[t.Any], af), True\"}, {\"path\": \"src/click/utils.py\", \"op\": \"replace_symbol\", \"symbol\": \"open_file\", \"new\": \"def open_file(\\n    filename: str | os.PathLike[str],\\n    mode: str = \\\"r\\\",\\n    encoding: str | None = None,\\n    errors: str | None = \\\"strict\\\",\\n    lazy: bool = False,\\n    atomic: bool = False,\\n    wrap_std: bool = True,\\n) -> t.IO[t.Any]:\\n    \\\"\\\"\\\"Open a file, with extra behavior to handle ``'-'`` to indicate\\n    a standard stream, lazy open on write, and atomic write. Similar to\\n    the behavior of the :class:`~click.File` param type.\\n\\n    If ``'-'`` is given to open ``stdout`` or ``stdin``, the stream is\\n    wrapped so that using it in a context manager will not close it.\\n    This makes it possible to use the function without accidentally\\n    closing a standard stream:\\n\\n    .. code-block:: python\\n\\n        with open_file(filename) as f:\\n            ...\\n\\n    :param filename: The name or Path of the file to open, or ``'-'`` for\\n        ``stdin``/``stdout``.\\n    :param mode: The mode in which to open the file.\\n    :param encoding: The encoding to decode or encode a file opened in\\n        text mode.\\n    :param errors: The error handling mode.\\n    :param lazy: Wait to open the file until it is accessed. For read\\n        mode, the file is temporarily opened to raise access errors\\n        early, then closed until it is read again.\\n    :param atomic: Write to a temporary file and replace the given file\\n        on close.\\n    :param wrap_std: if False, calling .close() on the result of open_file('-')\\n        closes the underlying standard stream.\\n\\n    .. versionadded:: 3.0\\n    \\\"\\\"\\\"\\n    if lazy:\\n        return t.cast(\\n            \\\"t.IO[t.Any]\\\", _LazyFile(filename, mode, encoding, errors, atomic=atomic)\\n        )\\n\\n    f, should_close = open_stream(\\n        filename, mode, encoding, errors, atomic=atomic, wrap_std=wrap_std\\n    )\\n\\n    if not should_close:\\n        f = t.cast(\\\"t.IO[t.Any]\\\", _KeepOpenFile(f))\\n\\n    return f\"}]}",
+  "role": "D-reference",
+  "run_id": "20261125T142235Z-generate-d52c2b",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 25.75,
+  "seed": 5,
+  "started_at": "2026-11-25T14:43:57.602838+00:00",
+  "status": "ok",
+  "temperature": 0.4,
+  "timeout_s": 600.0,
+  "tokens_in": 3553,
+  "tokens_out": 1514,
+  "try": 1
+}

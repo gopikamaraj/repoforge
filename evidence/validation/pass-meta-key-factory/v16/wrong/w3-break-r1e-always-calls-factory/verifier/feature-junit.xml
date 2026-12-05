@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="9" skipped="0" tests="10" time="0.206" timestamp="2026-12-02T08:42:45.049764+00:00" hostname="12e028fe836c"><testcase classname="" name="test_pass_meta_key_reuses_existing_value" time="0.003"><failure message="TypeError: 'NoneType' object is not callable">@rule("R1", "normal")
+    def test_pass_meta_key_reuses_existing_value():
+        runner = CliRunner()
+    
+        factory_called = False
+        def my_factory():
+            nonlocal factory_called
+            factory_called = True
+            return "new"
+    
+        @click.group()
+        @click.pass_context
+        def cli(ctx):
+            ctx.meta["my_key"] = "existing"
+    
+        @cli.command()
+&gt;       @click.decorators.pass_meta_key("my_key", meta_factory=my_factory)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not callable
+
+/tests/test_feature.py:32: TypeError</failure></testcase><testcase classname="" name="test_pass_meta_key_shares_value_between_group_and_command" time="0.000"><failure message="TypeError: 'NoneType' object is not callable">@rule("R1", "normal")
+    def test_pass_meta_key_shares_value_between_group_and_command():
+        runner = CliRunner()
+    
+        factory_calls = 0
+        def my_factory():
+            nonlocal factory_calls
+            factory_calls += 1
+            return []
+    
+        @click.group()
+&gt;       @click.decorators.pass_meta_key("shared", meta_factory=my_factory)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not callable
+
+/tests/test_feature.py:52: TypeError</failure></testcase><testcase classname="" name="test_pass_meta_key_handles_none_as_existing_value" time="0.001"><failure message="TypeError: 'NoneType' object is not callable">@rule("R1", "boundary")
+    def test_pass_meta_key_handles_none_as_existing_value():
+        runner = CliRunner()
+    
+        factory_called = False
+        def my_factory():
+            nonlocal factory_called
+            factory_called = True
+            return "not_none"
+    
+        @click.group()
+        @click.pass_context
+        def cli(ctx):
+            ctx.meta["my_key"] = None
+    
+        @cli.command()
+&gt;       @click.decorators.pass_meta_key("my_key", meta_factory=my_factory)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not callable
+
+/tests/test_feature.py:83: TypeError</failure></testcase><testcase classname="" name="test_pass_meta_key_factory_exception_propagates" time="0.001"><failure message="TypeError: 'NoneType' object is not callable">@rule("R1", "normal")
+    def test_pass_meta_key_factory_exception_propagates():
+        runner = CliRunner()
+    
+        def failing_factory():
+            raise ValueError("factory failed")
+    
+        @click.group()
+        def cli():
+            pass
+    
+        @cli.command()
+&gt;       @click.decorators.pass_meta_key("my_key", meta_factory=failing_factory)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not callable
+
+/tests/test_feature.py:104: TypeError</failure></testcase><testcase classname="" name="test_pass_meta_key_does_not_store_on_factory_failure" time="0.000"><failure message="TypeError: 'NoneType' object is not callable">@rule("R1", "normal")
+    def test_pass_meta_key_does_not_store_on_factory_failure():
+        runner = CliRunner()
+    
+        def failing_factory():
+            raise ValueError("factory failed")
+    
+        @click.group()
+        @click.pass_context
+        def cli(ctx):
+            pass
+    
+        @cli.command()
+&gt;       @click.decorators.pass_meta_key("my_key", meta_factory=failing_factory)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not callable
+
+/tests/test_feature.py:127: TypeError</failure></testcase><testcase classname="" name="test_pass_meta_key_default_none_raises_keyerror" time="0.000"><failure message="TypeError: 'NoneType' object is not callable">@rule("R1", "normal")
+    def test_pass_meta_key_default_none_raises_keyerror():
+        runner = CliRunner()
+    
+        @click.group()
+        def cli():
+            pass
+    
+        @cli.command()
+&gt;       @click.decorators.pass_meta_key("missing_key")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not callable
+
+/tests/test_feature.py:184: TypeError</failure></testcase><testcase classname="" name="test_pass_meta_key_default_none_passes_existing" time="0.000"><failure message="TypeError: 'NoneType' object is not callable">@rule("R1", "normal")
+    def test_pass_meta_key_default_none_passes_existing():
+        runner = CliRunner()
+    
+        @click.group()
+        @click.pass_context
+        def cli(ctx):
+            ctx.meta["existing"] = "value"
+    
+        @cli.command()
+&gt;       @click.decorators.pass_meta_key("existing")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not callable
+
+/tests/test_feature.py:205: TypeError</failure></testcase><testcase classname="" name="test_pass_meta_key_existing_behavior_no_factory" time="0.000"><failure message="TypeError: 'NoneType' object is not callable">@rule("*", "guard")
+    def test_pass_meta_key_existing_behavior_no_factory():
+        # Ensure that without meta_factory, it still works for existing keys
+        runner = CliRunner()
+    
+        @click.group()
+        @click.pass_context
+        def cli(ctx):
+            ctx.meta["key"] = "val"
+    
+        @cli.command()
+&gt;       @click.decorators.pass_meta_key("key")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not callable
+
+/tests/test_feature.py:224: TypeError</failure></testcase><testcase classname="" name="test_pass_meta_key_signature_is_correct" time="0.000"><failure message="Failed: pass_meta_key signature changed: assert None is not None">@rule("*", "guard")
+    def test_pass_meta_key_signature_is_correct():
+        # Check that pass_meta_key accepts key and doc_description
+        # This is a bit meta, but we check if it can be instantiated.
+        try:
+            dec = click.decorators.pass_meta_key("k", doc_description="desc")
+&gt;           assert dec is not None
+E           assert None is not None
+
+/tests/test_feature.py:238: AssertionError
+
+During handling of the above exception, another exception occurred:
+
+    @rule("*", "guard")
+    def test_pass_meta_key_signature_is_correct():
+        # Check that pass_meta_key accepts key and doc_description
+        # This is a bit meta, but we check if it can be instantiated.
+        try:
+            dec = click.decorators.pass_meta_key("k", doc_description="desc")
+            assert dec is not None
+        except Exception as e:
+&gt;           pytest.fail(f"pass_meta_key signature changed: {e}")
+E           Failed: pass_meta_key signature changed: assert None is not None
+
+/tests/test_feature.py:240: Failed</failure></testcase><testcase classname="" name="test_pass_meta_key_keyword_only_factory" time="0.000" /></testsuite></testsuites>

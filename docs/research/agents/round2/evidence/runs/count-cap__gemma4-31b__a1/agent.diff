@@ -1,0 +1,67 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..1db289a 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1781,6 +1781,7 @@ class Group(Command):
+                     raise RuntimeError(
+                         "A group in chain mode cannot have optional arguments."
+                     )
++        self.max_count = max_count
+ 
+     def to_info_dict(self, ctx: Context) -> dict[str, t.Any]:
+         info_dict = super().to_info_dict(ctx)
+@@ -2975,6 +2976,7 @@ class Option(Parameter):
+     default: t.Any | t.Callable[[], t.Any] | None
+ 
+     count: bool
++    max_count: int | None
+     allow_from_autoenv: bool
+     show_default: bool | str | None
+     show_choices: bool
+@@ -2991,7 +2993,7 @@ class Option(Parameter):
+         is_flag: bool | None = None,
+         flag_value: t.Any = UNSET,
+         multiple: bool = False,
+-        count: bool = False,
++        count: bool = False, max_count: int | None = None,
+         allow_from_autoenv: bool = True,
+         type: types.ParamType[t.Any] | t.Any | None = None,
+         help: str | None = None,
+diff --git a/src/click/parser.py b/src/click/parser.py
+index 4fcbf7c..5699f4c 100644
+--- a/src/click/parser.py
++++ b/src/click/parser.py
+@@ -176,7 +176,13 @@ class _Option:
+         elif self.action == "append_const":
+             state.opts.setdefault(self.dest, []).append(self.const)  # type: ignore
+         elif self.action == "count":
+-            state.opts[self.dest] = state.opts.get(self.dest, 0) + 1  # type: ignore
++            current_count = state.opts.get(self.dest, 0) + 1
++            if self.obj.max_count is not None and current_count > self.obj.max_count:
++                raise UsageError(
++                    state.ctx, 
++                    f"Option {self.obj.get_error_hint(state.ctx)} may be given at most {self.obj.max_count} times."
++                )
++            state.opts[self.dest] = current_count  # type: ignore
+         else:
+             raise ValueError(f"unknown action '{self.action}'")
+         state.order.append(self.obj)
+@@ -214,7 +220,8 @@ class _Argument:
+ 
+ 
+ class _ParsingState:
+-    def __init__(self, rargs: list[str]) -> None:
++    def __init__(self, rargs: list[str], ctx: Context | None = None) -> None:
++        self.ctx = ctx
+         self.opts: dict[str, t.Any] = {}
+         self.largs: list[str] = []
+         self.rargs = rargs
+@@ -304,7 +311,7 @@ class _OptionParser:
+         appear on the command line.  If arguments appear multiple times they
+         will be memorized multiple times as well.
+         """
+-        state = _ParsingState(args)
++        state = _ParsingState(args, self.ctx)
+         try:
+             self._process_args_for_options(state)
+             self._process_args_for_args(state)

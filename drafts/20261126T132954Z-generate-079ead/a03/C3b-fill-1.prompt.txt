@@ -1,0 +1,56 @@
+[system]
+Code chose the inputs in <inputs> (slot values for <pattern>) to test the edges of <rule>. For each input, in the same order, give the exact expected result that follows from the rule text alone, in the 'expected' format of <example>: returns (a JSON value), returns_bytes, raises (exception and message fragment) or cli (exit code and output fragment).
+
+[user]
+<rule>
+{
+ "id": "R1",
+ "kind": "cross-command",
+ "given": "a click.Choice(['a', 'b']) instance named `choice`, a click.Parameter named `param`, and a click.Context named `ctx` where `ctx.parent` is not None",
+ "when": "calling `choice.get_metavar(param, ctx)`",
+ "then": "it returns '{a|b}'"
+}
+</rule>
+
+<pattern>
+{
+ "type": "call",
+ "setup": "import click\nchoice = click.Choice({choices})\nparam = click.Option([])\nparent_ctx = click.Context(click.Command('parent'))\nctx = click.Context(click.Command('child'), parent=parent_ctx)",
+ "expr": "choice.get_metavar(param, ctx)",
+ "command": null,
+ "args": null,
+ "input_slot": null,
+ "slots": [
+  {
+   "name": "choices",
+   "meaning": "the list of allowed choices for the Choice type"
+  }
+ ]
+}
+</pattern>
+
+<inputs>
+[
+ {
+  "choices": []
+ }
+]
+</inputs>
+
+<example>
+{
+ "expected": [
+  {
+   "kind": "returns",
+   "value": 0
+  },
+  {
+   "kind": "raises",
+   "exception": "click.BadParameter",
+   "message_fragment": "out of range"
+  }
+ ]
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

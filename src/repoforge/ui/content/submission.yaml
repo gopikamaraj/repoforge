@@ -1,0 +1,167 @@
+status: draft
+# Owner-edited. Every narrative field is a DRAFT written from the repository's documents (sources in comments).
+# Numbers are never typed here: {{metric:<id>}} is resolved from data when the page renders (and when copied).
+
+team:
+  name: ""            # set by the owner
+  leader: ""          # set by the owner
+  challenge: Coding Task Factory
+
+links:
+  repository: ""      # public GitHub repository (set by the owner)
+  video: ""           # demo video
+  deck: ""            # deck PDF (5 MB or less)
+  release: ""         # release ZIP
+
+fields:
+  - id: challenge
+    label: Challenge
+    limit: 200
+    text: Coding Task Factory
+    source: docs/hackathon/requirements.md
+  - id: brief
+    label: Prototype brief
+    limit: 1024
+    source: README.md; PITCH_NUMBERS.md; tasks/SUBMISSION_SET.md; evidence/VALIDATION_SUMMARY.md
+    text: >
+      RepoForge is a reusable factory that turns a pinned commit of a real repository (pallets/click 8.5.1) into
+      validated Harbor v0.25 feature tasks. A feature is written once as a typed spec. Code then derives what decides
+      correctness: an interpreter computes the expected outcomes, tests and plausible wrong patches (spec mutants) are
+      generated from it, Lean 4 certifies them, and the reference patch comes from a code ladder (bindings, search, then
+      a model that chooses among code-listed edits). 4 tasks are model-led, with model-written tests. Only Harbor
+      evidence accepts a task: click's 2,434 tests pass at baseline, oracle reward 1, nop 0, every wrong solution below 1.0, oracle
+      repeat 1. Release: {{metric:release.counted}} counted tasks plus 3 reference examples, {{metric:tasks.accepted}}
+      ACCEPTED, {{metric:release.identical}} built twice identically, and {{metric:release.no_model_code}} counted
+      references contain no model-written code. Variation is measured with a strict duplicate gate, not claimed.
+  - id: stack
+    label: Technology stack
+    limit: 1024
+    source: pyproject.toml; README.md; DISCLOSURE.md; docs/ARCHITECTURE.md
+    text: >
+      Python 3.12 (Typer CLI, Pydantic). Harbor 0.25.0 for task packaging and validation; Docker for sandboxed builds
+      and runs; pytest and JUnit for test evidence. A typed feature spec (IR) with a spec interpreter that decides the tests' expected answers;
+      Hypothesis for interpreter laws; libcst for code edits at AST anchors; enumerative search and a bundle advisor for
+      reference patches. Lean 4 (v4.36.0, core only) certifies expected outcomes and mutants. Local models through
+      Ollama propose, code decides: gemma4:26b picks ids from code-made lists, with a decision log that replays
+      without the model; Step 3 drafting also used Gemini and claude-cli. Captured sessions with a step debugger. UI: a
+      standard-library HTTP server with plain HTML, CSS and JavaScript (no CDN, no build step) and a static export.
+      Google Stitch was used only as a dev design tool and is not shipped.
+  - id: repository
+    label: Public repository link
+    limit: 300
+    link: repository
+  - id: video
+    label: Demo video link
+    limit: 300
+    link: video
+  - id: deck
+    label: Deck PDF (5 MB or less)
+    limit: 300
+    link: deck
+
+deliverables:
+  - id: source
+    label: Runnable factory source and setup guide
+    check: {kind: files, paths: [README.md, pyproject.toml, src/repoforge/cli.py]}
+  - id: packages
+    label: Sample task packages tagged to their starting commit
+    check: {kind: files, paths: [tasks/research-ir/click-max-uses/task.toml, tasks/factory/click-duration/task.toml]}
+    note: Every package's contract records the click tag and commit it starts from.
+  - id: logs
+    label: Oracle and nop run logs (automated validation evidence)
+    check: {kind: files, paths: [docs/evidence/step2/runs, docs/research/phase4/evidence/04/revalidate-11.md]}
+  - id: explanation
+    label: Technical explanation and demo
+    check: {kind: links, fields: [video, deck]}
+  - id: disclosure
+    label: Disclosure of reused components and manual edits
+    check: {kind: files, paths: [MANUAL_EDITS.md, README.md]}
+    note: README lists reused components; MANUAL_EDITS.md lists every manual edit.
+
+technologies: [Python 3.12, Typer, Pydantic, Harbor v0.25, Docker, pytest, JUnit XML, libcst, Hypothesis, Ollama, gemma4:26b, Git, Plain HTML/CSS/JS]
+
+reused:
+  - name: Harbor
+    use: task format, oracle and nop agents, validation runs
+  - name: pallets/click
+    use: the target repository (pinned tag and commit)
+  - name: libcst
+    use: code edits at AST anchors (bindings, candidates)
+  - name: Hypothesis
+    use: property tests of the IR interpreter
+  - name: pytest
+    use: feature and regression tests, JUnit output
+  - name: Typer and Pydantic
+    use: CLI and settings
+  - name: Ollama with gemma4:26b
+    use: local model for the advisor and writer rungs (research track)
+  - name: Google Stitch SDK
+    use: dev-only design references (tools/stitch); not shipped, not a runtime dependency
+
+# Where each task set's files and evidence live. ref: a branch read with git show (read-only); empty = this worktree.
+# Release (2026-11-30): the sets are the release submission set (tasks/SUBMISSION_SET.md, scripts/release/select_set.py),
+# re-validated on release/submission; evidence in evidence/validation/, pairs and build-twice from docs/release/evidence/.
+task_sets:
+  - id: research-ir
+    label: Compiled from a spec (Phases 0 to 3)
+    phase: Phases 0-3
+    contracts: contracts/research-ir
+    packages: tasks/research-ir
+    include: [all-or-none, count-range, default-context, env-presence, envvar-first, key-value, max-uses, option-example]
+    exclude:
+      envvar-default: Strict duplicate of env-presence (S_site 0.5); not shipped.
+      together-with: Strict duplicate of the Step 2 reference example conflicts-with; not shipped.
+      option-hint: Strict duplicate of option-example (S_site 1.0); not shipped.
+      argument-hint: Its reference was model-written (Phase 3) and the current code cannot rebuild it without a model; not shipped.
+      argument-envvar-help: Its reference was model-written (Phase 3) and the current code cannot rebuild it without a model; not shipped.
+    validations: ["evidence/validation"]
+    build_twice: docs/release/evidence/build-twice-release.json
+    d7: docs/release/evidence/d7-release.json
+  - id: phase5
+    label: Advisor rung, new behaviour (Phase 5)
+    phase: Phase 5
+    contracts: contracts/research-ir
+    packages: tasks/research-ir
+    include: [variadic-min, count-cap, value-pattern]
+    exclude:
+      max-value: Strict duplicate of option-example (S_site 0.667); not shipped.
+      strip-length: Strict duplicate of max-uses (S_site 0.667); not shipped.
+      argument-lowercase: Strict duplicate of variadic-min (S_site 1.0); not shipped.
+    validations: ["evidence/validation"]
+    build_twice: docs/release/evidence/build-twice-release.json
+    d7: docs/release/evidence/d7-release.json
+  - id: specgen
+    label: Spec enumerated by code, model chose ids (specgen round 2)
+    phase: Specgen round 2
+    contracts: contracts/click/specgen
+    packages: tasks/specgen
+    include: [trim-value-min-size-value-regex, trim-whitespace, strip-value]
+    authored_by: code-enumerated
+    note: The Context task strip-value behaves like round 1's Option strip task (S_struct and S_behav 1.0); it counts only under the strict code-site gate.
+    validations: ["evidence/validation"]
+    build_twice: docs/release/evidence/build-twice-release.json
+    d7: docs/release/evidence/d7-release.json
+  - id: step2
+    label: Factory from hand-written contracts (Step 2)
+    phase: Step 2
+    contracts: contracts/click
+    packages: tasks/factory
+    include: [conflicts-with, duration, metavar-ellipsis]
+    exclude:
+      envvar-error-hint: Bug-fix type, outside Track 1 scope; moved to examples/reference/ (v1.6).
+      invoke-parameter-source: Bug-fix type, outside Track 1 scope; moved to examples/reference/ (v1.6).
+    authored_by: human
+    note: Contracts written by a Claude Code session at the owner's direction; no model inside RepoForge (MANUAL_EDITS.md).
+    validations: ["evidence/validation"]
+    build_twice: docs/release/evidence/build-twice-release.json
+    d7: docs/release/evidence/d7-release.json
+  - id: generated
+    label: Drafted by models, checked by code (Step 3)
+    phase: Step 3
+    contracts: contracts/click/generated
+    packages: tasks/generated
+    include: [format-help-list, format-test-result, missing-prerequisite-error, pass-meta-key-factory]
+    authored_by: model-drafted
+    validations: ["evidence/validation"]
+    build_twice: docs/release/evidence/build-twice-release.json
+    d7: docs/release/evidence/d7-release.json

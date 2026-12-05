@@ -1,0 +1,208 @@
+schema_version: repoforge-ir/1
+id: option-example-message
+kind: feature
+title: Options can show an example value in their help
+summary: Option gains example=. When it is set, the option's help record (get_help_record)
+  ends its bracketed extra list with 'e.g. <example>', after the env var and default
+  items.
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+provenance: human-authored
+api:
+- kind: new_parameter
+  owner: Option
+  name: example
+  value_type: str
+  signature: click.Option(..., example=None)
+  doc: An example value shown at the end of the option's help, as 'e.g. <example>'.
+command:
+  name: cli
+  params:
+  - name: timeout
+    decls:
+    - -t
+    - --timeout
+    type: int
+    default: 30
+    attrs:
+      help: Seconds to wait.
+      show_default: true
+    api_args:
+      example: '90'
+  - name: user
+    decls:
+    - --user
+    api_args:
+      example: alice
+  - name: mode
+    decls:
+    - --mode
+    type: Choice
+    type_args:
+      choices:
+      - fast
+      - slow
+    envvar: APP_MODE
+    attrs:
+      help: Mode.
+      show_envvar: true
+    api_args:
+      example: fast
+  - name: plain
+    decls:
+    - --plain
+    attrs:
+      help: No example.
+ops:
+- id: timeout_cli
+  op: read_source
+  param: timeout
+  source: cli
+- id: timeout_con
+  op: read_source
+  param: timeout
+  source: config
+- id: timeout_def
+  op: read_source
+  param: timeout
+  source: default
+- id: timeout_src
+  op: resolve_precedence
+  param: timeout
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - timeout_cli
+  - timeout_con
+  - timeout_def
+- id: user_cli
+  op: read_source
+  param: user
+  source: cli
+- id: user_con
+  op: read_source
+  param: user
+  source: config
+- id: user_def
+  op: read_source
+  param: user
+  source: default
+- id: user_src
+  op: resolve_precedence
+  param: user
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - user_cli
+  - user_con
+  - user_def
+- id: mode_cli
+  op: read_source
+  param: mode
+  source: cli
+- id: mode_env
+  op: read_source
+  param: mode
+  source: env
+- id: mode_con
+  op: read_source
+  param: mode
+  source: config
+- id: mode_def
+  op: read_source
+  param: mode
+  source: default
+- id: mode_src
+  op: resolve_precedence
+  param: mode
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - mode_cli
+  - mode_env
+  - mode_con
+  - mode_def
+- id: plain_cli
+  op: read_source
+  param: plain
+  source: cli
+- id: plain_con
+  op: read_source
+  param: plain
+  source: config
+- id: plain_def
+  op: read_source
+  param: plain
+  source: default
+- id: plain_src
+  op: resolve_precedence
+  param: plain
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - plain_cli
+  - plain_con
+  - plain_def
+- id: help_names
+  op: help_fragment
+  slot: names
+  params: &id001
+  - timeout
+  - user
+  - mode
+  - plain
+- id: help_text
+  op: help_fragment
+  slot: help
+  params: *id001
+- id: help_envvar
+  op: help_fragment
+  slot: extra
+  key: envvar
+  template: 'env var: {value}'
+  params: *id001
+- id: help_default
+  op: help_fragment
+  slot: extra
+  key: default
+  template: 'default: {value}'
+  params: *id001
+- id: help_example
+  op: help_fragment
+  slot: extra
+  key: attr
+  attr: example
+  template: e.g. {value}
+  params: *id001
+- id: mode_choice
+  op: validate
+  param: mode
+  after:
+  - mode_src
+  predicate:
+    kind: one_of
+    values:
+    - fast
+    - slow
+  on_error: bad_mode
+- id: bad_mode
+  op: format_error
+  error_class: bad_parameter
+  template: '{value} was not one of {choices}.'
+  fields:
+    value: raw.repr
+    choices: choices.repr
+unexpressed:
+- rule: The example is not validated against the option's type
+  why: Not part of the feature; nothing checks it.

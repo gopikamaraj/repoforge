@@ -1,0 +1,56 @@
+# C1 (Step 2 §5): a new parameter type. Picked by the user on 2026-11-24.
+schema_version = "repoforge-contract/1"
+instruction = "instruction.md"
+reference_patch = "reference.diff"
+feature_tests = "test_feature.py"
+
+[repo]
+url = "https://github.com/pallets/click"
+tag = "8.5.1"
+commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+adapter = "click"
+
+[task]
+id = "duration"
+title = "Add a click.Duration parameter type (1h30m -> timedelta)"
+type = "feature"
+description = "Add click.Duration, a parameter type that parses compact durations such as 1h30m into datetime.timedelta, with inclusive bounds"
+difficulty = "medium"
+expert_time_estimate_min = 45
+junior_time_estimate_min = 150
+keywords = ["click", "python", "cli", "feature", "param-type", "parsing"]
+
+[task.variation]
+area = "types"
+rule_kinds = ["parsing", "boundary", "ordering", "error-format"]
+api_surface = "new-type"
+
+[task.public_prior_attempt]
+# No pallets/click issue or PR adds a duration/timedelta type (searched 2026-11-24).
+kind = "none"
+urls = []
+
+[[wrong_patches]]
+id = "w1-max-bound-exclusive"
+path = "wrong/w1-max-bound-exclusive.diff"
+breaks = "Treats max as exclusive: a value equal to max is rejected (off by one)"
+expect_failing = ["test_max_bound_is_inclusive"]
+
+[[wrong_patches]]
+id = "w2-units-in-any-order"
+path = "wrong/w2-units-in-any-order.diff"
+breaks = "Accepts units in any order (30m1h) instead of largest to smallest; still rejects repeats"
+expect_failing = ["test_units_out_of_order_are_rejected"]
+
+[[wrong_patches]]
+id = "w3-uppercase-units-accepted"
+path = "wrong/w3-uppercase-units-accepted.diff"
+breaks = "Matches units case-insensitively, so 1H is accepted"
+expect_failing = ["test_uppercase_units_are_rejected"]
+
+[resources]
+cpus = 2
+memory_mb = 4096
+agent_timeout_sec = 1800
+verifier_timeout_sec = 600
+build_timeout_sec = 900

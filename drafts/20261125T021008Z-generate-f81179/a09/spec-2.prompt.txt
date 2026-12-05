@@ -1,0 +1,134 @@
+[system]
+You design coding tasks for evaluating software engineers on a real open-source Python repository.
+Given a brief (the kind of task wanted) and an excerpt of the repository's public API, propose ONE new
+task that satisfies every constraint in the brief.
+
+Requirements:
+- The feature must be genuinely useful, small and self-contained, and must NOT already exist.
+- Use distinctive names for anything new (avoid generic words such as 'name', 'value', 'default').
+- Rules (R1..Rn) are the contract. Each rule states exact inputs and outputs: exact return values,
+  exact exception types and exact message strings where errors are involved. A tester who reads only
+  the rules must be able to write tests that a correct implementation passes and wrong ones fail.
+- Never mention tests, test files or test names. Do not prescribe private helper names.
+- new_public_names lists every new public name, in the forms 'pkg.Name' (new export),
+  'pkg.Class.member' (new method or attribute) or 'pkg.Class(param=)' (new keyword parameter).
+- touch_points lists the existing code an implementer must read or change
+  ('path', 'path::Symbol' or 'path::Class.method'), paths relative to the repository root.
+- The kinds of the rules must include the brief's rule_kind; the number of rules must equal the brief's
+  rule_count.
+- guard_note is ONE sentence naming existing behaviour that must keep working unchanged (for example
+  "Options without the new parameter keep their current parsing and help output."). It is not advice.
+- Prefer behaviour that is observable through return values, raised exceptions with exact messages,
+  or exact command output; avoid anything that depends on timing, the terminal or the environment.
+
+[user]
+<brief>
+{
+ "schema": "repoforge-brief/1",
+ "index": 8,
+ "seed": 2,
+ "cell": {
+  "task_type": "feature",
+  "area": "error-reporting",
+  "rule_kind": "cross-parameter",
+  "api_surface": "new-type",
+  "rule_count": 2
+ },
+ "coverage_score": 15,
+ "tied_cells": 40,
+ "area_files": [
+  "src/click/exceptions.py"
+ ],
+ "constraints": [
+  "Task type 'feature': a new capability: without the change the new public API does not exist, so every behaviour test fails with a missing name, an unexpected keyword argument or a failed assertion.",
+  "API surface 'new-type': add one new public class (for example a parameter type), exported from the package.",
+  "Area 'error-reporting': the change lives mainly in ['src/click/exceptions.py'].",
+  "Exactly 2 numbered rule(s) R1..R2. At least one rule has kind 'cross-parameter'. Every rule is checkable by a black-box test through the public API. The rules interact: at least one behaviour depends on two rules at once.",
+  "The task must be new: no existing public name may be reused for the new API, and it must not duplicate an existing task (listed under existing_tasks).",
+  "A competent engineer can finish it in 30-120 minutes, in fewer than about 150 changed lines.",
+  "No new dependencies, no network, no changes to the repository's existing tests."
+ ],
+ "existing_tasks": [
+  {
+   "id": "conflicts-with",
+   "title": "Add mutually exclusive options to click (conflicts_with)",
+   "type": "feature",
+   "area": "core-parsing"
+  },
+  {
+   "id": "duration",
+   "title": "Add a click.Duration parameter type (1h30m -> timedelta)",
+   "type": "feature",
+   "area": "types"
+  },
+  {
+   "id": "envvar-error-hint",
+   "title": "Fix: error messages omit the env var derived from auto_envvar_prefix",
+   "type": "bugfix",
+   "area": "error-reporting"
+  },
+  {
+   "id": "invoke-parameter-source",
+   "title": "Fix: get_parameter_source returns None after ctx.invoke / ctx.forward (add ParameterSource.INVOKE)",
+   "type": "bugfix",
+   "area": "core-context"
+  },
+  {
+   "id": "metavar-ellipsis",
+   "title": "Mark repeatable options (multiple=True) with ... in help output",
+   "type": "change",
+   "area": "help-formatting"
+  }
+ ]
+}
+</brief>
+
+<study_excerpt>
+Area `error-reporting`: files ['src/click/exceptions.py']
+
+## module click.exceptions (src/click/exceptions.py)
+class ClickException(Exception): An exception that Click can handle and show to the user.
+    def __init__(self, message: str) -> None
+    def format_message(self) -> str
+    def show(self, file: t.IO[t.Any] | None=None) -> None
+class UsageError(ClickException): An internal exception that signals a usage error.  This typically aborts any further handling.
+    def __init__(self, message: str, ctx: Context | None=None) -> None
+    def show(self, file: t.IO[t.Any] | None=None) -> None
+class BadParameter(UsageError): An exception that formats out a standardized error message for a bad parameter.  This is useful when thrown from a callback or type as Click will attach contextual information to it (for instance, which parameter it is).
+    def __init__(self, message: str, ctx: Context | None=None, param: Parameter | None=None, param_hint: cabc.Sequence[str] | str | None=None) -> None
+    def format_message(self) -> str
+class MissingParameter(BadParameter): Raised if click required an option or argument but it was not provided when invoking the script.
+    def __init__(self, message: str | None=None, ctx: Context | None=None, param: Parameter | None=None, param_hint: cabc.Sequence[str] | str | None=None, param_type: str | None=None) -> None
+    def format_message(self) -> str
+class NoSuchOption(UsageError): Raised if Click attempted to handle an option that does not exist.
+    def __init__(self, option_name: str, message: str | None=None, possibilities: cabc.Iterable[str] | None=None, ctx: Context | None=None) -> None
+    def format_message(self) -> str
+class NoSuchCommand(UsageError): Raised if Click attempted to handle a command that does not exist.
+    def __init__(self, command_name: str, message: str | None=None, possibilities: cabc.Iterable[str] | None=None, ctx: Context | None=None) -> None
+    def format_message(self) -> str
+class BadOptionUsage(UsageError): Raised if an option is generally supplied but the use of the option was incorrect.  This is for instance raised if the number of arguments for an option is not correct.
+    def __init__(self, option_name: str, message: str, ctx: Context | None=None) -> None
+class BadArgumentUsage(UsageError): Raised if an argument is generally supplied but the use of the argument was incorrect.  This is for instance raised if the number of values for an argument is not correct.
+class NoArgsIsHelpError(UsageError): 
+    def __init__(self, ctx: Context) -> None
+    def show(self, file: t.IO[t.Any] | None=None) -> None
+class FileError(ClickException): Raised if a file cannot be opened.
+    def __init__(self, filename: str, hint: str | None=None) -> None
+    def format_message(self) -> str
+class Abort(RuntimeError): An internal signalling exception that signals Click to abort.
+class Exit(RuntimeError): An exception that indicates that the application should exit with some status code.
+    def __init__(self, code: int=0) -> None
+
+Existing test files covering these modules: ['tests/test_abort_interrupt.py', 'tests/test_arguments.py', 'tests/test_exceptions/test_FileError.py', 'tests/test_options.py', 'tests/test_termui.py', 'tests/test_testing.py', 'tests/test_types/test_File.py', 'tests/test_types/test_FloatRange.py', 'tests/test_types/test_FuncParamType.py', 'tests/test_types/test_IntRange.py', 'tests/test_types/test_Path.py', 'tests/test_types/test_convert_type.py', 'tests/test_utils/test_prompt.py', 'tests/test_utils/test_style.py']
+Names exported by the package: Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text
+</study_excerpt>
+
+<feedback>
+Your previous answer was rejected by automatic checks. Fix every problem:
+- click.IncompatibleParameters.format_message: IncompatibleParameters is not an existing public class
+- click.IncompatibleParameters.params: IncompatibleParameters is not an existing public class
+- upstream_later: 'format_message' appears in upstream history after the pin (72f2aae 2023-07-06 work); the real project already added or tried this, so choose a different feature
+- upstream_later: 'params' appears in upstream history after the pin (b90faad 2026-09-11 Deprecate a parameter name that Click 9.0 will refuse or lower case); the real project already added or tried this, so choose a different feature
+</feedback>
+
+Answer with one JSON object matching the response schema. No prose outside it.

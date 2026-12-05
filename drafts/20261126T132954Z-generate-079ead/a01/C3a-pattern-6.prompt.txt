@@ -1,0 +1,136 @@
+[system]
+You design how tests call the code for ONE rule. Code fills in the values and writes the tests; you only write the pattern.
+
+Write one pattern for <rule>:
+- type 'call': setup (Python statements, may be empty) and expr, ONE Python expression that exercises the rule and evaluates to the result to check. Use {slot} placeholders for the inputs that vary between cases, and declare each slot in 'slots'. Assignments, `with` and loops go in setup. To check printed output, write to `io.StringIO()` in setup (`import io` there) and make expr return its value, e.g. `click.echo({text}, file=out) or out.getvalue()`. To check an object, make expr return plain data (a string, number, list or dict), e.g. `[x.value for x in ...]` or `str(...)`.
+- type 'cli' (only when the rule is about a command line): command (Python code that defines a command named `cli`, may contain {slot}s) and args (argv items, each a literal or '{slot}'); input_slot names the slot sent to stdin, if any.
+
+Use the package as `click.<name>` with names from <api_facts> or the new API in <api>. Never patch or mock the code under test: the tests must run the real code. <example> shows the format for a different task; <style_examples> show how this library's own tests look.
+
+[user]
+<idea>
+{
+ "name": "confirm-prefix",
+ "title": "Add prefix to click.confirm",
+ "behaviour": "click.confirm(..., prefix='P: ') prepends 'P: ' to the prompt and any error messages.",
+ "new_names": [
+  "click.confirm(prefix=)"
+ ],
+ "changed_names": [
+  "click.confirm"
+ ],
+ "anchors": [
+  "src/click/termui.py::confirm"
+ ],
+ "rule_sketch": [
+  "1. The `prefix` is prepended to the prompt text.",
+  "2. If `err` is `True`, invalid input error messages are printed with the `prefix` prepended."
+ ],
+ "estimated_changed_lines": 10,
+ "tags": {
+  "task_type": "change",
+  "area": "termui",
+  "rule_kind": "cross-command",
+  "api_surface": "new-parameter",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.confirm",
+  "kind": "function",
+  "signature": "def confirm(text: str, default: bool | None = False, abort: bool = False, prompt_suffix: str = \": \", show_default: bool = True, err: bool = False, prefix: str = \"\") -> bool",
+  "summary": "Prompts for confirmation (yes/no question) with an optional prefix for the prompt and error messages."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "cross-command",
+  "given": "click.confirm(text='Are you sure?', prefix='[?] ')",
+  "when": "the user provides input 'y'",
+  "then": "the output contains '[?] Are you sure?: ' and returns True"
+ },
+ {
+  "id": "R2",
+  "kind": "cross-command",
+  "given": "click.confirm(text='Are you sure?', prefix='[?] ', err=True)",
+  "when": "the user provides input 'invalid'",
+  "then": "the output contains '[?] Invalid value for 'Are you sure?'"
+ }
+]
+</rules>
+
+<rule>
+{
+ "id": "*",
+ "kind": "guard",
+ "given": "existing behaviour of click.confirm",
+ "when": "it is used WITHOUT the new feature (no new names, parameters or values)",
+ "then": "the result is exactly what the library returns today"
+}
+</rule>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.termui`: V, clear, confirm, echo_via_pager, edit, get_pager_file, getchar, hidden_prompt_func, launch, pause, progressbar, prompt, raw_terminal, secho, style, unstyle, visible_prompt_func.
+Importable from `click.utils`: R, echo, format_filename, get_app_dir, make_str, open_file.
+NOT importable from `click` top level: V (use click.termui.V), hidden_prompt_func (use click.termui.hidden_prompt_func), raw_terminal (use click.termui.raw_terminal), visible_prompt_func (use click.termui.visible_prompt_func), R (use click.utils.R), make_str (use click.utils.make_str).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<style_examples>
+# from tests/test_termui.py
+def test_editor_env_passed_through():
+    with patch("subprocess.Popen") as mock_popen:
+        mock_popen.return_value.wait.return_value = 0
+        Editor(editor="vi", env={"MY_VAR": "1"}).edit_files(["f.txt"])
+
+        env = mock_popen.call_args[1].get("env")
+        assert env is not None
+        assert env["MY_VAR"] == "1"
+
+# from tests/test_utils/test_echo.py
+def test_echo_custom_file():
+    f = StringIO()
+    click.echo("hello", file=f)
+    assert f.getvalue() == "hello\n"
+
+    b = BytesIO()
+    click.echo(b"", b)
+    assert b.getvalue() == b"\n"
+</style_examples>
+
+<example>
+{
+ "pattern": {
+  "type": "call",
+  "setup": "t = click.Range(0, 10, step={step})",
+  "expr": "t.convert({value}, None, None)",
+  "slots": [
+   {
+    "name": "step",
+    "meaning": "the grid step"
+   },
+   {
+    "name": "value",
+    "meaning": "the text to convert"
+   }
+  ]
+ }
+}
+</example>
+
+<error>
+Your previous answer was rejected by automatic checks. Fix exactly these problems and answer again:
+- slot names must be unique
+- declared slots ['abort', 'default', 'val'] are not used in the pattern
+</error>
+
+Answer with one JSON object that matches the response schema. Nothing else.

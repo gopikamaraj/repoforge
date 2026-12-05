@@ -1,0 +1,101 @@
+schema_version: repoforge-ir/1
+id: all-or-none-message
+kind: feature
+title: Add all-or-none option groups to click commands (all_or_none)
+summary: A command can declare groups of its options that must be used all together
+  or not at all. If some but not all options of a group are supplied explicitly (command
+  line or environment), the command fails with a usage error naming one missing option
+  and one given option.
+provenance: human-authored
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+api:
+- kind: new_parameter
+  owner: Command
+  name: all_or_none
+  signature: click.Command(..., all_or_none=None)
+  value_type: name_groups
+  default: null
+  binds: require_together.params
+  doc: A sequence of groups; each group is a sequence of option names (the Python
+    identifiers stored in ctx.params) of this command. A group given as a single string
+    is a group of one. None or an empty sequence means no groups. Also accepted by
+    the @click.command(...) decorator.
+command:
+  name: cli
+  api_args:
+    all_or_none:
+    - - cert
+      - key
+    - - proxy_host
+      - proxy_port
+      - proxy_user
+  params:
+  - name: verbose
+    decls:
+    - -v
+    - --verbose
+    kind: flag
+    type: bool
+  - name: cert
+    decls:
+    - --cert
+    kind: option
+    type: str
+    envvar: APP_CERT
+  - name: key
+    decls:
+    - --key
+    kind: option
+    type: str
+    envvar: APP_KEY
+  - name: proxy_host
+    decls:
+    - --proxy-host
+    kind: option
+    type: str
+    envvar: APP_PROXY_HOST
+  - name: proxy_port
+    decls:
+    - --proxy-port
+    kind: option
+    type: str
+  - name: proxy_user
+    decls:
+    - --proxy-user
+    kind: option
+    type: str
+ops:
+- id: tls_group
+  op: require_together
+  params:
+  - cert
+  - key
+  explicit_sources:
+  - cli
+  - env
+  on_error: group_msg
+- id: proxy_group
+  op: require_together
+  params:
+  - proxy_host
+  - proxy_port
+  - proxy_user
+  explicit_sources:
+  - cli
+  - env
+  on_error: group_msg
+- id: group_msg
+  op: format_error
+  error_class: usage
+  template: Option {missing} was required when option {given} was used.
+  fields:
+    missing: missing.opts
+    given: given.opts
+unexpressed:
+- rule: A name in all_or_none that is not an option of the command is a programming
+    error (TypeError)
+  why: Declaration-time check; no operation. The click binding raises TypeError by
+    convention; no test checks it.

@@ -1,0 +1,536 @@
+[system]
+You implement a feature contract in an existing Python repository. You see the contract and the exact current
+source of the code it touches. Return WHOLE replacement blocks, never a diff or a partial snippet; code applies
+them and computes the patch.
+
+Edit operations (paths relative to the repository root):
+- replace_symbol: path, symbol, new = the COMPLETE new source of that symbol: the whole function, method or
+  class (with its decorators), or the whole module-level or class-level statement that assigns a name.
+  Copy every unchanged line of the symbol from <source> exactly; change only what the contract needs.
+- insert_after_symbol: path, symbol, new = complete new function(s), method(s) or class(es) to insert after
+  that symbol (same indentation level). To add a method to a class, insert it after an existing method of
+  that class ("Class.method"). New imports go at the top of `new`; code moves them to the module's imports.
+- create_file: path, new = full content (only for files that do not exist).
+The symbol is a bare name such as "pass_obj", "Option.get_default" or "Class.attr" (never a 'def ...' line).
+
+Requirements:
+- Implement every rule exactly, including exact messages. Keep all existing behaviour unchanged.
+- Export new public names the way the package already exports similar names.
+- Keep the code style of the file (type hints, docstrings). No new dependencies.
+- Prefer small edits. Do not rewrite large functions you do not need to change.
+
+[user]
+<contract>
+{
+ "title": "Let pass_meta_key create and store a missing meta value via meta_factory",
+ "task_type": "change",
+ "instruction": "# Let pass_meta_key create and store a missing meta value via meta_factory\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\n`click.decorators.pass_meta_key(key)` builds a decorator that passes `ctx.meta[key]` as the first argument. Today the decorated callback fails with a bare `KeyError` if no earlier code has set that key. Plugins and shared resources (caches, HTTP sessions, registries) are usually created lazily, so every caller has to write a pre-seeding callback first. With the new keyword-only `meta_factory`, the decorator can create the value on first use. It stores the value in the shared `Context.meta` so that later callbacks in the same invocation reuse the same object.\n\n```python\nfrom click.decorators import pass_meta_key\n\npass_cache = pass_meta_key(\"myapp.cache\", meta_factory=dict)\n\n@click.group()\n@pass_cache\ndef cli(cache):\n    cache[\"seen\"] = 1\n\n@cli.command()\n@pass_cache\ndef show(cache):\n    click.echo(cache[\"seen\"])   # same dict as the group got -> prints 1\n```\n\n## Public API\n\n```python\n# src/click/decorators.py\ndef pass_meta_key(\n    key: str,\n    *,\n    doc_description: str | None = None,\n    meta_factory: t.Callable[[], t.Any] | None = None,\n) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]: ...\n```\n`meta_factory` is keyword-only and defaults to `None`. When it is `None`, the current behaviour is kept exactly. No new exports are added.\n\n## Rules\n\n- **R1.** For a callback decorated with `pass_meta_key(key, meta_factory=fn)` and run inside an invoked command, these cases apply:\n(a) If `key` is not in `ctx.meta`, the decorator calls `fn()` once with no arguments. It stores the result at `ctx.meta[key]` and passes that object as the callback's first argument. After the invocation, `ctx.meta[key]` is that same object (`is`-identical).\n(b) If `key` is already in `ctx.meta`, `fn` is not called and the existing value is passed unchanged. This includes a stored value of `None`.\n(c) `Context.meta` is shared between parent and child contexts. So when a group callback and a subcommand callback both use the same decorator in one invocation (`cli sub`), `fn` is called exactly once in total, and both callbacks receive the identical object.\n(d) If `fn()` raises, the exception propagates unchanged and `key` is not added to `ctx.meta`.\n(e) With `meta_factory=None` (the default), a missing key still raises `KeyError(key)` as before. A present key is passed through as before.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "state",
+   "text": "For a callback decorated with `pass_meta_key(key, meta_factory=fn)` and run inside an invoked command, these cases apply:\n(a) If `key` is not in `ctx.meta`, the decorator calls `fn()` once with no arguments. It stores the result at `ctx.meta[key]` and passes that object as the callback's first argument. After the invocation, `ctx.meta[key]` is that same object (`is`-identical).\n(b) If `key` is already in `ctx.meta`, `fn` is not called and the existing value is passed unchanged. This includes a stored value of `None`.\n(c) `Context.meta` is shared between parent and child contexts. So when a group callback and a subcommand callback both use the same decorator in one invocation (`cli sub`), `fn` is called exactly once in total, and both callbacks receive the identical object.\n(d) If `fn()` raises, the exception propagates unchanged and `key` is not added to `ctx.meta`.\n(e) With `meta_factory=None` (the default), a missing key still raises `KeyError(key)` as before. A present key is passed through as before."
+  }
+ ],
+ "api_sketch": "```python\n# src/click/decorators.py\ndef pass_meta_key(\n    key: str,\n    *,\n    doc_description: str | None = None,\n    meta_factory: t.Callable[[], t.Any] | None = None,\n) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]: ...\n```\n`meta_factory` is keyword-only and defaults to `None`. When it is `None`, the current behaviour is kept exactly. No new exports are added."
+}
+</contract>
+
+<source>
+### src/click/decorators.py (excerpts; the file has 626 lines)
+```python
+# --- module header ---
+from __future__ import annotations
+
+import inspect
+import typing as t
+from functools import update_wrapper
+from gettext import gettext as _
+
+from .core import Argument
+from .core import Command
+from .core import Context
+from .core import Group
+from .core import Option
+from .core import Parameter
+from .globals import get_current_context
+from .utils import echo
+
+if t.TYPE_CHECKING:
+    import typing_extensions as te
+
+    P = te.ParamSpec("P")
+
+R = t.TypeVar("R")
+T = t.TypeVar("T")
+_AnyCallable = t.Callable[..., t.Any]
+FC = t.TypeVar("FC", bound="_AnyCallable | Command")
+
+
+
+# --- outline (line: signature) ---
+#    28: def pass_context(f: t.Callable[te.Concatenate[Context, P], R]) -> t.Callable[P, R]:
+#    39: def pass_obj(f: t.Callable[te.Concatenate[T, P], R]) -> t.Callable[P, R]:
+#    51: def make_pass_decorator(
+#   100: def pass_meta_key(
+#   138: def command(name: _AnyCallable) -> Command: ...
+#   144: def command(
+#   153: def command(
+#   163: def command(
+#   168: def command(
+#   263: def group(name: _AnyCallable) -> Group: ...
+#   269: def group(
+#   278: def group(
+#   288: def group(
+#   293: def group(
+#   314: def _param_memo(f: t.Callable[..., t.Any], param: Parameter) -> None:
+#   324: def argument(
+#   352: def option(
+#   380: def confirmation_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]:
+#   404: def password_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]:
+#   421: def version_option(
+#   559: def custom_version_option(
+#   601: def help_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]:
+
+# --- pass_meta_key (lines 100-130, complete) ---
+def pass_meta_key(
+    key: str, *, doc_description: str | None = None
+) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]:
+    """Create a decorator that passes a key from
+    :attr:`click.Context.meta` as the first argument to the decorated
+    function.
+
+    :param key: Key in ``Context.meta`` to pass.
+    :param doc_description: Description of the object being passed,
+        inserted into the decorator's docstring. Defaults to "the 'key'
+        key from Context.meta".
+
+    .. versionadded:: 8.0
+    """
+
+    def decorator(f: t.Callable[te.Concatenate[T, P], R]) -> t.Callable[P, R]:
+        def new_func(*args: P.args, **kwargs: P.kwargs) -> R:
+            ctx = get_current_context()
+            obj = ctx.meta[key]
+            return ctx.invoke(f, obj, *args, **kwargs)
+
+        return update_wrapper(new_func, f)
+
+    if doc_description is None:
+        doc_description = f"the {key!r} key from :attr:`click.Context.meta`"
+
+    decorator.__doc__ = (
+        f"Decorator that passes {doc_description} as the first argument"
+        " to the decorated function."
+    )
+    return decorator
+```
+
+### src/click/core.py (excerpts; the file has 3826 lines)
+```python
+# --- module header ---
+from __future__ import annotations
+
+import collections.abc as cabc
+import enum
+import errno
+import inspect
+import os
+import sys
+import typing as t
+from abc import ABC
+from abc import abstractmethod
+from collections import abc
+from collections import Counter
+from contextlib import AbstractContextManager
+from contextlib import contextmanager
+from contextlib import ExitStack
+from functools import update_wrapper
+from gettext import gettext as _
+from gettext import ngettext
+from itertools import repeat
+from types import TracebackType
+
+from . import types
+from ._utils import FLAG_NEEDS_VALUE
+from ._utils import UNSET
+from .exceptions import Abort
+from .exceptions import BadParameter
+from .exceptions import ClickException
+from .exceptions import Exit
+from .exceptions import MissingParameter
+from .exceptions import NoArgsIsHelpError
+from .exceptions import NoSuchCommand
+from .exceptions import UsageError
+from .formatting import HelpFormatter
+from .formatting import join_options
+from .globals import pop_context
+from .globals import push_context
+from .parser import _OptionParser
+from .parser import _split_opt
+from .termui import confirm
+from .termui import prompt
+from .termui import style
+from .utils import _detect_program_name
+from .utils import _expand_args
+from .utils import _make_default_short_help
+from .utils import _PacifyFlushWrapper
+from .utils import echo
+from .utils import make_str
+
+if t.TYPE_CHECKING:
+    from typing_extensions import Self
+
+    from .shell_completion import CompletionItem
+
+F = t.TypeVar("F", bound="t.Callable[..., t.Any]")
+V = t.TypeVar("V")
+
+# Reserved storage name of the automatic help option. No user parameter is
+# expected to claim it.
+_HELP_OPTION_STORAGE_NAME = "_click_default_help"
+
+# --- outline (line: signature) ---
+#    63: def _complete_visible_commands(
+#    82: def _check_nested_chain(
+#   102: def _echo_aborted() -> None:
+#   107: def _format_deprecated_label(deprecated: bool | str) -> str:
+#   115: def _format_deprecated_suffix(deprecated: bool | str) -> str:
+#   124: def batch(iterable: cabc.Iterable[V], batch_size: int) -> list[tuple[V, ...]]:
+#   129: def augment_usage_errors(
+#   147: def iter_params_for_processing(
+#   174: class ParameterSource(enum.IntEnum):
+#   213: class Context:
+#   345:     def __init__(
+#   521:     def protected_args(self) -> list[str]:
+#   532:     def to_info_dict(self) -> dict[str, t.Any]:
+#   553:     def __enter__(self) -> Self:
+#   558:     def __exit__(
+#   573:     def scope(self, cleanup: bool = True) -> cabc.Generator[Context]:
+#   611:     def meta(self) -> dict[str, t.Any]:
+#   638:     def make_formatter(self) -> HelpFormatter:
+#   652:     def with_resource(self, context_manager: AbstractContextManager[V]) -> V:
+#   681:     def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:
+#   693:     def close(self) -> None:
+#   700:     def _close_with_exception_info(
+#   719:     def command_path(self) -> str:
+#   737:     def find_root(self) -> Context:
+#   744:     def find_object(self, object_type: type[V]) -> V | None:
+#   756:     def ensure_object(self, object_type: type[V]) -> V:
+#   765:     def _default_map_has(self, name: str | None) -> bool:
+#   780:     def lookup_default(
+#   785:     def lookup_default(
+#   789:     def lookup_default(self, name: str, call: bool = True) -> t.Any | None:
+#   811:     def fail(self, message: str) -> t.NoReturn:
+#   819:     def abort(self) -> t.NoReturn:
+#   823:     def exit(self, code: int = 0) -> t.NoReturn:
+#   833:     def get_usage(self) -> str:
+#   839:     def get_help(self) -> str:
+#   845:     def _make_sub_context(self, command: Command) -> Context:
+#   854:     def invoke(
+#   859:     def invoke(self, callback: Command, /, *args: t.Any, **kwargs: t.Any) -> t.Any: ...
+#   861:     def invoke(
+#   913:     def forward(self, cmd: Command, /, *args: t.Any, **kwargs: t.Any) -> t.Any:
+#   932:     def set_parameter_source(self, name: str, source: ParameterSource) -> None:
+#   941:     def get_parameter_source(self, name: str) -> ParameterSource | None:
+#   960: class Command:
+#  1036:     def __init__(
+#  1080:     def to_info_dict(self, ctx: Context) -> dict[str, t.Any]:
+#  1091:     def __repr__(self) -> str:
+#  1094:     def get_usage(self, ctx: Context) -> str:
+#  1103:     def get_params(self, ctx: Context) -> list[Parameter]:
+#  1159:     def format_usage(self, ctx: Context, formatter: HelpFormatter) -> None:
+#  1167:     def collect_usage_pieces(self, ctx: Context) -> list[str]:
+#  1178:     def get_help_option_names(self, ctx: Context) -> list[str]:
+#  1193:     def get_help_option(self, ctx: Context) -> Option | None:
+#  1227:     def make_parser(self, ctx: Context) -> _OptionParser:
+#  1234:     def get_help(self, ctx: Context) -> str:
+#  1243:     def get_short_help_str(self, limit: int = 45) -> str:
+#  1259:     def format_help(self, ctx: Context, formatter: HelpFormatter) -> None:
+#  1278:     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:
+#  1296:     def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:
+#  1308:     def format_arguments(self, ctx: Context, formatter: HelpFormatter) -> None:
+#  1321:     def format_epilog(self, ctx: Context, formatter: HelpFormatter) -> None:
+#  1330:     def make_context(
+#  1367:     def parse_args(self, ctx: Context, args: list[str]) -> list[str]:
+#  1400:     def invoke(self, ctx: Context) -> t.Any:
+#  1416:     def shell_complete(self, ctx: Context, incomplete: str) -> list[CompletionItem]:
+#  1464:     def main(
+#  1474:     def main(
+#  1483:     def main(
+#  1619:     def _main_shell_completion(
+#  1651:     def __call__(self, *args: t.Any, **kwargs: t.Any) -> t.Any:
+#  1656: class _FakeSubclassCheck(type):
+#  1657:     def __subclasscheck__(cls, subclass: type) -> bool:
+#  1660:     def __instancecheck__(cls, instance: t.Any) -> bool:
+#  1664: class _BaseCommand(Command, metaclass=_FakeSubclassCheck):
+#  1671: class Group(Command):
+#  1730:     def __init__(
+#  1785:     def to_info_dict(self, ctx: Context) -> dict[str, t.Any]:
+#  1803:     def add_command(self, cmd: Command, name: str | None = None) -> None:
+#  1814:     def command(self, __func: t.Callable[..., t.Any]) -> Command: ...
+#  1817:     def command(
+#  1821:     def command(
+#  1863:     def group(self, __func: t.Callable[..., t.Any]) -> Group: ...
+#  1866:     def group(
+#  1870:     def group(
+#  1914:     def result_callback(self, replace: bool = False) -> t.Callable[[F], F]:
+#  1959:     def get_command(self, ctx: Context, cmd_name: str) -> Command | None:
+#  1965:     def list_commands(self, ctx: Context) -> list[str]:
+#  1969:     def collect_usage_pieces(self, ctx: Context) -> list[str]:
+#  1974:     def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:
+#  1978:     def format_commands(self, ctx: Context, formatter: HelpFormatter) -> None:
+#  2006:     def parse_args(self, ctx: Context, args: list[str]) -> list[str]:
+#  2020:     def invoke(self, ctx: Context) -> t.Any:
+#  2088:     def resolve_command(
+#  2114:     def shell_complete(self, ctx: Context, incomplete: str) -> list[CompletionItem]:
+#  2134: class _MultiCommand(Group, metaclass=_FakeSubclassCheck):
+#  2141: class CommandCollection(Group):
+#  2159:     def __init__(
+#  2169:     def add_source(self, group: Group) -> None:
+#  2173:     def get_command(self, ctx: Context, cmd_name: str) -> Command | None:
+#  2190:     def list_commands(self, ctx: Context) -> list[str]:
+#  2199: def _check_iter(value: cabc.Iterable[V]) -> cabc.Iterator[V]:
+#  2209: class Parameter(ABC):
+#  2328:     def __init__(
+#  2410:     def _hide_unset(value: t.Any) -> t.Any:
+#  2417:     def to_info_dict(self) -> dict[str, t.Any]:
+#  2443:     def __repr__(self) -> str:
+#  2447:     def _parse_decls(
+#  2452:     def human_readable_name(self) -> str:
+#  2458:     def make_metavar(self, ctx: Context) -> str:
+#  2473:     def get_default(
+#  2478:     def get_default(
+#  2482:     def get_default(
+#  2516:     def add_to_parser(self, parser: _OptionParser, ctx: Context) -> None: ...
+#  2518:     def consume_value(
+#  2566:     def type_cast_value(self, ctx: Context, value: t.Any) -> t.Any:
+#  2622:     def value_is_missing(self, value: t.Any) -> bool:
+#  2640:     def process_value(self, ctx: Context, value: t.Any) -> t.Any:
+#  2702:     def resolve_envvar_value(self, ctx: Context) -> str | None:
+#  2747:     def value_from_envvar(self, ctx: Context) -> str | cabc.Sequence[str] | None:
+#  2763:     def handle_parse_result(
+#  2851:     def get_help_record(self, ctx: Context) -> tuple[str, str] | None:
+#  2854:     def get_usage_pieces(self, ctx: Context) -> list[str]:
+#  2857:     def get_error_hint(self, ctx: Context | None) -> str:
+#  2867:     def shell_complete(self, ctx: Context, incomplete: str) -> list[CompletionItem]:
+#  2891: class Option(Parameter):
+#  2983:     def __init__(
+#  3061:     def is_bool_flag(self) -> bool:
+#  3070:     def flag_activation_value(self) -> t.Any:
+#  3082:     def _infer_flag_kind(
+#  3115:     def _pick_type(
+#  3154:     def _resolve_lazy_default(self, value: t.Any) -> t.Any:
+#  3178:     def _validate(self, prompt: bool | str, deprecated: bool | str) -> None:
+#  3200:     def to_info_dict(self) -> dict[str, t.Any]:
+#  3222:     def get_default(
+#  3254:     def get_error_hint(self, ctx: Context | None) -> str:
+#  3264:     def _parse_decls(
+#  3325:     def add_to_parser(self, parser: _OptionParser, ctx: Context) -> None:
+#  3367:     def get_help_spec(self, ctx: Context) -> str:
+#  3398:     def get_help_record(self, ctx: Context) -> tuple[str, str] | None:
+#  3423:     def get_help_extra(self, ctx: Context) -> types.OptionHelpExtra:
+#  3506:     def prompt_for_value(self, ctx: Context) -> t.Any:
+#  3555:     def resolve_envvar_value(self, ctx: Context) -> str | None:
+#  3579:     def value_from_envvar(self, ctx: Context) -> t.Any:
+#  3627:     def consume_value(
+#  3683:     def process_value(self, ctx: Context, value: t.Any) -> t.Any:
+#  3698: class Argument(Parameter):
+#  3713:     def __init__(
+#  3736:     def human_readable_name(self) -> str:
+#  3741:     def make_metavar(self, ctx: Context) -> str:
+#  3760:     def _parse_decls(
+#  3779:     def get_usage_pieces(self, ctx: Context) -> list[str]:
+#  3782:     def get_help_record(self, ctx: Context) -> tuple[str, str]:
+#  3795:     def get_error_hint(self, ctx: Context | None) -> str:
+#  3800:     def add_to_parser(self, parser: _OptionParser, ctx: Context) -> None:
+#  3804: def __getattr__(name: str) -> object:
+
+# --- Context.meta (lines 610-636, complete) ---
+    @property
+    def meta(self) -> dict[str, t.Any]:
+        """This is a dictionary which is shared with all the contexts
+        that are nested.  It exists so that click utilities can store some
+        state here if they need to.  It is however the responsibility of
+        that code to manage this dictionary well.
+
+        The keys are supposed to be unique dotted strings.  For instance
+        module paths are a good choice for it.  What is stored in there is
+        irrelevant for the operation of click.  However what is important is
+        that code that places data here adheres to the general semantics of
+        the system.
+
+        Example usage::
+
+            LANG_KEY = f'{__name__}.lang'
+
+            def set_language(value):
+                ctx = get_current_context()
+                ctx.meta[LANG_KEY] = value
+
+            def get_language():
+                return get_current_context().meta.get(LANG_KEY, 'en_US')
+
+        .. versionadded:: 5.0
+        """
+        return self._meta
+```
+
+### src/click/__init__.py (whole file, 145 lines)
+```python
+"""
+Click is a simple Python module inspired by the stdlib optparse to make
+writing command line scripts fun. Unlike other modules, it's based
+around a simple API that does not come with too much magic and is
+composable.
+"""
+
+from __future__ import annotations
+
+from .core import Argument as Argument
+from .core import Command as Command
+from .core import CommandCollection as CommandCollection
+from .core import Context as Context
+from .core import Group as Group
+from .core import Option as Option
+from .core import Parameter as Parameter
+from .core import ParameterSource as ParameterSource
+from .decorators import argument as argument
+from .decorators import command as command
+from .decorators import confirmation_option as confirmation_option
+from .decorators import custom_version_option as custom_version_option
+from .decorators import group as group
+from .decorators import help_option as help_option
+from .decorators import make_pass_decorator as make_pass_decorator
+from .decorators import option as option
+from .decorators import pass_context as pass_context
+from .decorators import pass_obj as pass_obj
+from .decorators import password_option as password_option
+from .decorators import version_option as version_option
+from .exceptions import Abort as Abort
+from .exceptions import BadArgumentUsage as BadArgumentUsage
+from .exceptions import BadOptionUsage as BadOptionUsage
+from .exceptions import BadParameter as BadParameter
+from .exceptions import ClickException as ClickException
+from .exceptions import FileError as FileError
+from .exceptions import MissingParameter as MissingParameter
+from .exceptions import NoSuchCommand as NoSuchCommand
+from .exceptions import NoSuchOption as NoSuchOption
+from .exceptions import UsageError as UsageError
+from .formatting import HelpFormatter as HelpFormatter
+from .formatting import wrap_text as wrap_text
+from .globals import get_current_context as get_current_context
+from .termui import clear as clear
+from .termui import confirm as confirm
+from .termui import echo_via_pager as echo_via_pager
+from .termui import edit as edit
+from .termui import get_pager_file as get_pager_file
+from .termui import getchar as getchar
+from .termui import launch as launch
+from .termui import pause as pause
+from .termui import progressbar as progressbar
+from .termui import prompt as prompt
+from .termui import secho as secho
+from .termui import style as style
+from .termui import unstyle as unstyle
+from .types import BOOL as BOOL
+from .types import Choice as Choice
+from .types import DateTime as DateTime
+from .types import File as File
+from .types import FLOAT as FLOAT
+from .types import FloatRange as FloatRange
+from .types import INT as INT
+from .types import IntRange as IntRange
+from .types import ParamType as ParamType
+from .types import Path as Path
+from .types import STRING as STRING
+from .types import Tuple as Tuple
+from .types import UNPROCESSED as UNPROCESSED
+from .types import UUID as UUID
+from .utils import echo as echo
+from .utils import format_filename as format_filename
+from .utils import get_app_dir as get_app_dir
+from .utils import open_file as open_file
+
+
+def __getattr__(name: str) -> object:
+    import warnings
+
+    if name == "BaseCommand":
+        from .core import _BaseCommand
+
+        warnings.warn(
+            "'BaseCommand' is deprecated and will be removed in Click 9.0. Use"
+            " 'Command' instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _BaseCommand
+
+    if name == "MultiCommand":
+        from .core import _MultiCommand
+
+        warnings.warn(
+            "'MultiCommand' is deprecated and will be removed in Click 9.0. Use"
+            " 'Group' instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _MultiCommand
+
+    if name == "OptionParser":
+        from .parser import _OptionParser
+
+        warnings.warn(
+            "'OptionParser' is deprecated and will be removed in Click 9.0. The"
+            " old parser is available in 'optparse'.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _OptionParser
+
+    if name == "__version__":
+        import importlib.metadata
+
+        warnings.warn(
+            "The '__version__' attribute is deprecated and will be removed in"
+            " Click 9.1. Use feature detection or"
+            " 'importlib.metadata.version(\"click\")' instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return importlib.metadata.version("click")
+
+    if name == "get_binary_stream":
+        from .utils import _get_binary_stream
+
+        warnings.warn(
+            "'get_binary_stream' is deprecated and will be removed in Click 9.0.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _get_binary_stream
+
+    if name == "get_text_stream":
+        from .utils import _get_text_stream
+
+        warnings.warn(
+            "'get_text_stream' is deprecated and will be removed in Click 9.0.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _get_text_stream
+
+    raise AttributeError(name)
+
+```
+</source>
+
+<feedback>
+Your previous answer was rejected by automatic checks. Fix every problem:
+- the reference implementation fails these checks of the contract (test names and failure messages; the tests themselves are not shown):
+test_pass_meta_key_creates_and_stores_value: FAILED (ASSERTION): assert 2 == 0
+ +  where 2 = <Result SystemExit(2)>.exit_code
+</feedback>
+
+Answer with one JSON object matching the response schema. No prose outside it.

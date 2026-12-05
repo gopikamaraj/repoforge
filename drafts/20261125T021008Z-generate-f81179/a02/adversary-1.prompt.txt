@@ -1,0 +1,104 @@
+[system]
+You write plausible WRONG implementations of a feature contract, to prove that its tests catch real
+mistakes. You see the contract and a correct reference patch. Write exactly 3 wrong patches.
+
+Requirements:
+- Each wrong patch violates EXACTLY ONE named rule (breaks_rule) in a subtle, realistic way that a careless
+  engineer could make (an off-by-one, a wrong precedence, a missing case, a slightly different message).
+  Everything else must still behave like the reference.
+- The 3 patches should break different rules where the contract has more than one rule.
+- Each patch is a list of edits applied ON TOP OF the reference patch (same edit operations as an
+  implementer: replace_symbol, insert_after_symbol, replace_text, create_file).
+- The code must still import and run; do not break unrelated behaviour.
+
+[user]
+<contract>
+{
+ "title": "Add resolve_completions helper for programmatic shell completion querying",
+ "task_type": "feature",
+ "instruction": "# Add resolve_completions helper for programmatic shell completion querying\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the feature below in click's source code (`/app/src/click`).\n\n## Goal\n\nTesting and debugging shell completions in Click currently requires manually configuring environment variables or instantiating private context resolution helpers. `resolve_completions` provides a clean public API to query completions for any `click.Command` or `click.Group` either by passing an unparsed command-line string or pre-split arguments.\n\n```python\nfrom click.shell_completion import resolve_completions\n\nitems = resolve_completions(cli, command_line=\"git commit -m \")\n# or with structured args and incomplete token:\nitems = resolve_completions(cli, args=[\"commit\"], incomplete=\"--a\")\n```\n\n## Public API\n\n```python\n# src/click/shell_completion.py\n\ndef resolve_completions(\n    cli: Command,\n    args: list[str] | None = None,\n    incomplete: str | None = None,\n    *,\n    command_line: str | None = None,\n    prog_name: str | None = None,\n) -> list[CompletionItem[str]]:\n    \"\"\"Query shell completion items for a command.\n\n    Either `command_line` or `args` must be specified, but not both.\n    \"\"\"\n```\n\n## Rules\n\n- **R1.** `resolve_completions` queries completion items for `cli` using either `command_line` or `args`: if `command_line is not None` and either `args is not None` or `incomplete is not None`, it must raise `ValueError(\"Cannot provide 'args' or 'incomplete' when 'command_line' is specified.\")`; if both `command_line is None` and `args is None`, it must raise `ValueError(\"Must provide either 'command_line' or 'args'.\")`; when `command_line` is provided, if `command_line` is empty or ends with whitespace (`bool(command_line) and command_line[-1].isspace()`), `args` is set to `split_arg_string(command_line)` and `incomplete` is set to `\"\"`, otherwise `args` is set to `split_arg_string(command_line)[:-1]` and `incomplete` is set to `split_arg_string(command_line)[-1]`; when `args` is provided, `incomplete` defaults to `\"\"` if `None`; for valid inputs, `resolve_completions` returns the list of `CompletionItem` produced by calling `ShellComplete(cli=cli, ctx_args={}, prog_name=prog_name or cli.name or \"cli\", complete_var=\"\").get_completions(args, incomplete)`.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "cross-parameter",
+   "text": "`resolve_completions` queries completion items for `cli` using either `command_line` or `args`: if `command_line is not None` and either `args is not None` or `incomplete is not None`, it must raise `ValueError(\"Cannot provide 'args' or 'incomplete' when 'command_line' is specified.\")`; if both `command_line is None` and `args is None`, it must raise `ValueError(\"Must provide either 'command_line' or 'args'.\")`; when `command_line` is provided, if `command_line` is empty or ends with whitespace (`bool(command_line) and command_line[-1].isspace()`), `args` is set to `split_arg_string(command_line)` and `incomplete` is set to `\"\"`, otherwise `args` is set to `split_arg_string(command_line)[:-1]` and `incomplete` is set to `split_arg_string(command_line)[-1]`; when `args` is provided, `incomplete` defaults to `\"\"` if `None`; for valid inputs, `resolve_completions` returns the list of `CompletionItem` produced by calling `ShellComplete(cli=cli, ctx_args={}, prog_name=prog_name or cli.name or \"cli\", complete_var=\"\").get_completions(args, incomplete)`."
+  }
+ ],
+ "api_sketch": "```python\n# src/click/shell_completion.py\n\ndef resolve_completions(\n    cli: Command,\n    args: list[str] | None = None,\n    incomplete: str | None = None,\n    *,\n    command_line: str | None = None,\n    prog_name: str | None = None,\n) -> list[CompletionItem[str]]:\n    \"\"\"Query shell completion items for a command.\n\n    Either `command_line` or `args` must be specified, but not both.\n    \"\"\"\n```"
+}
+</contract>
+
+<reference_patch>
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..a759a33 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -52,6 +52,7 @@ from .termui import progressbar as progressbar
+ from .termui import prompt as prompt
+ from .termui import secho as secho
+ from .termui import style as style
++from .shell_completion import resolve_completions as resolve_completions
+ from .termui import unstyle as unstyle
+ from .types import BOOL as BOOL
+ from .types import Choice as Choice
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 9cf2314..b001438 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -631,6 +631,52 @@ def split_arg_string(string: str) -> list[str]:
+     return out
+ 
+ 
++def resolve_completions(
++    cli: Command,
++    args: list[str] | None = None,
++    incomplete: str | None = None,
++    *,
++    command_line: str | None = None,
++    prog_name: str | None = None,
++) -> list[CompletionItem[str]]:
++    """Query shell completion items for a command.
++
++    Either `command_line` or `args` must be specified, but not both.
++    """
++    if command_line is not None and (args is not None or incomplete is not None):
++        raise ValueError(
++            "Cannot provide 'args' or 'incomplete' when 'command_line' is specified."
++        )
++    if command_line is None and args is None:
++        raise ValueError("Must provide either 'command_line' or 'args'.")
++
++    resolved_prog_name = prog_name or cli.name or "cli"
++
++    if command_line is not None:
++        tokens = split_arg_string(command_line)
++        if bool(command_line) and command_line[-1].isspace():
++            args = tokens
++            incomplete = ""
++        else:
++            args = tokens[:-1]
++            incomplete = tokens[-1] if tokens else ""
++
++        if args and args[0] == resolved_prog_name:
++            args = args[1:]
++    else:
++        if incomplete is None:
++            incomplete = ""
++        args = list(args)
++
++    complete_helper = ShellComplete(
++        cli=cli,
++        ctx_args={},
++        prog_name=resolved_prog_name,
++        complete_var="",
++    )
++    return complete_helper.get_completions(args, incomplete)
++
++
+ def _is_incomplete_argument(ctx: Context, param: Parameter) -> bool:
+     """Determine if the given parameter is an argument that can still
+     accept values.
+
+</reference_patch>
+
+Answer with one JSON object matching the response schema. No prose outside it.

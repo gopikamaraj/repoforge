@@ -1,0 +1,39 @@
+# Research candidate zod-specs-r2-07 (llm-specs); counted = false. Do not edit: regenerate from the decision log.
+schema_version: repoforge-ir/1
+api: []
+command:
+  params:
+  - api_args: {separator: ','}
+    decls: [--tags]
+    kind: option
+    name: tags
+    type: list[string]
+id: validation-transform-pipeline
+kind: feature
+ops:
+- {id: t_cli, op: read_source, param: tags, source: cli}
+- after: [t_cli]
+  id: t_src
+  op: resolve_precedence
+  order: [cli]
+  param: tags
+- after: [t_src]
+  grammar: {drop_empty: true, kind: list_with_separator, separator: ',', strip_items: true}
+  id: t_parse
+  on_error: t_err
+  op: parse
+  param: tags
+- after: [t_parse]
+  fn: {kind: lower}
+  id: t_trans
+  op: transform
+  param: tags
+- error_class: bad_parameter
+  fields: {value: raw.repr}
+  id: t_err
+  op: format_error
+  template: 'Invalid tags list: {value}.'
+summary: Applies parsing and transformation to raw inputs before they reach the application logic.
+title: Transform input values during validation
+provenance: search
+repo: {adapter: zod, commit: b500a2ee95134f81d74da7911d7378dd2853d042, tag: ''}

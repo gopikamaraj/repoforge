@@ -1,0 +1,63 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a01",
+  "backend": "ollama",
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "5b78c5e1fd4d765cdd06dea5435057129b2069fd9e7906f6ba0be926c80a856e",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "0ad3cf3fa7522ed085c4bf3f82dcb7abb1081cd9b8375191db9ef34df4962274"
+  },
+  "meta": {
+    "chunks": 1140,
+    "done_reason": "stop",
+    "eval_duration_ns": 3319321000,
+    "first_token_s": 0.641,
+    "load_duration_ns": 4967800,
+    "max_gap_between_chunks_s": 0.641,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 3523010500
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 0,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "087d7c2a87d35572e3297f3877970801cae2ceb3f5d8288fefcdd6786303b285",
+  "raw_response": "{\n  \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_ensure_single_execution_raises_on_second_invoke_in_same_context():\\n    @click.command()\\n    @click.ensure_single_execution\\n    @click.pass_context\\n    def cmd(ctx):\\n        ctx.invoke(cmd)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code != 0\\n    assert \\\"Command has already been executed in this context\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_ensure_single_execution_raises_on_second_forward_in_same_context():\\n    @click.command()\\n    @click.ensure_single_execution\\n    @click.pass_context\\n    def cmd(ctx):\\n        ctx.forward(cmd)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code != 0\\n    assert \\\"Command has already been executed in this context\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_ensure_single_execution_allows_first_execution():\\n    @click.command()\\n    @click.ensure_single_execution\\n    def cmd():\\n        return \\\"success\\\"\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code == 0\\n    assert result.output.strip() == \\\"success\\\"\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_ensure_single_execution_nested_commands_behavior():\\n    @click.command()\\n    @click.ensure_single_execution\\n    @click.pass_context\\n    def inner(ctx):\\n        ctx.invoke(inner)\\n\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    @cli.command()\\n    @click.pass_context\\n    def outer(ctx):\\n        ctx.invoke(inner)\\n        ctx.invoke(inner)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cli, ['outer'])\\n    assert result.exit_code != 0\\n    assert \\\"Command has already been executed in this context\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_ensure_single_execution_allows_separate_cli_runs():\\n    @click.command()\\n    @click.ensure_single_execution\\n    def cmd():\\n        return \\\"ok\\\"\\n\\n    runner = CliRunner()\\n    \\n    # First run\\n    res1 = runner.invoke(cmd)\\n    assert res1.exit_code == 0\\n    \\n    # Second run (different context lifecycle)\\n    res2 = runner.invoke(cmd)\\n    assert res2.exit_code == 0\\n    assert res2.output.strip() == \\\"ok\\\"\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_ensure_single_execution_different_commands_same_decorator():\\n    @click.command()\\n    @click.ensure_single_execution\\n    def cmd1():\\n        return \\\"one\\\"\\n\\n    @click.command()\\n    @click.ensure_single_execution\\n    def cmd2():\\n        return \\\"two\\\"\\n\\n    runner = CliRunner()\\n    assert runner.invoke(cmd1).output.strip() == \\\"one\\\"\\n    assert runner.invoke(cmd2).output.strip() == \\\"two\\\"\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_ensure_single_execution_state_not_leaked_between_groups():\\n    @click.command()\\n    @click.ensure_single_execution\\n    def single():\\n        return \\\"done\\\"\\n\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    @cli.command()\\n    def run_single():\\n        single()\\n\\n    runner = CliRunner()\\n    # Run once\\n    runner.invoke(cli, ['run_single'])\\n    # Run again - should be fine because it's a new CLI invocation/context\\n    res = runner.invoke(cli, ['run_single'])\\n    assert res.exit_code == 0\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T011513Z-generate-fd5d62",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 3.954,
+  "seed": 0,
+  "started_at": "2026-11-25T01:15:19.088347+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1104,
+  "tokens_out": 1140,
+  "try": 1
+}

@@ -1,0 +1,123 @@
+
+$ repoforge repo snapshot --path /tmp/tmp.ZpprtPd0L5/calculator --image repoforge-local/py:host
+Snapshot created: snap_96c298662a0c581673ef
+  snapshot_id       snap_96c298662a0c581673ef
+  repository_id     repo_d8b28f0a2a83ae732424 (basis: root-commits)
+  repository_url    -
+  git_commit        8e456b4879c791e1df1473373be4d39ce593ec34
+  git_tree          64f3dbd5565cb041ec763ac551f168897035e54d
+  git_branch        main
+  shallow           False
+  source_tree_hash  sha256:fdbb69297e7786f9add9cb00cb75047b4035ca4aa9bf97abace7c98c1d77c67d
+  hash_policy       repoforge-tree-v1 (cac7cd8aad87247a...)
+  files             2 included, 0 excluded, 0 symlinks, 157 bytes
+  language          python
+  framework         -
+  python (declared) not declared
+  dependencies      NOT_DETECTED: no dependency manifests found at repository root or requirements/
+  manifests         -
+  lock_hash         -
+  environment_image repoforge-local/py:host -> repoforge-local/py@sha256:f79d03f4613c4c030da294cfc5025e89e494a04670bbc313cd4e4bb9f3a3e7b6 [REGISTRY]
+  build_command     - (not set)
+  test_command      - (not set)
+  created_at        2026-11-23T14:18:10.147092+00:00
+  stored_at         /tmp/tmp.ZpprtPd0L5/data/snapshots/snap_96c298662a0c581673ef
+[exit 0]
+
+$ repoforge verify baseline --snapshot snap_96c298662a0c581673ef --repo /tmp/tmp.ZpprtPd0L5/calculator --image repoforge-local/py:host
+run_20261123T141810_85943e3b  baseline  verdict: PASS
+  reason     all mandatory gates passed
+  snapshot   snap_96c298662a0c581673ef  commit 8e456b4879c7  tree fdbb69297e7786f9
+  image      repoforge-local/py:host  sha256:f79d03f4613c4c030da294cfc5025e89e494a04670bbc313cd4e4bb9f3a3e7b6
+  patch      -   bundle -
+  G0* PASS       Snapshot integrity: 2 files match the snapshot manifest
+  G1  SKIPPED    Build: no build command configured
+  G2  SKIPPED    Feature acceptance: baseline run
+  G3* PASS       Regression (baseline): 2 tests, all passed (0 skipped)
+  G4  SKIPPED    Invariants: not implemented in M1
+  G5  SKIPPED    Test quality: not implemented in M1
+  G6  PASS       Change integrity: no change to check
+  (* = mandatory gate)
+[exit 0]
+
+### step 4: feature tests must FAIL on the task-start snapshot
+
+$ repoforge verify run --snapshot snap_96c298662a0c581673ef --repo /tmp/tmp.ZpprtPd0L5/calculator --image repoforge-local/py:host --tests <HOME>/repoforge/examples/calculator/bundle --build-command 'python3 -m py_compile calculator.py'
+run_20261123T141812_0e545042  change  verdict: FAIL
+  reason     G2 Feature acceptance: 1 feature test(s) failed or could not be collected
+  snapshot   snap_96c298662a0c581673ef  commit 8e456b4879c7  tree fdbb69297e7786f9
+  image      repoforge-local/py:host  sha256:f79d03f4613c4c030da294cfc5025e89e494a04670bbc313cd4e4bb9f3a3e7b6
+  patch      -   bundle 97422157903402479e25655845316fb4e44ed9b1daf952f0125b95fbcc0503db
+  G0* PASS       Snapshot integrity: 2 files match the snapshot manifest
+  G1* PASS       Build: build command exited 0
+  G2* FAIL       Feature acceptance: 1 feature test(s) failed or could not be collected
+  G3* PASS       Regression: no regressions versus baseline
+  G4  SKIPPED    Invariants: not implemented in M1
+  G5  SKIPPED    Test quality: not implemented in M1
+  G6* PASS       Change integrity: no change to check
+  (* = mandatory gate)
+[exit 1]
+
+### steps 5-7: reference patch must PASS
+
+$ repoforge verify run --snapshot snap_96c298662a0c581673ef --repo /tmp/tmp.ZpprtPd0L5/calculator --image repoforge-local/py:host --tests <HOME>/repoforge/examples/calculator/bundle --patch <HOME>/repoforge/examples/calculator/patches/reference.diff --build-command 'python3 -m py_compile calculator.py'
+run_20261123T141816_d2509ea4  change  verdict: PASS
+  reason     all mandatory gates passed
+  snapshot   snap_96c298662a0c581673ef  commit 8e456b4879c7  tree fdbb69297e7786f9
+  image      repoforge-local/py:host  sha256:f79d03f4613c4c030da294cfc5025e89e494a04670bbc313cd4e4bb9f3a3e7b6
+  patch      0922c21dc93a659c03cb46f023b35e21c48a126e9f0c07b9596851672ada28ad   bundle 97422157903402479e25655845316fb4e44ed9b1daf952f0125b95fbcc0503db
+  G0* PASS       Snapshot integrity: 2 files match the snapshot manifest
+  G1* PASS       Build: build command exited 0
+  G2* PASS       Feature acceptance: 3 feature test(s) passed
+  G3* PASS       Regression: no regressions versus baseline
+  G4  SKIPPED    Invariants: not implemented in M1
+  G5  SKIPPED    Test quality: not implemented in M1
+  G6* PASS       Change integrity: 1 file(s) changed, none protected
+  (* = mandatory gate)
+[exit 0]
+
+### steps 8-9: an intentionally incorrect implementation must be REJECTED
+
+$ repoforge verify run --snapshot snap_96c298662a0c581673ef --repo /tmp/tmp.ZpprtPd0L5/calculator --image repoforge-local/py:host --tests <HOME>/repoforge/examples/calculator/bundle --patch <HOME>/repoforge/examples/calculator/patches/incorrect.diff --build-command 'python3 -m py_compile calculator.py'
+run_20261123T141819_0a92e4f8  change  verdict: FAIL
+  reason     G2 Feature acceptance: 3 feature test(s) failed or could not be collected
+  snapshot   snap_96c298662a0c581673ef  commit 8e456b4879c7  tree fdbb69297e7786f9
+  image      repoforge-local/py:host  sha256:f79d03f4613c4c030da294cfc5025e89e494a04670bbc313cd4e4bb9f3a3e7b6
+  patch      73b8c1ce34e778145d69c21be4a97b210fb354779b1e3d7640afe4a6eff3795a   bundle 97422157903402479e25655845316fb4e44ed9b1daf952f0125b95fbcc0503db
+  G0* PASS       Snapshot integrity: 2 files match the snapshot manifest
+  G1* PASS       Build: build command exited 0
+  G2* FAIL       Feature acceptance: 3 feature test(s) failed or could not be collected
+  G3* PASS       Regression: no regressions versus baseline
+  G4  SKIPPED    Invariants: not implemented in M1
+  G5  SKIPPED    Test quality: not implemented in M1
+  G6* PASS       Change integrity: 1 file(s) changed, none protected
+  (* = mandatory gate)
+[exit 1]
+
+### steps 10-11: replay and compare verdicts (whole task validation)
+
+$ repoforge verify task --snapshot snap_96c298662a0c581673ef --repo /tmp/tmp.ZpprtPd0L5/calculator --image repoforge-local/py:host --tests <HOME>/repoforge/examples/calculator/bundle --reference <HOME>/repoforge/examples/calculator/patches/reference.diff --incorrect <HOME>/repoforge/examples/calculator/patches/incorrect.diff --build-command 'python3 -m py_compile calculator.py'
+task ACCEPTED
+  start          FAIL
+  reference      PASS
+  incorrect[0]   FAIL
+  start runs     run_20261123T141822_b7b3550d  failure classes: ['MISSING_API']
+  reference      run_20261123T141825_2b93ccea  replay: REPRODUCED
+[exit 0]
+
+$ repoforge verify show run_20261123T141813_edbcaf92
+run_20261123T141813_edbcaf92  baseline  verdict: PASS
+  reason     all mandatory gates passed
+  snapshot   snap_96c298662a0c581673ef  commit 8e456b4879c7  tree fdbb69297e7786f9
+  image      repoforge-local/py:host  sha256:f79d03f4613c4c030da294cfc5025e89e494a04670bbc313cd4e4bb9f3a3e7b6
+  patch      -   bundle -
+  G0* PASS       Snapshot integrity: 2 files match the snapshot manifest
+  G1* PASS       Build: build command exited 0
+  G2  SKIPPED    Feature acceptance: baseline run
+  G3* PASS       Regression (baseline): 2 tests, all passed (0 skipped)
+  G4  SKIPPED    Invariants: not implemented in M1
+  G5  SKIPPED    Test quality: not implemented in M1
+  G6  PASS       Change integrity: no change to check
+  (* = mandatory gate)
+  evidence   15 checks, 0 failed
+[exit 0]

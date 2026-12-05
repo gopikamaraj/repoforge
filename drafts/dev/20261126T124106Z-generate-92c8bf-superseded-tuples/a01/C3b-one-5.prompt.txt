@@ -1,0 +1,196 @@
+[system]
+Write ONE case of kind <kind> for <rule>, using <pattern>. <problem> says why it is needed: a case that already passed with the current code, a replacement for a case that had to be dropped, or a careless implementation that passes every existing case.
+
+The new case must differ from every case in <existing_cases> and must fail with the current code unless its kind is 'guard'. Same format as <example>: slots with a JSON value for every slot of <pattern>, and exactly one expected result that follows from the rule text alone.
+
+[user]
+<idea>
+{
+ "name": "open-file-newline",
+ "title": "Add newline control to click.open_file",
+ "behaviour": "click.utils.open_file now accepts a newline parameter that is passed to the underlying open() call.",
+ "new_names": [
+  "click.utils.open_file(newline=)"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/utils.py::open_file"
+ ],
+ "rule_sketch": [
+  "1. The newline parameter is passed through to the underlying open() call via open_stream.",
+  "2. When a file opened with newline='\\r\\n' using click.utils.open_file is used as the file argument in click.echo, the output contains CRLF line endings."
+ ],
+ "estimated_changed_lines": 15,
+ "tags": {
+  "task_type": "change",
+  "area": "termui",
+  "rule_kind": "cross-command",
+  "api_surface": "new-parameter",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.utils.open_file",
+  "kind": "parameter",
+  "signature": "def open_file(filename: str | os.PathLike[str], mode: str = \"r\", encoding: str | None = None, errors: str | None = \"strict\", lazy: bool = False, atomic: bool = False, newline: str | None = None) -> t.IO[t.Any]:",
+  "summary": "newline: controls how universal newlines mode is enabled."
+ }
+]
+</api>
+
+<rule>
+{
+ "id": "R1",
+ "kind": "boundary",
+ "given": "a temporary file path",
+ "when": "calling `click.utils.open_file(path, mode='w', newline='\\r\\n')`, writing the string \"hello\\n\" to the returned file object, and closing it",
+ "then": "the binary content of the file is `b'hello\\r\\n'`"
+}
+</rule>
+
+<pattern>
+{
+ "type": "call",
+ "setup": "import os\nfrom tempfile import NamedTemporaryFile\nwith NamedTemporaryFile(delete=False) as tmp:\n    path = tmp.name\nwith click.utils.open_file(path, mode={mode}, newline={newline}) as f:\n    f.write({text})\ntry:\n    result = open(path, 'rb').read()\nfinally:\n    os.unlink(path)",
+ "expr": "result",
+ "command": null,
+ "args": null,
+ "input_slot": null,
+ "slots": [
+  {
+   "name": "mode",
+   "meaning": "the file mode"
+  },
+  {
+   "name": "newline",
+   "meaning": "the newline character control string"
+  },
+  {
+   "name": "text",
+   "meaning": "the text to write to the file"
+  }
+ ]
+}
+</pattern>
+
+<kind>
+normal
+</kind>
+
+<problem>
+case R1-normal-1 had to be dropped (arbitration at D: ambiguous); write a different case of kind normal that pins the rule
+</problem>
+
+<existing_cases>
+[
+ {
+  "id": "R1-normal-1",
+  "rule": "R1",
+  "kind": "normal",
+  "visibility": "public",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "import os\nfrom tempfile import NamedTemporaryFile\nwith NamedTemporaryFile(delete=False) as tmp:\n    path = tmp.name\nwith click.utils.open_file(path, mode='w', newline=None) as f:\n    f.write('hello\\n')\ntry:\n    result = open(path, 'rb').read()\nfinally:\n    os.unlink(path)",
+  "expr": "result",
+  "expect": {
+   "value": "b'hello\\n'"
+  },
+  "why": "Standard behavior without explicit newline control uses system defaults.",
+  "slots": {
+   "mode": "w",
+   "newline": null,
+   "text": "\"hello\\n\""
+  }
+ },
+ {
+  "id": "R1-boundary-1",
+  "rule": "R1",
+  "kind": "boundary",
+  "visibility": "hidden",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "import os\nfrom tempfile import NamedTemporaryFile\nwith NamedTemporaryFile(delete=False) as tmp:\n    path = tmp.name\nwith click.utils.open_file(path, mode='w', newline='\\\\r\\\\n') as f:\n    f.write('hello\\n')\ntry:\n    result = open(path, 'rb').read()\nfinally:\n    os.unlink(path)",
+  "expr": "result",
+  "expect": {
+   "value": "b'hello\\r\\n'"
+  },
+  "why": "Explicitly setting newline to CRLF should force the output to use CRLF regardless of platform.",
+  "slots": {
+   "mode": "w",
+   "newline": "\\r\\n",
+   "text": "\"hello\\n\""
+  }
+ },
+ {
+  "id": "R1-invalid-1",
+  "rule": "R1",
+  "kind": "invalid",
+  "visibility": "hidden",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "import os\nfrom tempfile import NamedTemporaryFile\nwith NamedTemporaryFile(delete=False) as tmp:\n    path = tmp.name\nwith click.utils.open_file(path, mode='w', newline=123) as f:\n    f.write('hello\\n')\ntry:\n    result = open(path, 'rb').read()\nfinally:\n    os.unlink(path)",
+  "expr": "result",
+  "expect": {
+   "raises": "TypeError",
+   "match": "invalid argument"
+  },
+  "why": "Passing a non-string/non-None value to the newline parameter should cause the underlying open() call to raise a TypeError.",
+  "slots": {
+   "mode": "w",
+   "newline": 123,
+   "text": "\"hello\\n\""
+  }
+ },
+ {
+  "id": "R1-interaction-1",
+  "rule": "R1",
+  "kind": "interaction",
+  "visibility": "hidden",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "import os\nfrom tempfile import NamedTemporaryFile\nwith NamedTemporaryFile(delete=False) as tmp:\n    path = tmp.name\nwith click.utils.open_file(path, mode='w', newline='\\\\r') as f:\n    f.write('hello\\n')\ntry:\n    result = open(path, 'rb').read()\nfinally:\n    os.unlink(path)",
+  "expr": "result",
+  "expect": {
+   "value": "b'hello\\r'"
+  },
+  "why": "Interacts with the universal newlines mode by forcing a carriage return as the line terminator.",
+  "slots": {
+   "mode": "w",
+   "newline": "\\r",
+   "text": "\"hello\\n\""
+  }
+ }
+]
+</existing_cases>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.termui`: V, clear, confirm, echo_via_pager, edit, get_pager_file, getchar, hidden_prompt_func, launch, pause, progressbar, prompt, raw_terminal, secho, style, unstyle, visible_prompt_func.
+Importable from `click.utils`: R, echo, format_filename, get_app_dir, make_str, open_file.
+NOT importable from `click` top level: V (use click.termui.V), hidden_prompt_func (use click.termui.hidden_prompt_func), raw_terminal (use click.termui.raw_terminal), visible_prompt_func (use click.termui.visible_prompt_func), R (use click.utils.R), make_str (use click.utils.make_str).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "case": {
+  "kind": "invalid",
+  "slots": {
+   "step": 5,
+   "value": "7"
+  },
+  "expected": {
+   "kind": "raises",
+   "exception": "click.BadParameter",
+   "message_fragment": "not a multiple of 5"
+  },
+  "why": "a value off the grid is rejected"
+ }
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

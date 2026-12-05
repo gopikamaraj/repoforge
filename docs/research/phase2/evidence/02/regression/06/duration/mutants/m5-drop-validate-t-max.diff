@@ -1,0 +1,145 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..61f8c42 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -56,6 +56,7 @@ from .termui import unstyle as unstyle
+ from .types import BOOL as BOOL
+ from .types import Choice as Choice
+ from .types import DateTime as DateTime
++from .types import Duration as Duration
+ from .types import File as File
+ from .types import FLOAT as FLOAT
+ from .types import FloatRange as FloatRange
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..e34ff8d 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -11,6 +11,8 @@ import uuid
+ from datetime import datetime
+ from gettext import gettext as _
+ from gettext import ngettext
++import re
++from datetime import timedelta
+ 
+ from ._compat import _get_argv_encoding
+ from ._compat import open_stream
+@@ -590,6 +592,119 @@ class DateTime(ParamType[datetime]):
+         return "DateTime"
+ 
+ 
++_DURATION_UNITS = (('d', 86400), ('h', 3600), ('m', 60), ('s', 1))
++_DURATION_SEGMENT = re.compile(r"([0-9]+)(d|h|m|s)", re.ASCII)
++
++
++def _duration_compact(value: timedelta) -> str:
++    seconds = int(value.total_seconds())
++
++    if seconds == 0:
++        return "0s"
++
++    parts = []
++
++    for unit, size in _DURATION_UNITS:
++        count, seconds = divmod(seconds, size)
++
++        if count:
++            parts.append(f"{count}{unit}")
++
++    return "".join(parts)
++
++
++def _duration_parse(text: str) -> int | None:
++    text = text.strip()
++
++    if not text:
++        return None
++
++    symbols = [unit for unit, _size in _DURATION_UNITS]
++    sizes = dict(_DURATION_UNITS)
++
++    if text.isascii() and text.isdigit():
++        try:
++            return int(text) * sizes['s']
++        except ValueError:
++            return None
++
++    total, pos, last, seen = 0, 0, -1, set()
++
++    while pos < len(text):
++        match = _DURATION_SEGMENT.match(text, pos)
++
++        if match is None:
++            return None
++
++        index = symbols.index(match.group(2))
++
++        if index <= last:
++            return None
++
++        if index in seen:
++            return None
++
++        seen.add(index)
++        last = index
++
++        try:
++            total += int(match.group(1)) * sizes[symbols[index]]
++        except ValueError:
++            return None
++
++        pos = match.end()
++
++    return total
++
++
++class Duration(ParamType[timedelta]):
++    """A click.ParamType named "duration" that converts a string such as 1h30m into a datetime.timedelta.
++
++    .. versionadded:: 8.6
++    """
++
++    name = 'duration'
++
++    def __init__(self, min: timedelta | None = None, max: timedelta | None = None) -> None:
++        self.min = min
++        self.max = max
++
++    def to_info_dict(self) -> ParamTypeInfoDict:
++        info_dict = super().to_info_dict()
++        info_dict.update(min=None if self.min is None else _duration_compact(self.min), max=None if self.max is None else _duration_compact(self.max))  # type: ignore[typeddict-item]
++        return info_dict
++
++    def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
++        return 'DURATION'
++
++    def convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> timedelta:
++        if isinstance(value, timedelta):
++            result = value
++        else:
++            if not isinstance(value, str):
++                self.fail(_('{value} is not a valid duration.').format(value=repr(value)), param, ctx)
++
++            seconds = _duration_parse(value)
++
++            if seconds is None:
++                self.fail(_('{value} is not a valid duration.').format(value=repr(value)), param, ctx)
++
++            if seconds > 86399999999999:
++                self.fail(_('{value} is not a valid duration.').format(value=repr(value)), param, ctx)
++
++            try:
++                result = timedelta(seconds=seconds)
++            except OverflowError:
++                self.fail(_('{value} is not a valid duration.').format(value=repr(value)), param, ctx)
++
++        if self.min is not None and result < self.min:
++            self.fail(_('{value} is shorter than the minimum {min}.').format(value=_duration_compact(result), min=_duration_compact(self.min)), param, ctx)
++        return result
++
++    def __repr__(self) -> str:
++        return 'Duration'
++
++
+ class _NumberParamTypeBase(
+     ParamType[_ValueT_co], t.Generic[_ValueT_contra, _ValueT_co]
+ ):

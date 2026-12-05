@@ -1,0 +1,45 @@
+# Research candidate zod-specs-r1-04 (llm-specs); counted = false. Do not edit: regenerate from the decision log.
+schema_version: repoforge-ir/1
+api:
+- {doc: Allowed values for the parameter., kind: new_parameter, name: choices, owner: Option, signature: 'Option(...,
+    choices=[''debug'', ''info''])', value_type: 'list[str]'}
+command:
+  params:
+  - api_args:
+      choices: [debug, info, warn, error]
+    decls: [--log-level]
+    kind: option
+    name: loglevel
+    type: string
+id: case-insensitive-choice
+kind: feature
+ops:
+- {id: l_cli, op: read_source, param: loglevel, source: cli}
+- after: [l_cli]
+  id: l_src
+  op: resolve_precedence
+  order: [cli]
+  param: loglevel
+- after: [l_src]
+  fn: {kind: lower}
+  id: l_low
+  op: transform
+  param: loglevel
+- after: [l_low]
+  id: l_val
+  on_error: l_err
+  op: validate
+  param: loglevel
+  predicate:
+    case_sensitive: false
+    kind: one_of
+    values: [debug, info, warn, error]
+- error_class: bad_parameter
+  fields: {choices: choices}
+  id: l_err
+  op: format_error
+  template: 'Invalid log level. Choose from: {choices}'
+summary: Restricts input to a specific set of values, ignoring case.
+title: Case-insensitive value restriction
+provenance: search
+repo: {adapter: zod, commit: b500a2ee95134f81d74da7911d7378dd2853d042, tag: ''}

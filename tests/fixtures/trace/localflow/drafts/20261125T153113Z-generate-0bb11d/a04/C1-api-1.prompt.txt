@@ -1,0 +1,78 @@
+[system]
+You write the exact public API of a planned change to a Python library.
+
+For every new or changed public name of <idea>, give one item:
+- name: the importable dotted path (see <api_facts> for where existing names live);
+- kind: function, method, class, parameter (a new parameter of an existing function/method) or attribute;
+- signature: one Python line, 'def name(...) -> T' or 'class Name(Base)'. For a new parameter, give the FULL new signature of the existing function, copied from <anchors> with the new parameter added (with its default);
+- summary: one short sentence.
+
+<example> shows the format for a different task.
+
+[user]
+<idea>
+{
+ "name": "format-parameter-row",
+ "title": "Add click.format_parameter_row",
+ "behaviour": "click.format_parameter_row(param, ctx, width, indent) returns a string with the parameter's metavar and wrapped help text.",
+ "new_names": [
+  "click.format_parameter_row"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/formatting.py::wrap_text"
+ ],
+ "rule_sketch": [
+  "R1: The function uses the metavar and help text returned by `param.get_help_record(ctx)`.",
+  "R2: Every line in the resulting string has a length no greater than `width`, including the metavar and indentation."
+ ],
+ "estimated_changed_lines": 12,
+ "tags": {
+  "task_type": "feature",
+  "area": "help-formatting",
+  "rule_kind": "state",
+  "api_surface": "new-function",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<anchors>
+### src/click/formatting.py::wrap_text
+```python
+def wrap_text(
+    text: str,
+    width: int = 78,
+    initial_indent: str = "",
+    subsequent_indent: str = "",
+    preserve_paragraphs: bool = False,
+) -> str:
+    """A helper function that intelligently wraps text.  By default, it
+    assumes that it operates on a single paragraph of text but if the
+    `preserve_paragraphs` parameter is provided it will intelligently
+    handle paragraphs (defined by two empty lines).
+
+    If paragraphs are handled, a paragraph can be prefixed with an empty
+    line containing the ``\\b`` character (``\\x08``) to indicate that
+    no rewrapping should happen in that block.
+
+    :param text: the text that should be rewrapped.
+    :param width: the maximum width for the text.
+    :param initial_indent: the initial indent that should be placed on the
+                           first line as a string.
+    :param subsequent_indent: the indent string that should be placed on
+                              each consecutive line.
+    :param preserve_paragraphs: if this flag is set then the wrapping will
+                                intelligently handle paragraphs.
+
+    .. versionchanged:: 8.4.0
+        Width is measured in visible characters. ANSI escape sequences in
+        ``text``, ``initial_indent``, or ``subsequent_indent`` no longer
+        count toward the width budget, so styled input wraps based on what
+        the user sees instead of raw byte length.
+    """
+    from ._textwrap import TextWrapper
+
+    text = text.expandtabs()
+    wrapper = TextWrapp
+…[trimmed for the fixture]

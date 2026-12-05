@@ -1,0 +1,147 @@
+[system]
+You design how tests call the code for ONE rule. Code fills in the values and writes the tests; you only write the pattern.
+
+Write one pattern for <rule>:
+- type 'call': setup (Python statements, may be empty) and expr, ONE Python expression that exercises the rule and evaluates to the result to check. Use {slot} placeholders for the inputs that vary between cases, and declare each slot in 'slots'. Assignments, `with` and loops go in setup. To check printed output, write to `io.StringIO()` in setup (`import io` there) and make expr return its value, e.g. `click.echo({text}, file=out) or out.getvalue()`. To check an object, make expr return plain data (a string, number, list or dict), e.g. `[x.value for x in ...]` or `str(...)`.
+- type 'cli' (only when the rule is about a command line): command (Python code that defines a command named `cli`, may contain {slot}s) and args (argv items, each a literal or '{slot}'); input_slot names the slot sent to stdin, if any.
+
+Use the package as `click.<name>` with names from <api_facts> or the new API in <api>. Never patch or mock the code under test: the tests must run the real code. <example> shows the format for a different task; <style_examples> show how this library's own tests look.
+
+[user]
+<idea>
+{
+ "name": "make-env-merge",
+ "title": "Add merge parameter to CliRunner.make_env",
+ "behaviour": "CliRunner.make_env(overrides, merge=False) returns only the overrides without the runner's base environment.",
+ "new_names": [
+  "click.testing.CliRunner.make_env(merge=)"
+ ],
+ "changed_names": [
+  "click.testing.CliRunner.make_env"
+ ],
+ "anchors": [
+  "src/click/testing.py::CliRunner.make_env"
+ ],
+ "rule_sketch": [
+  "R1: Calling make_env without the merge parameter must behave as before, merging self.env with overrides (compatibility)."
+ ],
+ "estimated_changed_lines": 8,
+ "tags": {
+  "task_type": "change",
+  "area": "testing",
+  "rule_kind": "compatibility",
+  "api_surface": "new-parameter",
+  "rule_count": 1
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.testing.CliRunner.make_env",
+  "kind": "method",
+  "signature": "def make_env(self, overrides: cabc.Mapping[str, str | None] | None = None, merge: bool = False) -> cabc.Mapping[str, str | None]",
+  "summary": "Returns the environment overrides for invoking a script, optionally without merging with the runner's base environment."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "compatibility",
+  "given": "a CliRunner instance with `env={'A': '1'}`",
+  "when": "calling `make_env({'A': '2', 'B': '3'})`",
+  "then": "returns `{'A': '2', 'B': '3'}`"
+ }
+]
+</rules>
+
+<rule>
+{
+ "id": "R1",
+ "kind": "compatibility",
+ "given": "a CliRunner instance with `env={'A': '1'}`",
+ "when": "calling `make_env({'A': '2', 'B': '3'})`",
+ "then": "returns `{'A': '2', 'B': '3'}`"
+}
+</rule>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.testing`: BytesIOCopy, CliRunner, EchoingStdin, ExceptionInfo, Result, StreamMixer, make_input_stream.
+NOT importable from `click` top level: BytesIOCopy (use click.testing.BytesIOCopy), CliRunner (use click.testing.CliRunner), EchoingStdin (use click.testing.EchoingStdin), ExceptionInfo (use click.testing.ExceptionInfo), Result (use click.testing.Result), StreamMixer (use click.testing.StreamMixer), make_input_stream (use click.testing.make_input_stream).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<style_examples>
+# from tests/test_testing.py
+def test_prompts():
+    @click.command()
+    @click.option("--foo", prompt=True)
+    def test(foo):
+        click.echo(f"foo={foo}")
+
+    runner = CliRunner()
+    result = runner.invoke(test, input="wau wau\n")
+    assert not result.exception
+    assert result.output == "Foo: wau wau\nfoo=wau wau\n"
+
+    @click.command()
+    @click.option("--foo", prompt=True, hide_input=True)
+    def test(foo):
+        click.echo(f"foo={foo}")
+
+    runner = CliRunner()
+    result = runner.invoke(test, input="wau wau\n")
+    assert not result.exception
+    assert result.output == "Foo: \nfoo=wau wau\n"
+
+# from tests/test_testing.py
+def test_catch_exceptions():
+    class CustomError(Exception):
+        pass
+
+    @click.command()
+    def cli():
+        raise CustomError(1)
+
+    runner = CliRunner()
+
+    result = runner.invoke(cli)
+    assert isinstance(result.exception, CustomError)
+    assert type(result.exc_info) is tuple
+    assert len(result.exc_info) == 3
+
+    with pytest.raises(CustomError):
+        runner.invoke(cli, catch_exceptions=False)
+
+    CustomError = SystemExit
+
+    result = runner.invoke(cli)
+    assert result.exit_code == 1
+</style_examples>
+
+<example>
+{
+ "pattern": {
+  "type": "call",
+  "setup": "t = click.Range(0, 10, step={step})",
+  "expr": "t.convert({value}, None, None)",
+  "slots": [
+   {
+    "name": "step",
+    "meaning": "the grid step"
+   },
+   {
+    "name": "value",
+    "meaning": "the text to convert"
+   }
+  ]
+ }
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

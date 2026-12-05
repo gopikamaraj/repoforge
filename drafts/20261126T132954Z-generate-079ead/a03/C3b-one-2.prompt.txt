@@ -1,0 +1,149 @@
+[system]
+Write ONE case of kind <kind> for <rule>, using <pattern>. <problem> says why it is needed: a case that already passed with the current code, a replacement for a case that had to be dropped, or a careless implementation that passes every existing case.
+
+The new case must differ from every case in <existing_cases> and must fail with the current code unless its kind is 'guard'. Same format as <example>: slots with a JSON value for every slot of <pattern>, and exactly one expected result that follows from the rule text alone.
+
+[user]
+<idea>
+{
+ "name": "choice-metavar-subcommand",
+ "title": "Use curly braces for Choice options in subcommands",
+ "behaviour": "Choice.get_metavar returns a string wrapped in curly braces {} instead of square brackets [] for options if the parameter is in a subcommand.",
+ "new_names": [],
+ "changed_names": [
+  "click.Choice.get_metavar"
+ ],
+ "anchors": [
+  "src/click/types.py::Choice.get_metavar"
+ ],
+ "rule_sketch": [
+  "If ctx.parent is not None, Choice.get_metavar returns a string wrapped in curly braces {} instead of square brackets [] for options."
+ ],
+ "estimated_changed_lines": 3,
+ "tags": {
+  "task_type": "change",
+  "area": "types",
+  "rule_kind": "cross-command",
+  "api_surface": "changed-behaviour",
+  "rule_count": 1
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.Choice.get_metavar",
+  "kind": "method",
+  "signature": "def get_metavar(self, param: Parameter, ctx: Context) -> str | None",
+  "summary": "Returns a metavar string using curly braces instead of square brackets if the parameter is within a subcommand."
+ }
+]
+</api>
+
+<rule>
+{
+ "id": "*",
+ "kind": "guard",
+ "given": "existing behaviour of click.Choice.get_metavar",
+ "when": "it is used WITHOUT the new feature (no new names, parameters or values)",
+ "then": "the result is exactly what the library returns today"
+}
+</rule>
+
+<pattern>
+{
+ "type": "call",
+ "setup": "import click\nchoice = click.Choice({choices})\nparam = click.Option([])\nparent_ctx = click.Context(click.Command())\nctx = click.Context(click.Command(), parent=parent_ctx)",
+ "expr": "choice.get_metavar(param, ctx)",
+ "command": null,
+ "args": null,
+ "input_slot": null,
+ "slots": [
+  {
+   "name": "choices",
+   "meaning": "the list of allowed choices for the Choice type"
+  }
+ ]
+}
+</pattern>
+
+<kind>
+guard
+</kind>
+
+<problem>
+this guard fails with the current code (TypeError: Could not determine name for option with declarations ()); a guard must describe what the library does today
+</problem>
+
+<existing_cases>
+[
+ {
+  "id": "G-guard-1",
+  "rule": "*",
+  "kind": "guard",
+  "visibility": "hidden",
+  "origin": "pin-repair",
+  "type": "call",
+  "setup": "import click\nchoice = click.Choice(['a', 'b', 'c'])\nparam = click.Option([])\nparent_ctx = click.Context(click.Command())\nctx = click.Context(click.Command(), parent=parent_ctx)",
+  "expr": "choice.get_metavar(param, ctx)",
+  "expect": {
+   "value": "'{a|b|c}'"
+  },
+  "why": "When ctx.parent is not None (the parameter is in a subcommand), the current behavior (which the guard must preserve) is to return the metavar wrapped in curly braces {a|b|c} instead of square brackets",
+  "slots": {
+   "choices": [
+    "a",
+    "b",
+    "c"
+   ]
+  }
+ },
+ {
+  "id": "G-guard-2",
+  "rule": "*",
+  "kind": "guard",
+  "visibility": "hidden",
+  "origin": "C3b-guards",
+  "type": "call",
+  "setup": "import click\nchoice = click.Choice(['single'])\nparam = click.Option([])\nparent_ctx = click.Context(click.Command())\nctx = click.Context(click.Command(), parent=parent_ctx)",
+  "expr": "choice.get_metavar(param, ctx)",
+  "expect": {
+   "value": "'[single]'"
+  },
+  "why": "When ctx.parent is None, even a single choice uses square brackets [single].",
+  "slots": {
+   "choices": [
+    "single"
+   ]
+  }
+ }
+]
+</existing_cases>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.types`: BOOL, BoolParamType, Choice, CompositeParamType, DateTime, DateTimeInfoDict, FLOAT, File, FileInfoDict, FloatParamType, FloatRange, FuncParamType, INT, IntParamType, IntRange, OptionHelpExtra, ParamType, ParamTypeInfoDict, Path, PathInfoDict, STRING, StringParamType, Tuple, TupleInfoDict, UNPROCESSED, UUID, UUIDParameterType, UnprocessedParamType, convert_type.
+NOT importable from `click` top level: BoolParamType (use click.types.BoolParamType), CompositeParamType (use click.types.CompositeParamType), DateTimeInfoDict (use click.types.DateTimeInfoDict), FileInfoDict (use click.types.FileInfoDict), FloatParamType (use click.types.FloatParamType), FuncParamType (use click.types.FuncParamType), IntParamType (use click.types.IntParamType), OptionHelpExtra (use click.types.OptionHelpExtra), ParamTypeInfoDict (use click.types.ParamTypeInfoDict), PathInfoDict (use click.types.PathInfoDict), StringParamType (use click.types.StringParamType), TupleInfoDict (use click.types.TupleInfoDict), UUIDParameterType (use click.types.UUIDParameterType), UnprocessedParamType (use click.types.UnprocessedParamType), convert_type (use click.types.convert_type).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "case": {
+  "kind": "invalid",
+  "slots": {
+   "step": 5,
+   "value": "7"
+  },
+  "expected": {
+   "kind": "raises",
+   "exception": "click.BadParameter",
+   "message_fragment": "not a multiple of 5"
+  },
+  "why": "a value off the grid is rejected"
+ }
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

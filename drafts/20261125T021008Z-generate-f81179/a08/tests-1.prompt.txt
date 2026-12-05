@@ -1,0 +1,115 @@
+[system]
+You write black-box pytest tests for a feature contract in a Python repository. You see only the contract,
+not any implementation. Write ONE complete test module.
+
+Requirements:
+- Import only pytest, the standard library and the package under test, and use only its PUBLIC API.
+- The new API does not exist yet when the tests are first run. Never import a NEW name at module level
+  ('from pkg import new_thing' makes the whole module fail to import); write 'import pkg' and use
+  pkg.new_thing inside each test, so each test fails on its own.
+- Copy the `rule` function from <harness> into the module after the imports (do not import it from
+  anywhere; there is no harness module), then decorate EVERY test with
+  @rule("<rule id>", "<case kind>") (one or more), using the rule ids and kinds from <required_cases>.
+  Every required (rule, kind) pair must be covered by at least one test. Guard tests use @rule("*", "guard")
+  and check existing behaviour that must NOT change; they must pass before and after the change.
+- Each test asserts exact values or exact messages from the contract. No test may pass when the feature is
+  missing, except guard tests.
+- Guard tests may only rely on existing behaviour you can be sure of from <public_api> (signatures and
+  docstrings at the current version). Keep them simple: the existing API called WITHOUT the new feature
+  behaves as before. If you are not sure what the current output is, compare two calls instead of
+  hard-coding an exact string.
+- Prefer many small tests (10-25) with descriptive names. Plain functions only, no classes.
+- Deterministic: no network, no sleeping, no randomness, no files outside tmp_path.
+- If a CLI is involved, use the package's own test runner.
+- Only assert what the contract states. If the contract does not fix a detail, do not test it.
+
+Notes for this repository:
+- Drive commands with click.testing.CliRunner().invoke(cli, [args]).
+- A command's return value is NOT printed; a command must call click.echo(...) to produce output.
+- With CliRunner, a click.ClickException (or subclass) sets exit_code 1 (UsageError/BadParameter: 2) and its message appears in result.output; any other exception is caught and stored in result.exception with exit_code 1, and its message is NOT in result.output.
+- Prefer calling public functions and methods directly where the contract allows it.
+
+[user]
+<contract>
+{
+ "title": "Include parent command options in shell completion for subcommands",
+ "task_type": "change",
+ "instruction": "# Include parent command options in shell completion for subcommands\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\nIn multi-command CLIs, global options such as `--verbose`, `--config`, or `--debug` are typically defined on root or parent groups. By default, Click only offers completions for options defined on the active innermost command, omitting parent options when the user tabs inside a subcommand. Adding `include_parent_options=True` enables `ShellComplete` to walk up the context hierarchy and append matching ancestor options without duplicating flags already declared on the child command.\n\n```python\nfrom click.shell_completion import ShellComplete\n\n# Enable parent options completion for subcommands\ncomp = ShellComplete(cli, ctx_args={}, prog_name=\"mycli\", complete_var=\"_MYCLI_COMPLETE\", include_parent_options=True)\nitems = comp.get_completions([\"group\", \"run\"], \"--\")\n# items contains run's options followed by group and root options\n```\n\n## Public API\n\n```python\n# src/click/shell_completion.py\n\nclass ShellComplete:\n    include_parent_options: bool\n\n    def __init__(\n        self,\n        cli: Command,\n        ctx_args: cabc.MutableMapping[str, t.Any],\n        prog_name: str,\n        complete_var: str,\n        include_parent_options: bool = False,\n    ) -> None: ...\n\n    def get_completions(self, args: list[str], incomplete: str) -> list[CompletionItem[str]]: ...\n```\n\n## Rules\n\n- **R1.** When a ShellComplete instance is initialized with include_parent_options=True, calling get_completions(args, incomplete) for a command nested under parent Group or MultiCommand contexts must return the command's own CompletionItem results followed by CompletionItem results for every Option defined on each ancestor context from the immediate parent up to the root command whose option flags match incomplete; any ancestor option whose value is already present among earlier collected completion items must be omitted, and non-option parameters (arguments or subcommands) of ancestor commands must not be included.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "cross-command",
+   "text": "When a ShellComplete instance is initialized with include_parent_options=True, calling get_completions(args, incomplete) for a command nested under parent Group or MultiCommand contexts must return the command's own CompletionItem results followed by CompletionItem results for every Option defined on each ancestor context from the immediate parent up to the root command whose option flags match incomplete; any ancestor option whose value is already present among earlier collected completion items must be omitted, and non-option parameters (arguments or subcommands) of ancestor commands must not be included."
+  }
+ ],
+ "api_sketch": "```python\n# src/click/shell_completion.py\n\nclass ShellComplete:\n    include_parent_options: bool\n\n    def __init__(\n        self,\n        cli: Command,\n        ctx_args: cabc.MutableMapping[str, t.Any],\n        prog_name: str,\n        complete_var: str,\n        include_parent_options: bool = False,\n    ) -> None: ...\n\n    def get_completions(self, args: list[str], incomplete: str) -> list[CompletionItem[str]]: ...\n```"
+}
+</contract>
+
+<required_cases>
+[
+ {
+  "rule": "R1",
+  "kind": "normal"
+ },
+ {
+  "rule": "R1",
+  "kind": "boundary"
+ },
+ {
+  "rule": "*",
+  "kind": "guard"
+ }
+]
+</required_cases>
+
+<public_api>
+Area `shell-completion`: files ['src/click/shell_completion.py']
+
+## module click.shell_completion (src/click/shell_completion.py)
+class CompletionItem(t.Generic[_ValueT_co]): Represents a completion value and metadata about the value. The default metadata is ``type`` to indicate special shell handling, and ``help`` if a shell supports showing a help string next to the value.
+    def __init__(self, value: _ValueT_co, type: str='plain', help: str | None=None, **kwargs: t.Any) -> None
+class ShellComplete: Base class for providing shell completion support. A subclass for a given shell will override attributes and methods to implement the completion instructions (``source`` and ``complete``).
+    def __init__(self, cli: Command, ctx_args: cabc.MutableMapping[str, t.Any], prog_name: str, complete_var: str) -> None
+    def func_name(self) -> str  # The name of the shell function defined by the completion script.
+    def source_vars(self) -> _SourceVarsDict  # Vars for formatting :attr:`source_template`.
+    def source(self) -> str  # Produce the shell script that defines the completion function. By default this ``%``-style formats :
+    def get_completion_args(self) -> tuple[list[str], str]  # Use the env vars defined by the shell script to return a tuple of ``args, incomplete``. This must be
+    def get_completions(self, args: list[str], incomplete: str) -> list[CompletionItem[str]]  # Determine the context and last complete command or parameter from the complete args. Call that objec
+    def format_completion(self, item: CompletionItem[str]) -> str  # Format a completion item into the form recognized by the shell script. This must be implemented by s
+    def complete(self) -> str  # Produce the completion data to send back to the shell.
+class BashComplete(ShellComplete): Shell completion for Bash.
+    def source(self) -> str
+    def get_completion_args(self) -> tuple[list[str], str]
+    def format_completion(self, item: CompletionItem[t.Any]) -> str
+class ZshComplete(ShellComplete): Shell completion for Zsh.
+    def get_completion_args(self) -> tuple[list[str], str]
+    def format_completion(self, item: CompletionItem[str]) -> str
+class FishComplete(ShellComplete): Shell completion for Fish.
+    def get_completion_args(self) -> tuple[list[str], str]
+    def format_completion(self, item: CompletionItem[str]) -> str  # .. versionchanged:: 8.4.2     Escape newlines and replace tabs with spaces in the help text to     f
+class PowerShellComplete(ShellComplete): Shell completion for PowerShell (Windows PowerShell 5.1+ and pwsh 7+).
+    def get_completion_args(self) -> tuple[list[str], str]
+    def format_completion(self, item: CompletionItem[str]) -> str
+def shell_complete(cli: Command, ctx_args: cabc.MutableMapping[str, t.Any], prog_name: str, complete_var: str, instruction: str) -> t.Literal[0, 1]  # Perform shell completion for the given CLI program.
+def add_completion_class(cls: type[_ShellCompleteT], name: str | None=None) -> type[_ShellCompleteT]  # Register a :class:`ShellComplete` subclass under the given name. The name will be provided by the co
+def get_completion_class(shell: str) -> type[ShellComplete] | None  # Look up a registered :class:`ShellComplete` subclass by the name provided by the completion instruct
+def split_arg_string(string: str) -> list[str]  # Split an argument string as with :func:`shlex.split`, but don't fail if the string is incomplete. Ig
+
+Existing test files covering these modules: ['tests/test_deprecations.py', 'tests/test_parser.py', 'tests/test_shell_completion.py']
+Names exported by the package: Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text
+</public_api>
+
+<harness>
+def rule(rule_id, kind):
+    """RepoForge coverage tag: the contract rule and case kind this test pins (checked statically)."""
+
+    def tag(fn):
+        fn.repoforge_rules = getattr(fn, "repoforge_rules", ()) + ((rule_id, kind),)
+        return fn
+
+    return tag
+
+</harness>
+
+Answer with one JSON object matching the response schema. No prose outside it.

@@ -1,0 +1,79 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..46bb525 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2390,7 +2390,9 @@ class Parameter(ABC):
+             label = _format_deprecated_label(deprecated)
+             help = f"{help} {label}" if help else label
+ 
+-        self.help = help
++                self.min_values = min_values
++
++self.help = help
+ 
+         if __debug__:
+             if self.type.is_composite and nargs != self.type.arity:
+@@ -2697,6 +2699,19 @@ class Parameter(ABC):
+                         }
+                     )
+ 
++    def _check_min_values(self, ctx: Context, value: t.Any) -> None:
++        """Check if the parameter received at least min_values values."""
++        if self.min_values is not None and value is not UNSET:
++            # For nargs=-1, value should be a tuple
++            if isinstance(value, (tuple, list)):
++                count = len(value)
++                if count < self.min_values:
++                    raise BadParameter(
++                        f"needs at least {self.min_values} values, got {count}.",
++                        ctx=ctx,
++                        param=self,
++                    )
++
+         return value
+ 
+     def resolve_envvar_value(self, ctx: Context) -> str | None:
+@@ -3714,21 +3729,8 @@ class Argument(Parameter):
+         self,
+         param_decls: cabc.Sequence[str],
+         required: bool | None = None,
+-        help: str | None = None,
+-        **attrs: t.Any,
+-    ) -> None:
+-        # Auto-detect the requirement status of the argument if not explicitly set.
+-        if required is None:
+-            # The argument gets automatically required if it has no explicit default
+-            # value set and is setup to match at least one value.
+-            if attrs.get("default", UNSET) is UNSET:
+-                required = attrs.get("nargs", 1) > 0
+-            # If the argument has a default value, it is not required.
+-            else:
+-                required = False
+-
+-        if "multiple" in attrs:
+-            raise TypeError("__init__() got an unexpected keyword argument 'multiple'.")
++                min_values: int | None = None,
++        )\*\*attrs got an unexpected keyword argument 'multiple'.")
+ 
+         super().__init__(param_decls, required=required, help=help, **attrs)
+ 
+@@ -3806,7 +3808,18 @@ def __getattr__(name: str) -> object:
+ 
+     if name == "BaseCommand":
+         warnings.warn(
+-            "'BaseCommand' is deprecated and will be removed in Click 9.0. Use"
++            "'BaseCommand' is deprecated and will be removed in Clic    def process_value(self, ctx: Context, value: t.Any) -> t.Any:
++        """Process the value of this argument with min_values validation."""
++        # Call parent's process_value first
++        result = super().process_value(ctx, value)
++
++        # Check min_values if nargs=-1 (variable number of arguments)
++        if self.nargs == -1 and result is not UNSET:
++            self._check_min_values(ctx, result)
++
++        return result
++
++k 9.0. Use"
+             " 'Command' instead.",
+             DeprecationWarning,
+             stacklevel=2,

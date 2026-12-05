@@ -1,0 +1,82 @@
+{
+  "allowed_inputs": [
+    "anchor_source",
+    "api",
+    "api_facts",
+    "error",
+    "feedback",
+    "public_cases",
+    "rules"
+  ],
+  "attempt_id": "a09",
+  "backend": "ollama",
+  "candidate": 1,
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "anchor_source": "529c9653e91b3c20346583264168bc5e4d5daa24a80d28d794f697ac827bd0af",
+    "api": "35ebded2a2df3257aeaa695d747cf3328921377a96be64d804e3c392102769a0",
+    "api_facts": "16eba9f5786314a331d0b95c741eb27db9a077194813f4e466407ce84bb679f2",
+    "error": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "feedback": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "public_cases": "795051858ae5ee0b5024f99d45967d7bbf9ad8dec5b84faa8b839e3e842fa7fd",
+    "rules": "1c7b9cf03082318cf3705fd14f1bf93c1f6eb89e7a001819ecdc51eecbb624c8"
+  },
+  "meta": {
+    "chunks": 1014,
+    "context": {
+      "estimated_prompt_tokens": 3511,
+      "num_ctx": 65536,
+      "output_tokens": 1014,
+      "prompt_chars": 10531,
+      "prompt_tokens": 2877,
+      "used_fraction": 0.0594
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 2963254000,
+    "first_token_s": 0.437,
+    "load_duration_ns": 5361800,
+    "max_gap_between_chunks_s": 0.437,
+    "server": "primary",
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 3071843100
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 2,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 6,
+    "stream": true,
+    "temperature": 0.7,
+    "think": false
+  },
+  "output_schema_sha256": "5a7a3acee5612f001c72ae736b6f1c30863f2ecabc5918f027aa167d66fe70e6",
+  "paid": false,
+  "prompt_file": "D-reference-2.prompt.txt",
+  "prompt_sha256": "6908ac0c6a981052cc039d9a0da460e992217e486ad3290921f69585fb13b99a",
+  "raw_response": "{\"edits\": [{\"path\": \"src/click/decorators.py\", \"op\": \"replace_symbol\", \"symbol\": \"command\", \"new\": \"def command(\\n    name: str | _AnyCallable | None = None,\\n    cls: type[CmdType] | None = None,\\n    help_prefix: str | None = None,\\n    **attrs: t.Any,\\n) -> Command | t.Callable[[_AnyCallable], Command | CmdType]:\\n    r\\\"\\\"\\\"Creates a new :class:`Command` and uses the decorated function as\\n    callback.  This will also automatically attach all decorated\\n    :func:`option`\\\\s and :func:`argument`\\\\s as parameters to the command.\\n\\n    The name of the command defaults to the name of the function, converted to\\n    lowercase, with underscores ``_`` replaced by dashes ``-``, and the suffixes\\n    ``_command``, ``_cmd``, ``_group``, and ``_grp`` are removed. For example,\\n    ``init_data_command`` becomes ``init-data``.\\n\\n    All keyword arguments are forwarded to the underlying command class.\\n    For the ``params`` argument, any decorated params are appended to\\n    the end of the list.\\n\\n    Once decorated the function turns into a :class:`Command` instance\\n    that can be invoked as a command line utility or be attached to a\\n    command :class:`Group`.\\n\\n    :param name: The name of the command. Defaults to modifying the function's\\n        name as described above.\\n    :param cls: The command class to create. Defaults to :class:`Command`.\\n    :param help_prefix: a string to prepend to the command's help text.\\n\\n    .. versionchanged:: 8.2\\n        The suffixes ``_command``, ``_cmd``, ``_group``, and ``_grp`` are\\n        removed when generating the name.\\n\\n    .. versionchanged:: 8.1\\n        This decorator can be applied without parentheses.\\n\\n    .. versionchanged:: 8.1\\n        The ``params`` argument can be used. Decorated params are\\n        appended to the end of the list.\\n    \\\"\\\"\\\"\\n\\n    func: t.Callable[[_AnyCallable], t.Any] | None = None\\n\\n    if callable(name):\\n        func = name\\n        name = None\\n        assert cls is None, \\\"Use 'command(cls=cls)(callable)' to specify a class.\\\"\\n        assert not attrs, \\\"Use 'command(**kwargs)(callable)' to provide arguments.\\\"\\n\\n    if cls is None:\\n        cls = t.cast(\\\"type[CmdType]\\\", Command)\\n\\n    def decorator(f: _AnyCallable) -> CmdType:\\n        if isinstance(f, Command):\\n            raise TypeError(\\\"Attempted to convert a callback into a command twice.\\\")\\n\\n        attr_params = attrs.pop(\\\"params\\\", None)\\n        params = attr_params if attr_params is not None else []\\n\\n        try:\\n            decorator_params = f.__click_params__  # type: ignore\\n        except AttributeError:\\n            pass\\n        else:\\n            del f.__click_params__  # type: ignore\\n            params.extend(reversed(decorator_params))\\n\\n        if attrs.get(\\\"help\\\") is None:\\n            attrs[\\\"help\\\"] = f.__doc__\\n\\n        if t.TYPE_CHECKING:\\n            assert cls is not None\\n            assert not callable(name)\\n\\n        if name is not None:\\n            cmd_name = name\\n        else:\\n            cmd_name = f.__name__.lower().replace(\\\"_\\\", \\\"-\\\")\\n            cmd_left, sep, suffix = cmd_name.rpartition(\\\"-\\\")\\n\\n            if sep and suffix in {\\\"command\\\", \\\"cmd\\\", \\\"group\\\", \\\"grp\\\"}:\\n                cmd_name = cmd_left\\n\\n        cmd = cls(name=cmd_name, callback=f, params=params, **attrs)\\n        cmd.__doc__ = f.__doc__\\n        if help_prefix is not None:\\n            cmd.help_prefix = help_prefix\\n        return cmd\\n\\n    if func is not None:\\n        return decorator(func)\\n\\n    return decorator\"}]}",
+  "role": "D-reference",
+  "run_id": "20261126T132954Z-generate-079ead",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 3.484,
+  "seed": 5,
+  "started_at": "2026-11-26T15:58:34.016176+00:00",
+  "status": "ok",
+  "temperature": 0.7,
+  "timeout_s": 600.0,
+  "tokens_in": 2877,
+  "tokens_out": 1014,
+  "try": 1
+}

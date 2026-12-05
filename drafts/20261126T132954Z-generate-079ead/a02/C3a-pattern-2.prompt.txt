@@ -1,0 +1,127 @@
+[system]
+You design how tests call the code for ONE rule. Code fills in the values and writes the tests; you only write the pattern.
+
+Write one pattern for <rule>:
+- type 'call': setup (Python statements, may be empty) and expr, ONE Python expression that exercises the rule and evaluates to the result to check. Use {slot} placeholders for the inputs that vary between cases, and declare each slot in 'slots'. Assignments, `with` and loops go in setup. To check printed output, write to `io.StringIO()` in setup (`import io` there) and make expr return its value, e.g. `click.echo({text}, file=out) or out.getvalue()`. To check an object, make expr return plain data (a string, number, list or dict), e.g. `[x.value for x in ...]` or `str(...)`.
+- type 'cli' (only when the rule is about a command line): command (Python code that defines a command named `cli`, may contain {slot}s) and args (argv items, each a literal or '{slot}'); input_slot names the slot sent to stdin, if any.
+
+Use the package as `click.<name>` with names from <api_facts> or the new API in <api>. Never patch or mock the code under test: the tests must run the real code. <example> shows the format for a different task; <style_examples> show how this library's own tests look.
+
+[user]
+<idea>
+{
+ "name": "parse-shell-instruction",
+ "title": "Add parse_shell_instruction to click.shell_completion",
+ "behaviour": "click.shell_completion.parse_shell_instruction(instruction) parses strings like 'bash_source' into ('bash', 'source')",
+ "new_names": [
+  "click.shell_completion.parse_shell_instruction"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/shell_completion.py::shell_complete"
+ ],
+ "rule_sketch": [
+  "The function must split the input string at the first underscore into a (shell, action) tuple.",
+  "It must raise ValueError if the input string lacks an underscore or if either the shell or action part is empty."
+ ],
+ "estimated_changed_lines": 10,
+ "tags": {
+  "task_type": "feature",
+  "area": "shell-completion",
+  "rule_kind": "parsing",
+  "api_surface": "new-function",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.shell_completion.parse_shell_instruction",
+  "kind": "function",
+  "signature": "def parse_shell_instruction(instruction: str) -> tuple[str, str]",
+  "summary": "Parses a shell instruction string into a (shell, action) tuple."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "parsing",
+  "given": "instruction=\"bash_source\"",
+  "when": "click.shell_completion.parse_shell_instruction(\"bash_source\")",
+  "then": "returns `('bash', 'source')`"
+ },
+ {
+  "id": "R2",
+  "kind": "error-format",
+  "given": "instruction=\"bash\"",
+  "when": "click.shell_completion.parse_shell_instruction(\"bash\")",
+  "then": "raises ValueError with a message containing 'underscore'"
+ }
+]
+</rules>
+
+<rule>
+{
+ "id": "R1",
+ "kind": "parsing",
+ "given": "instruction=\"bash_source\"",
+ "when": "click.shell_completion.parse_shell_instruction(\"bash_source\")",
+ "then": "returns `('bash', 'source')`"
+}
+</rule>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.shell_completion`: BashComplete, CompletionItem, FishComplete, PowerShellComplete, ShellComplete, ZshComplete, add_completion_class, get_completion_class, shell_complete, split_arg_string.
+NOT importable from `click` top level: BashComplete (use click.shell_completion.BashComplete), CompletionItem (use click.shell_completion.CompletionItem), FishComplete (use click.shell_completion.FishComplete), PowerShellComplete (use click.shell_completion.PowerShellComplete), ShellComplete (use click.shell_completion.ShellComplete), ZshComplete (use click.shell_completion.ZshComplete), add_completion_class (use click.shell_completion.add_completion_class), get_completion_class (use click.shell_completion.get_completion_class), shell_complete (use click.shell_completion.shell_complete), split_arg_string (use click.shell_completion.split_arg_string).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<style_examples>
+# from tests/test_shell_completion.py
+def test_completion_item_data():
+    c = CompletionItem("test", a=1)
+    assert c.a == 1
+    assert c.b is None
+
+# from tests/test_shell_completion.py
+def test_source_uses_lf_line_endings(monkeypatch):
+    stdout = io.BytesIO()
+    stream = io.TextIOWrapper(stdout, encoding="utf-8", newline="\r\n")
+    monkeypatch.setattr("click.utils._default_text_stdout", lambda: stream)
+
+    cli = Group("cli", commands=[Command("a"), Command("b")])
+    assert shell_complete(cli, {}, "cli", "_CLI_COMPLETE", "zsh_source") == 0
+
+    stream.flush()
+    output = stdout.getvalue()
+    assert b"\r\n" not in output
+    assert b"\n" in output
+</style_examples>
+
+<example>
+{
+ "pattern": {
+  "type": "call",
+  "setup": "t = click.Range(0, 10, step={step})",
+  "expr": "t.convert({value}, None, None)",
+  "slots": [
+   {
+    "name": "step",
+    "meaning": "the grid step"
+   },
+   {
+    "name": "value",
+    "meaning": "the text to convert"
+   }
+  ]
+ }
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

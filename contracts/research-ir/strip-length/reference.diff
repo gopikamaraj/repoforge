@@ -1,0 +1,40 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..a257f8a 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2999,6 +2999,8 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        strip_whitespace: bool = False,
++        min_length: int | None = None,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3009,6 +3011,8 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        self.strip_whitespace = strip_whitespace
++        self.min_length = min_length
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+@@ -3683,6 +3687,8 @@ class Option(Parameter):
+     def process_value(self, ctx: Context, value: t.Any) -> t.Any:
+         # process_value has to be overridden on Options in order to capture
+         # `value == UNSET` cases before `type_cast_value()` gets called.
++        if self.strip_whitespace and isinstance(value, str):
++            value = value.strip()
+         if self.is_flag and not self.required and self.is_bool_flag and value is UNSET:
+             value = False
+ 
+@@ -3692,6 +3698,8 @@ class Option(Parameter):
+             return value
+ 
+         # in the normal case, rely on Parameter.process_value
++        if self.min_length is not None and value is not None and len(value) < self.min_length:
++            raise BadParameter("'{value}' is shorter than {limit} characters.".format(value=value, limit=self.min_length), ctx=ctx, param=self)
+         return super().process_value(ctx, value)
+ 
+ 

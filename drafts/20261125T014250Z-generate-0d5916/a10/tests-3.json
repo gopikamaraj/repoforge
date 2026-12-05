@@ -1,0 +1,66 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "feedback",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a10",
+  "backend": "ollama",
+  "chain": [
+    "ollama",
+    "gemini"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "4dfb97e3db4759d399ddbc567dc7dda975eebc34f0ba93f6cfad8f930cc88b10",
+    "feedback": "3b78ba236e8d50e5f501ecfc07af2e964049f2f8ff88ff6202271e523ec4c533",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "d76ea8a093c2733130d0f69bd7434f31a146a1a909ddcfdc51ec40c8acf423ab"
+  },
+  "meta": {
+    "chunks": 1962,
+    "done_reason": "stop",
+    "eval_duration_ns": 5971014000,
+    "first_token_s": 0.89,
+    "load_duration_ns": 6311800,
+    "max_gap_between_chunks_s": 0.89,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 6334353300
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 3,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 1,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-3.prompt.txt",
+  "prompt_sha256": "d799cfc959152016f0d5ba1ddd3df74542bdf256a1fce68b3fe7960e6ed2a28d",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_choice_case_sensitive_true_preserves_original_case():\\n    \\\"\\\"\\\"Guard: When case_sensitive=True, the error message must preserve original case.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"--choice\\\", type=click.Choice(['a', 'b'], case_sensitive=True))\\n    def cmd(choice):\\n        click.echo(choice)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd, ['--choice', 'C'])\\n    assert result.exit_code == 2\\n    # In current click, the error message contains the original 'C'\\n    assert \\\"'C' is not one of 'a', 'b'\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_r1_invalid_choice_lowercase_error():\\n    \\\"\\\"\\\"R1: Invalid uppercase input should be lowercased in error message when case_sensitive=False.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"--choice\\\", type=click.Choice(['a', 'b'], case_sensitive=False))\\n    def cmd(choice):\\n        click.echo(choice)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd, ['--choice', 'A_INVALID'])\\n    assert result.exit_code == 2\\n    assert \\\"'a_invalid' is not one of 'a', 'b'\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_r1_empty_string_invalid_choice():\\n    \\\"\\\"\\\"R1: Boundary case with empty string or whitespace.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"--choice\\\", type=click.Choice(['a', 'b'], case_sensitive=False))\\n    def cmd(choice):\\n        click.echo(choice)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd, ['--choice', ' '])\\n    assert result.exit_code == 2\\n    assert \\\"' ' is not one of 'a', 'b'\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_r1_numeric_string_input():\\n    \\\"\\\"\\\"R1: Interaction with numeric-looking strings.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"--choice\\\", type=click.Choice(['1', '2'], case_sensitive=False))\\n    def cmd(choice):\\n        click.echo(choice)\\n\\n    runner = CliRunner()\\n    # Input '3' is already lowercase-equivalent, but we check the logic\\n    result = runner.invoke(cmd, ['--choice', '3'])\\n    assert result.exit_code == 2\\n    assert \\\"'3' is not one of '1', '2'\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_r2_subcommand_invoke_lowercase_error():\\n    \\\"\\\"\\\"R2: Subcommand invoked via ctx.invoke should respect lowercase error rule.\\\"\\\"\\\"\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    @cli.command()\\n    @click.option(\\\"--choice\\\", type=click.Choice(['a', 'b'], case_sensitive=False))\\n    def sub(choice):\\n        click.echo(choice)\\n\\n    @cli.command()\\n    @click.pass_context\\n    def parent(ctx):\\n        # Simulate ctx.invoke\\n        ctx.invoke(sub, choice='A_INVALID')\\n\\n    # Note: ctx.invoke is used inside the command. \\n    # To test the error message produced by the sub-command's parameter validation,\\n    # we need to trigger the validation. \\n    # If we call parent, and parent calls sub via ctx.invoke, \\n    # the validation happens during the call.\\n    \\n    runner = CliRunner()\\n    # We trigger the parent, which invokes sub. \\n    # Since 'A_INVALID' is passed as a parameter to sub via invoke, \\n    # the Choice type in sub will validate it.\\n    result = runner.invoke(cli, ['parent'])\\n    # The error message from BadParameter in ctx.invoke usually bubbles up.\\n    assert result.exit_code == 1\\n    # We check if the error message contains the lowercased version\\n    assert \\\"'a_invalid' is not one of 'a', 'b'\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_r2_subcommand_nested_invoke_error():\\n    \\\"\\\"\\\"R2: Deeply nested subcommand invocation.\\\"\\\"\\\"\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    @cli.command()\\n    @click.pass_context\\n    def level1(ctx):\\n        ctx.invoke(level2)\\n\\n    @cli.command()\\n    @click.pass_context\\n    def level2(ctx):\\n        ctx.invoke(level3)\\n\\n    @cli.command()\\n    @click.option(\\\"--choice\\\", type=click.Choice(['a', 'b'], case_sensitive=False))\\n    def level3(choice):\\n        click.echo(choice)\\n\\n    runner = CliRunner()\\n    # We want to pass 'Z' to level3 via the chain\\n    # This is tricky with ctx.invoke because we need to pass args through the chain.\\n    # Let's redefine the chain to pass the value.\\n    \\n    @cli.command()\\n    @click.pass_context\\n    def chain(ctx):\\n        ctx.invoke(level1, val='Z')\\n\\n    @cli.command()\\n    @click.pass_context\\n    def level1_v2(ctx, val):\\n        ctx.invoke(level2, val=val)\\n\\n    @cli.command()\\n    @click.pass_context\\n    def level2_v2(ctx, val):\\n        ctx.invoke(level3, choice=val)\\n\\n    @cli.command()\\n    @click.option(\\\"--choice\\\", type=click.Choice(['a', 'b'], case_sensitive=False))\\n    def level3_v2(choice):\\n        click.echo(choice)\\n\\n    @cli.command()\\n    @click.pass_context\\n    def start(ctx):\\n        ctx.invoke(level1_v2, val='Z')\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cli, ['start'])\\n    assert result.exit_code == 1\\n    assert \\\"'z' is not one of 'a', 'b'\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_r2_subcommand_with_multiple_options():\\n    \\\"\\\"\\\"R2: Subcommand with multiple options and case-insensitive choice.\\\"\\\"\\\"\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    @cli.command()\\n    @click.option(\\\"--opt1\\\", default='a')\\n    @click.option(\\\"--choice\\\", type=click.Choice(['a', 'b'], case_sensitive=False))\\n    def sub(opt1, choice):\\n        click.echo(f\\\"{opt1},{choice}\\\")\\n\\n    @cli.command()\\n    @click.pass_context\\n    def parent(ctx):\\n        ctx.invoke(sub, opt1='b', choice='B_INVALID')\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cli, ['parent'])\\n    assert result.exit_code == 1\\n    assert \\\"'b_invalid' is not one of 'a', 'b'\\\" in result.output\"\n}",
+  "role": "tests",
+  "run_id": "20261125T014250Z-generate-0d5916",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 6.828,
+  "seed": 1,
+  "started_at": "2026-11-25T01:59:34.989737+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 2891,
+  "tokens_out": 1962,
+  "try": 1
+}

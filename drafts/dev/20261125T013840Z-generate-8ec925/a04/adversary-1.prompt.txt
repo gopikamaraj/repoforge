@@ -1,0 +1,96 @@
+[system]
+You write plausible WRONG implementations of a feature contract, to prove that its tests catch real
+mistakes. You see the contract and a correct reference patch. Write exactly 3 wrong patches.
+
+Requirements:
+- Each wrong patch violates EXACTLY ONE named rule (breaks_rule) in a subtle, realistic way that a careless
+  engineer could make (an off-by-one, a wrong precedence, a missing case, a slightly different message).
+  Everything else must still behave like the reference.
+- The 3 patches should break different rules where the contract has more than one rule.
+- Each patch is a list of edits applied ON TOP OF the reference patch (same edit operations as an
+  implementer: replace_symbol, insert_after_symbol, replace_text, create_file).
+- The code must still import and run; do not break unrelated behaviour.
+
+[user]
+<contract>
+{
+ "title": "Add argument parsing mode to CliRunner.invoke",
+ "task_type": "feature",
+ "instruction": "# Add argument parsing mode to CliRunner.invoke\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the feature below in click's source code (`/app/src/click`).\n\n## Goal\n\nImplement a new capability in `CliRunner.invoke` to control how the `args` argument is processed before being passed to the command, specifically allowing for a mode that treats the entire string as a single argument (useful for testing commands that take a single string argument containing spaces).\n\n## Public API\n\nclick.testing.CliRunner.invoke(cli, args=None, input=None, env=None, catch_exceptions=True, color=False, parsing_mode='shell', **extra)\n\n## Rules\n\n- **R1.** If `parsing_mode` is set to 'shell', the `args` string is parsed using standard shell-like rules (e.g., handling quotes). If `parsing_mode` is set to 'literal', the `args` string is treated as a single, undivided argument, regardless of spaces or quotes within it.\n- **R2.** If `parsing_mode` is provided with a value other than 'shell' or 'literal', `CliRunner.invoke` must raise a `ValueError` with the exact message 'invalid parsing_mode: must be one of shell, literal'.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "parsing",
+   "text": "If `parsing_mode` is set to 'shell', the `args` string is parsed using standard shell-like rules (e.g., handling quotes). If `parsing_mode` is set to 'literal', the `args` string is treated as a single, undivided argument, regardless of spaces or quotes within it."
+  },
+  {
+   "id": "R2",
+   "kind": "error-format",
+   "text": "If `parsing_mode` is provided with a value other than 'shell' or 'literal', `CliRunner.invoke` must raise a `ValueError` with the exact message 'invalid parsing_mode: must be one of shell, literal'."
+  }
+ ],
+ "api_sketch": "click.testing.CliRunner.invoke(cli, args=None, input=None, env=None, catch_exceptions=True, color=False, parsing_mode='shell', **extra)"
+}
+</contract>
+
+<reference_patch>
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..f029f09 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -600,6 +600,7 @@ class CliRunner:
+         env: cabc.Mapping[str, str | None] | None = None,
+         catch_exceptions: bool | None = None,
+         color: bool = False,
++        parsing_mode: t.Literal['shell', 'literal'] = 'shell',
+         **extra: t.Any,
+     ) -> Result:
+         """Invokes a command in an isolated environment.  The arguments are
+@@ -622,6 +623,10 @@ class CliRunner:
+         :param extra: the keyword arguments to pass to :meth:`main`.
+         :param color: whether the output should contain color codes. The
+                       application can still override this explicitly.
++        :param parsing_mode: how the `args` string should be parsed.
++                             If 'shell', it uses `shlex.split`.
++                             If 'literal', it treats the string as a single
++                             argument.
+ 
+         .. versionadded:: 8.2
+             The result object has the ``output_bytes`` attribute with
+@@ -632,8 +637,8 @@ class CliRunner:
+             The result object always returns the ``stderr_bytes`` stream.
+ 
+         .. versionchanged:: 8.0
+-            The result object has the ``return_value`` attribute with
+-            the value returned from the invoked command.
++            The result object has the ``return_value`` attribute with the
++            value returned from the invoked command.
+ 
+         .. versionchanged:: 4.0
+             Added the ``color`` parameter.
+@@ -649,6 +654,9 @@ class CliRunner:
+         if catch_exceptions is None:
+             catch_exceptions = self.catch_exceptions
+ 
++        if parsing_mode not in ('shell', 'literal'):
++            raise ValueError('invalid parsing_mode: must be one of shell, literal')
++
+         # Set up fd capture before isolation replaces sys.stdout and sys.stderr.
+         cap_out: _FDCapture | None = None
+         cap_err: _FDCapture | None = None
+@@ -675,7 +683,10 @@ class CliRunner:
+             exit_code = 0
+ 
+             if isinstance(args, str):
+-                args = shlex.split(args)
++                if parsing_mode == 'shell':
++                    args = shlex.split(args)
++                else:
++                    args = [args]
+ 
+             try:
+                 prog_name = extra.pop("prog_name")
+
+</reference_patch>
+
+Answer with one JSON object matching the response schema. No prose outside it.

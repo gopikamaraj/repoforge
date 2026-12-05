@@ -1,0 +1,65 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "feedback",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a01",
+  "backend": "ollama",
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "1d2e37eed48d43d224823867bfb4611dcd53ab953ab369e6f3e36b34e056afbb",
+    "feedback": "6c33a070138399c70ee83b30322032d967e238f129836100bd48a3950b22fe21",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "0ad3cf3fa7522ed085c4bf3f82dcb7abb1081cd9b8375191db9ef34df4962274"
+  },
+  "meta": {
+    "chunks": 1185,
+    "done_reason": "stop",
+    "eval_duration_ns": 3414396000,
+    "first_token_s": 0.469,
+    "load_duration_ns": 4241200,
+    "max_gap_between_chunks_s": 0.469,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 3610725800
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 3,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 0,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-3.prompt.txt",
+  "prompt_sha256": "81554d9b7dedab03a8de5703cfad4d8368e5ad029d97321cd5eea182d9dfcb58",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_ensure_state_fails_when_provider_returns_false():\\n    @click.command()\\n    @click.ensure_state(lambda ctx: False)\\n    def cmd():\\n        click.echo(\\\"should not run\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code == 1\\n    assert \\\"State requirement not met\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_ensure_state_fails_when_provider_returns_none_as_falsy():\\n    # Testing if provider returning None (falsy) triggers R1\\n    @click.command()\\n    @click.ensure_state(lambda ctx: None)\\n    def cmd():\\n        click.echo(\\\"should not run\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code == 1\\n    assert \\\"State requirement not met\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_ensure_state_succeeds_when_provider_returns_true():\\n    @click.command()\\n    @click.ensure_state(lambda ctx: True)\\n    def cmd():\\n        click.echo(\\\"success\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code == 0\\n    assert \\\"success\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_ensure_state_succeeds_when_provider_returns_truthy_object():\\n    @click.command()\\n    @click.ensure_state(lambda ctx: [1, 2, 3])\\n    def cmd():\\n        click.echo(\\\"success\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code == 0\\n    assert \\\"success\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_ensure_state_prevents_execution_with_arguments():\\n    @click.command()\\n    @click.argument(\\\"val\\\")\\n    @click.ensure_state(lambda ctx: False)\\n    def cmd(val):\\n        click.echo(val)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd, ['hello'])\\n    assert result.exit_code == 1\\n    assert \\\"State requirement not met\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_ensure_state_allows_execution_with_arguments():\\n    @click.command()\\n    @click.argument(\\\"val\\\")\\n    @click.ensure_state(lambda ctx: True)\\n    def cmd(val):\\n        click.echo(val)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd, ['hello'])\\n    assert result.exit_code == 0\\n    assert \\\"hello\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_ensure_state_returns_callback_return_value():\\n    # The contract says: \\\"the return value of the callback must be returned by the command execution\\\"\\n    # In Click, command execution via runner.invoke() returns the result object, \\n    # but the callback return value is typically used by Click internally.\\n    # To test the return value of the callback, we can use click.Context.invoke.\\n    \\n    @click.command()\\n    @click.ensure_state(lambda ctx: True)\\n    def cmd():\\n        return \\\"callback_return\\\"\\n\\n    ctx = click.Context(cmd)\\n    result = ctx.invoke()\\n    assert result == \\\"callback_return\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_ensure_state_raises_click_exception_not_runtime_error():\\n    @click.command()\\n    @click.ensure_state(lambda ctx: False)\\n    def cmd():\\n        pass\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    # R1 specifies it must raise click.ClickException\\n    # In CliRunner, ClickException results in exit_code 1 and message in output\\n    assert result.exit_code == 1\\n    assert \\\"State requirement not met\\\" in result.output\\n    assert result.exception is None\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T012551Z-generate-accd55",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 3.891,
+  "seed": 0,
+  "started_at": "2026-11-25T01:26:32.476870+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1357,
+  "tokens_out": 1185,
+  "try": 1
+}

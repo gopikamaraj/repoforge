@@ -1,0 +1,95 @@
+# Phase 1 Stage 8 held-out replay spec for click 8967b81b, written only from the commit message and its
+# CHANGES entry (evidence/08/read/8967b81b.txt). Provenance: human-authored (this session).
+schema_version: repoforge-ir/1
+id: h-8967b81b
+kind: bugfix
+title: An empty multiple default is not shown
+summary: With show_default, an option with multiple=True and an empty default shows no default in help.
+repo:
+  adapter: click
+  commit: 8967b81b69958c4607a72769c38dbda80d6d7606
+  tag: ''
+provenance: human-authored
+command:
+  name: cli
+  params:
+  - name: tags
+    decls:
+    - --tag
+    multiple: true
+    default: []
+    attrs:
+      show_default: true
+  - name: labels
+    decls:
+    - --label
+    multiple: true
+    default:
+    - a
+    - b
+    attrs:
+      show_default: true
+ops:
+- id: tags_cli
+  op: read_source
+  param: tags
+  source: cli
+- id: tags_con
+  op: read_source
+  param: tags
+  source: config
+- id: tags_def
+  op: read_source
+  param: tags
+  source: default
+- id: tags_src
+  op: resolve_precedence
+  param: tags
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - tags_cli
+  - tags_con
+  - tags_def
+- id: labels_cli
+  op: read_source
+  param: labels
+  source: cli
+- id: labels_con
+  op: read_source
+  param: labels
+  source: config
+- id: labels_def
+  op: read_source
+  param: labels
+  source: default
+- id: labels_src
+  op: resolve_precedence
+  param: labels
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - labels_cli
+  - labels_con
+  - labels_def
+- id: help_names
+  op: help_fragment
+  slot: names
+  params: &id001
+  - tags
+  - labels
+- id: help_text
+  op: help_fragment
+  slot: help
+  params: *id001
+- id: help_default
+  op: help_fragment
+  slot: extra
+  key: default
+  template: 'default: {value}'
+  params: *id001
+unexpressed: []

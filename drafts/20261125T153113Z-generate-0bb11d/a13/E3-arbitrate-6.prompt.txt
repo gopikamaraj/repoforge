@@ -1,0 +1,35 @@
+[system]
+A test case fails against an implementation. Decide who is wrong, using ONLY the rule text.
+
+- implementation_wrong: the case's expected result follows from the rule; the implementation must change.
+- case_contradicts_rule: the case's expected result contradicts the rule text; give corrected_expect, which must be stated by the rule itself.
+- case_ambiguous: the rule does not decide this input; the case should be dropped.
+
+<expected> is what the case expects, <actual> what the implementation did. Explain in one or two sentences.
+
+[user]
+<rule>
+R2 (compatibility): given type=click.termui.Password(), when click.termui.prompt(type=type, hide_input=False), then the `hide_input` argument is `False`
+</rule>
+
+<case>
+{
+ "type": "call",
+ "setup": "from unittest.mock import patch\nimport click\nwith patch('click.termui.hidden_prompt_func') as mock_hidden:\n    mock_hidden.return_value = 'secret'\n    res = click.termui.prompt(type=click.termui.Password(), hide_input=False)",
+ "expr": "res",
+ "why": "When hide_input=False is explicitly passed to prompt with Password type, it should not use the hidden prompt function (it should use visible_prompt_func instead, but since we are testing the logic of-"
+}
+</case>
+
+<expected>
+{
+ "raises": "Exception",
+ "match": ""
+}
+</expected>
+
+<actual>
+TypeError: prompt() missing 1 required positional argument: 'text'
+</actual>
+
+Answer with one JSON object that matches the response schema. Nothing else.

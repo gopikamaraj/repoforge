@@ -1,0 +1,74 @@
+[system]
+You write black-box pytest tests for a feature contract in a Python repository. You see only the contract,
+not any implementation. Write ONE complete test module.
+
+Requirements:
+- Import only pytest, the standard library and the package under test, and use only its PUBLIC API.
+- The new API does not exist yet when the tests are first run. Never import a NEW name at module level
+  ('from pkg import new_thing' makes the whole module fail to import); write 'import pkg' and use
+  pkg.new_thing inside each test, so each test fails on its own.
+- Copy the `rule` function from <harness> into the module after the imports (do not import it from
+  anywhere; there is no harness module), then decorate EVERY test with
+  @rule("<rule id>", "<case kind>") (one or more), using the rule ids and kinds from <required_cases>.
+  Every required (rule, kind) pair must be covered by at least one test. Guard tests use @rule("*", "guard")
+  and check existing behaviour that must NOT change; they must pass before and after the change.
+- Each test asserts exact values or exact messages from the contract. No test may pass when the feature is
+  missing, except guard tests.
+- Prefer many small tests (10-25) with descriptive names. Plain functions only, no classes.
+- Deterministic: no network, no sleeping, no randomness, no files outside tmp_path.
+- If a CLI is involved, use the package's own test runner.
+- Only assert what the contract states. If the contract does not fix a detail, do not test it.
+
+Notes for this repository:
+- Drive commands with click.testing.CliRunner().invoke(cli, [args]).
+- A command's return value is NOT printed; a command must call click.echo(...) to produce output.
+- With CliRunner, a click.ClickException (or subclass) sets exit_code 1 (UsageError/BadParameter: 2) and its message appears in result.output; any other exception is caught and stored in result.exception with exit_code 1, and its message is NOT in result.output.
+- Prefer calling public functions and methods directly where the contract allows it.
+
+[user]
+<contract>
+{
+ "title": "Add strip_ansi parameter to secho",
+ "task_type": "change",
+ "instruction": "# Add strip_ansi parameter to secho\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\nAdd a `strip_ansi` keyword parameter to `click.secho` that, when set to `True`, removes all ANSI escape sequences from the message before outputting it, regardless of the `color` parameter value.\n\n## Public API\n\nclick.secho(message, ..., strip_ansi: bool = False)\n\n## Rules\n\n- **R1.** When `click.secho(message, strip_ansi=True)` is called, the resulting output sent to the file (or stdout) must contain no ANSI escape sequences, even if `color=True` or other style parameters (like `fg` or `bold`) are provided. For example, `click.secho('hello', fg='red', strip_ansi=True)` must output exactly 'hello' (plus a newline if `nl=True`) without any color codes.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "output-format",
+   "text": "When `click.secho(message, strip_ansi=True)` is called, the resulting output sent to the file (or stdout) must contain no ANSI escape sequences, even if `color=True` or other style parameters (like `fg` or `bold`) are provided. For example, `click.secho('hello', fg='red', strip_ansi=True)` must output exactly 'hello' (plus a newline if `nl=True`) without any color codes."
+  }
+ ],
+ "api_sketch": "click.secho(message, ..., strip_ansi: bool = False)"
+}
+</contract>
+
+<required_cases>
+[
+ {
+  "rule": "R1",
+  "kind": "normal"
+ },
+ {
+  "rule": "R1",
+  "kind": "boundary"
+ },
+ {
+  "rule": "*",
+  "kind": "guard"
+ }
+]
+</required_cases>
+
+<harness>
+def rule(rule_id, kind):
+    """RepoForge coverage tag: the contract rule and case kind this test pins (checked statically)."""
+
+    def tag(fn):
+        fn.repoforge_rules = getattr(fn, "repoforge_rules", ()) + ((rule_id, kind),)
+        return fn
+
+    return tag
+
+</harness>
+
+Answer with one JSON object matching the response schema. No prose outside it.

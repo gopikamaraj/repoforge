@@ -1,0 +1,379 @@
+[system]
+You implement a small feature in an existing Python library. You see the API, the rules, public examples and the exact current source of the code to change.
+
+Return WHOLE replacement blocks, never a diff or a partial snippet:
+- replace_symbol: path, symbol (a bare name such as 'func', 'Class.method' or 'Class.attr'), new = the COMPLETE new source of that function, method, class or statement. Copy every unchanged line exactly.
+- insert_after_symbol: path, symbol, new = complete new function(s)/class(es) inserted after that symbol. New imports go at the top of `new`.
+- create_file: only for a new file.
+Paths are relative to the repository root (as in <anchor_source>).
+
+Implement every rule exactly, including exact messages. Keep all existing behaviour. Export new top-level names the way the package already does. <feedback>, when present, says exactly which example fails and how.
+
+[user]
+<api>
+[
+ {
+  "name": "click.termui.Masked",
+  "kind": "class",
+  "signature": "class Masked(ParamType[str, str])",
+  "summary": "A type that hides input during prompting and can enforce a minimum length."
+ },
+ {
+  "name": "click.termui.Masked.__init__",
+  "kind": "parameter",
+  "signature": "def __init__(self, min_length: int = 0) -> None",
+  "summary": "min_length: the minimum number of characters required for the input."
+ },
+ {
+  "name": "click.termui.prompt",
+  "kind": "function",
+  "signature": "def prompt(text: str, default: V | str | None = None, hide_input: bool = False, confirmation_prompt: bool | str = False, type: ParamType[V, str] | type[V] | None = None, value_proc: t.Callable[[str], V] | None = None, prompt_suffix: str = ': ', show_default: bool | str = True, err: bool = False, show_choices: bool = True) -> V",
+  "summary": "Prompts a user for input, now supporting Masked types to hide input and enforce length."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "boundary",
+  "given": "Masked(min_length=3)",
+  "when": "converting 'ab'",
+  "then": "raises BadParameter with a message containing 'ab' is too short"
+ },
+ {
+  "id": "R2",
+  "kind": "boundary",
+  "given": "Masked(min_length=3)",
+  "when": "converting 'abc'",
+  "then": "returns 'abc'"
+ }
+]
+</rules>
+
+<public_cases>
+[
+ {
+  "id": "R1-normal-1",
+  "rule": "R1",
+  "kind": "normal",
+  "visibility": "public",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "from click import BadParameter\nt = click.termui.Masked(min_length=8)",
+  "expr": "t.convert('password123', None, None)",
+  "expect": {
+   "value": "'password123'"
+  },
+  "why": "A string longer than the minimum length is accepted.",
+  "slots": {
+   "min_length": 8,
+   "value": "password123"
+  }
+ },
+ {
+  "id": "R2-normal-1",
+  "rule": "R2",
+  "kind": "normal",
+  "visibility": "public",
+  "origin": "replaced",
+  "type": "call",
+  "setup": "import io\nfrom click.termui import prompt, Masked\nimport sys\n\ndef mock_prompt(text, **kwargs):\n    return 'secret_key'",
+  "expr": "prompt('test', type=Masked(min_length=10))",
+  "expect": {
+   "value": "'secret_key'"
+  },
+  "why": "A string longer than the minimum length is accepted, providing a different test case than the dropped R2-normal-1 to ensure the rule is pinned without ambiguity with existing cases (which used length ",
+  "slots": {
+   "min_length": 10,
+   "value": "secret_key"
+  }
+ }
+]
+</public_cases>
+
+<anchor_source>
+### src/click/termui.py::prompt (lines of src/click/termui.py)
+```python
+def prompt(
+    text: str,
+    default: V | str | None = None,
+    hide_input: bool = False,
+    confirmation_prompt: bool | str = False,
+    type: ParamType[V, str] | type[V] | None = None,
+    value_proc: t.Callable[[str], V] | None = None,
+    prompt_suffix: str = ": ",
+    show_default: bool | str = True,
+    err: bool = False,
+    show_choices: bool = True,
+) -> V:
+    """Prompts a user for input.  This is a convenience function that can
+    be used to prompt a user for input later.
+
+    If the user aborts the input by sending an interrupt signal, this
+    function will catch it and raise a :exc:`Abort` exception.
+
+    :param text: the text to show for the prompt.
+    :param default: the default value to use if no input happens.  If this
+                    is not given it will prompt until it's aborted.
+    :param hide_input: if this is set to true then the input value will
+                       be hidden.
+    :param confirmation_prompt: Prompt a second time to confirm the
+        value. Can be set to a string instead of ``True`` to customize
+        the message.
+    :param type: the type to use to check the value against.
+    :param value_proc: if this parameter is provided it's a function that
+                       is invoked instead of the type conversion to
+                       convert a value.
+    :param prompt_suffix: a suffix that should be added to the prompt.
+    :param show_default: shows or hides the default value in the prompt.
+                         If this value is a string, it shows that string
+                         in parentheses instead of the actual value.
+    :param err: if set to true the file defaults to ``stderr`` instead of
+                ``stdout``, the same as with echo.
+    :param show_choices: Show or hide choices if the passed type is a Choice.
+                         For example if type is a Choice of either day or week,
+                         show_choices is true and text is "Group by" then the
+                         prompt will be "Group by (day, week): ".
+
+    .. versionchanged:: 8.5.0
+        Generically typed: the return type is narrowed by ``type``,
+        ``value_proc``, or ``default`` instead of being ``Any``. Runtime
+        behavior is unchanged.
+
+    .. versionchanged:: 8.3.3
+        ``show_default`` can be a string to show a custom value instead
+        of the actual default, matching the help text behavior.
+
+    .. versionchanged:: 8.3.1
+        A space is no longer appended to the prompt.
+
+    .. versionadded:: 8.0
+        ``confirmation_prompt`` can be a custom string.
+
+    .. versionadded:: 7.0
+        Added the ``show_choices`` parameter.
+
+    .. versionadded:: 6.0
+        Added unicode support for cmd.exe on Windows.
+
+    .. versionadded:: 4.0
+        Added the `err` parameter.
+
+    """
+
+    def prompt_func(text: str) -> str:
+        f = hidden_prompt_func if hide_input else visible_prompt_func
+        try:
+            return _readline_prompt(f, text, err)
+        except (KeyboardInterrupt, EOFError):
+            # getpass doesn't print a newline if the user aborts input with ^C.
+            # Allegedly this behavior is inherited from getpass(3).
+            # A doc bug has been filed at https://bugs.python.org/issue24711
+            if hide_input:
+                echo(None, err=err)
+            raise Abort() from None
+
+    if value_proc is None:
+        value_proc = convert_type(type, default)
+
+    prompt = _build_prompt(
+        text, prompt_suffix, show_default, default, show_choices, type
+    )
+
+    if confirmation_prompt:
+        if confirmation_prompt is True:
+            confirmation_prompt = _("Repeat for confirmation")
+
+        confirmation_prompt = _build_prompt(confirmation_prompt, prompt_suffix)
+
+    while True:
+        while True:
+            value = prompt_func(prompt)
+            if value:
+                break
+            elif default is not None:
+                # Defaults of any type are accepted and round trip through
+                # value_proc like typed input, so the annotation is only
+                # accurate for typed input.
+                value = t.cast("str", default)
+                break
+        try:
+            result = value_proc(value)
+        except UsageError as e:
+            message = _mask_hidden_input(e.message, value) if hide_input else e.message
+            echo(_("Error: {message}").format(message=message), err=err)
+            continue
+        if not confirmation_prompt:
+            return result
+        while True:
+            value2 = prompt_func(confirmation_prompt)
+            is_empty = not value and not value2
+            if value2 or is_empty:
+                break
+        if value == value2:
+            return result
+        echo(_("Error: The two entered values do not match."), err=err)
+```
+
+### src/click/termui.py::_build_prompt (called by prompt; may need to change too)
+```python
+def _build_prompt(
+    text: str,
+    suffix: str,
+    show_default: bool | str = False,
+    default: object | None = None,
+    show_choices: bool = True,
+    type: object | None = None,
+) -> str:
+    prompt = text
+    if type is not None and show_choices and isinstance(type, Choice):
+        prompt += f" ({', '.join(map(str, type.choices))})"
+    default_preview = ""
+    if show_default:
+        if isinstance(show_default, str):
+            default_preview = f" [({show_default})]"
+        elif default is not None:
+            default_preview = f" [{_format_default(default)}]"
+    return f"{prompt}{default_preview}{suffix}"
+```
+
+### src/click/types.py::convert_type (called by prompt; may need to change too)
+```python
+@t.overload
+def convert_type(ty: None, default: None = None) -> StringParamType: ...
+```
+
+### src/click/termui.py::_readline_prompt (called by prompt; may need to change too)
+```python
+def _readline_prompt(func: t.Callable[[str], str], text: str, err: bool) -> str:
+    """Call a prompt function, passing the full prompt so readline can
+    handle line editing and cursor positioning correctly.
+
+    The prompt is handed to *func* (such as :func:`input`) rather than
+    written through :func:`echo`, so it has to strip ANSI color and style
+    codes itself when the destination stream does not support them. Without
+    this the prompt would keep codes that :func:`echo` removes from the
+    rest of the output.
+    """
+    stream = sys.stderr if err else sys.stdout
+
+    # Look up ``should_strip_ansi`` on the module so that ``CliRunner``,
+    # which patches it there during test isolation, is honored.
+    if _compat.should_strip_ansi(stream, resolve_color_default()):
+        text = strip_ansi(text)
+
+    if err:
+        with redirect_stdout(sys.stderr):
+            return func(text)
+    return func(text)
+```
+
+### src/click/exceptions.py::Abort (called by prompt; may need to change too)
+```python
+class Abort(RuntimeError):
+    """An internal signalling exception that signals Click to abort."""
+```
+
+### src/click/__init__.py (how the package exports names)
+```python
+"""
+Click is a simple Python module inspired by the stdlib optparse to make
+writing command line scripts fun. Unlike other modules, it's based
+around a simple API that does not come with too much magic and is
+composable.
+"""
+
+from __future__ import annotations
+
+from .core import Argument as Argument
+from .core import Command as Command
+from .core import CommandCollection as CommandCollection
+from .core import Context as Context
+from .core import Group as Group
+from .core import Option as Option
+from .core import Parameter as Parameter
+from .core import ParameterSource as ParameterSource
+from .decorators import argument as argument
+from .decorators import command as command
+from .decorators import confirmation_option as confirmation_option
+from .decorators import custom_version_option as custom_version_option
+from .decorators import group as group
+from .decorators import help_option as help_option
+from .decorators import make_pass_decorator as make_pass_decorator
+from .decorators import option as option
+from .decorators import pass_context as pass_context
+from .decorators import pass_obj as pass_obj
+from .decorators import password_option as password_option
+from .decorators import version_option as version_option
+from .exceptions import Abort as Abort
+from .exceptions import BadArgumentUsage as BadArgumentUsage
+from .exceptions import BadOptionUsage as BadOptionUsage
+from .exceptions import BadParameter as BadParameter
+from .exceptions import ClickException as ClickException
+from .exceptions import FileError as FileError
+from .exceptions import MissingParameter as MissingParameter
+from .exceptions import NoSuchCommand as NoSuchCommand
+from .exceptions import NoSuchOption as NoSuchOption
+from .exceptions import UsageError as UsageError
+from .formatting import HelpFormatter as HelpFormatter
+from .formatting import wrap_text as wrap_text
+from .globals import get_current_context as get_current_context
+from .termui import clear as clear
+from .termui import confirm as confirm
+from .termui import echo_via_pager as echo_via_pager
+from .termui import edit as edit
+from .termui import get_pager_file as get_pager_file
+from .termui import getchar as getchar
+from .termui import launch as launch
+from .termui import pause as pause
+from .termui import progressbar as progressbar
+from .termui import prompt as prompt
+from .termui import secho as secho
+from .termui import style as style
+from .termui import unstyle as unstyle
+from .types import BOOL as BOOL
+from .types import Choice as Choice
+from .types import DateTime as DateTime
+from .types import File as File
+from .types import FLOAT as FLOAT
+from .types import FloatRange as FloatRange
+from .types import INT as INT
+from .types import IntRange as IntRange
+from .types import ParamType as ParamType
+from .types import Path as Path
+from .types import STRING as STRING
+from .types import Tuple as Tuple
+from .types import UNPROCESSED as UNPROCESSED
+from .types import UUID as UUID
+from .utils import echo as echo
+from .utils
+```
+</anchor_source>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.termui`: V, clear, confirm, echo_via_pager, edit, get_pager_file, getchar, hidden_prompt_func, launch, pause, progressbar, prompt, raw_terminal, secho, style, unstyle, visible_prompt_func.
+Importable from `click.utils`: R, echo, format_filename, get_app_dir, make_str, open_file.
+NOT importable from `click` top level: V (use click.termui.V), hidden_prompt_func (use click.termui.hidden_prompt_func), raw_terminal (use click.termui.raw_terminal), visible_prompt_func (use click.termui.visible_prompt_func), R (use click.utils.R), make_str (use click.utils.make_str).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<previous>
+[
+ {
+  "path": "src/click/termui.py",
+  "op": "replace_symbol",
+  "symbol": "Masked",
+  "new": "class Masked(ParamType[str, str]):\n    \"\"\"A type that hides input during prompting and can enforce a minimum length.\"\"\"\n\n    def __init__(self, min_length: int = 0) -> None:\n        self.min_length = min_length\n\n    def convert(self, value: str, param: Parameter | None, ctx: Context | None) -> str:\n        if value is None:\n            return \"\"\n        if len(value) < self.min_length:\n            raise BadParameter(f\"'{value}' is too short\")\n        return value"
+ }
+]
+</previous>
+
+<error>
+Your previous answer (in <previous>) was rejected by automatic checks. Fix exactly these problems:
+- edit 1 (replace_symbol src/click/termui.py Masked): symbol 'Masked' not found (looked for 'Masked'). To ADD a new function or class, use op 'insert_after_symbol' with an existing symbol as the anchor and the complete new definition as 'new'. Symbols in src/click/termui.py include: _mask_hidden_input, hidden_prompt_func, _readline_prompt, _build_prompt, _format_default, prompt, prompt, prompt, confirm, get_pager_file, echo_via_pager, progressbar, progressbar, progressbar, clear, _interpret_color, style, unstyle, secho, edit, edit, edit, edit, launch, getchar, raw_terminal, pause
+</error>
+
+Answer with one JSON object that matches the response schema. Nothing else.

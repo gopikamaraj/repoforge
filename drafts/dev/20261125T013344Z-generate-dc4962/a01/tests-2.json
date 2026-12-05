@@ -1,0 +1,65 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "feedback",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a01",
+  "backend": "ollama",
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "34db24345dda424a4ee0c04b3d84e4b5e837f9c7e11284a732f2ce6029f09ff9",
+    "feedback": "fd6da781b3724acd676a05d7c67a5cee171269a76b36b2baef5e52007b107c76",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "0ad3cf3fa7522ed085c4bf3f82dcb7abb1081cd9b8375191db9ef34df4962274"
+  },
+  "meta": {
+    "chunks": 907,
+    "done_reason": "stop",
+    "eval_duration_ns": 5037083000,
+    "first_token_s": 1.031,
+    "load_duration_ns": 3734800,
+    "max_gap_between_chunks_s": 1.031,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 5766613500
+  },
+  "model_digest": "22130167c4c20e20c7b71454612966ca8e8171e9b3cc8ab6ce8aa6cbfec79643",
+  "model_reported": "qwen3.8:27b",
+  "model_requested": "qwen3.8:27b",
+  "n": 2,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 0,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-2.prompt.txt",
+  "prompt_sha256": "fbe3e1d3ded56338ccd63d8ecedb17e31a2c0a14a071b1e0cd04708a7fd26ebe",
+  "raw_response": "{\"test_source\": \"import pytest\\nfrom click import command, group, pass_ctx_attr\\nfrom click.testing import CliRunner\\n\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n\\n    return tag\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_pass_ctx_attr_info_name_normal():\\n    \\\"\\\"\\\"R1 normal: callback receives ctx.info_name as first arg for a named command.\\\"\\\"\\\"\\n    received = []\\n\\n    @command(name=\\\"mycmd\\\")\\n    @pass_ctx_attr(\\\"info_name\\\")\\n    def mycmd(info_name):\\n        received.append(info_name)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(mycmd, [])\\n    assert result.exit_code == 0\\n    assert received == [\\\"mycmd\\\"]\\n\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_pass_ctx_attr_info_name_boundary():\\n    \\\"\\\"\\\"R1 boundary: info_name is a string, not a Context object.\\\"\\\"\\\"\\n    received = []\\n\\n    @command(name=\\\"boundary_cmd\\\")\\n    @pass_ctx_attr(\\\"info_name\\\")\\n    def boundary_cmd(info_name):\\n        received.append(info_name)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(boundary_cmd, [])\\n    assert result.exit_code == 0\\n    assert received == [\\\"boundary_cmd\\\"]\\n    assert isinstance(received[0], str)\\n\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_pass_ctx_attr_parent_normal():\\n    \\\"\\\"\\\"R2 normal: callback inside a group receives parent Context as first arg.\\\"\\\"\\\"\\n    received = []\\n\\n    @group()\\n    def cli():\\n        pass\\n\\n    @cli.command(name=\\\"subcmd\\\")\\n    @pass_ctx_attr(\\\"parent\\\")\\n    def subcmd(parent):\\n        received.append(parent)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cli, [\\\"subcmd\\\"])\\n    assert result.exit_code == 0\\n    assert len(received) == 1\\n    assert received[0] is not None\\n    assert received[0].info_name == \\\"cli\\\"\\n\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_pass_ctx_attr_parent_boundary():\\n    \\\"\\\"\\\"R2 boundary: top-level command with no parent receives None.\\\"\\\"\\\"\\n    received = []\\n\\n    @command(name=\\\"topcmd\\\")\\n    @pass_ctx_attr(\\\"parent\\\")\\n    def topcmd(parent):\\n        received.append(parent)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(topcmd, [])\\n    assert result.exit_code == 0\\n    assert received == [None]\\n\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_pass_ctx_attr_info_name_interaction():\\n    \\\"\\\"\\\"R1 interaction: pass_ctx_attr works alongside other decorators and arguments.\\\"\\\"\\\"\\n    received = []\\n\\n    @command(name=\\\"interact_cmd\\\")\\n    @pass_ctx_attr(\\\"info_name\\\")\\n    def interact_cmd(info_name, extra_arg):\\n        received.append((info_name, extra_arg))\\n\\n    runner = CliRunner()\\n    result = runner.invoke(interact_cmd, [\\\"hello\\\"])\\n    assert result.exit_code == 0\\n    assert received == [(\\\"interact_cmd\\\", \\\"hello\\\")]\\n\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_pass_ctx_attr_parent_interaction():\\n    \\\"\\\"\\\"R2 interaction: pass_ctx_attr('parent') works with additional arguments in a group.\\\"\\\"\\\"\\n    received = []\\n\\n    @group()\\n    def cli():\\n        pass\\n\\n    @cli.command(name=\\\"subcmd2\\\")\\n    @pass_ctx_attr(\\\"parent\\\")\\n    def subcmd2(parent, extra_arg):\\n        received.append((parent, extra_arg))\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cli, [\\\"subcmd2\\\", \\\"world\\\"])\\n    assert result.exit_code == 0\\n    assert len(received) == 1\\n    parent, extra = received[0]\\n    assert parent is not None\\n    assert parent.info_name == \\\"cli\\\"\\n    assert extra == \\\"world\\\"\\n\"}",
+  "role": "tests",
+  "run_id": "20261125T013344Z-generate-dc4962",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 6.062,
+  "seed": 0,
+  "started_at": "2026-11-25T01:34:17.922266+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1620,
+  "tokens_out": 993,
+  "try": 1
+}

@@ -1,0 +1,53 @@
+diff --git a/src/click/decorators.py b/src/click/decorators.py
+index 0c7b6c4..4b42bee 100644
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -98,7 +98,7 @@ def make_pass_decorator(
+ 
+ 
+ def pass_meta_key(
+-    key: str, *, doc_description: str | None = None
++    key: str, *, doc_description: str | None = None, meta_factory: t.Callable[[], t.Any] | None = None
+ ) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]:
+     """Create a decorator that passes a key from
+     :attr:`click.Context.meta` as the first argument to the decorated
+@@ -108,6 +108,10 @@ def pass_meta_key(
+     :param doc_description: Description of the object being passed,
+         inserted into the decorator's docstring. Defaults to "the 'key'
+         key from Context.meta".
++    :param meta_factory: Optional factory function that creates the value
++        if the key is not in ``Context.meta``. If provided, it will be
++        called once to create the initial value, which will then be stored
++        in ``Context.meta[key]`` for subsequent use.
+ 
+     .. versionadded:: 8.0
+     """
+@@ -115,7 +119,16 @@ def pass_meta_key(
+     def decorator(f: t.Callable[te.Concatenate[T, P], R]) -> t.Callable[P, R]:
+         def new_func(*args: P.args, **kwargs: P.kwargs) -> R:
+             ctx = get_current_context()
+-            obj = ctx.meta[key]
++            
++            if key not in ctx.meta:
++                if meta_factory is not None:
++                    obj = meta_factory()
++                    ctx.meta[key] = obj
++                else:
++                    raise KeyError(key)
++            else:
++                obj = ctx.meta[key]
++            
+             return ctx.invoke(f, obj, *args, **kwargs)
+ 
+         return update_wrapper(new_func, f)
+@@ -129,10 +142,6 @@ def pass_meta_key(
+     )
+     return decorator
+ 
+-
+-CmdType = t.TypeVar("CmdType", bound=Command)
+-
+-
+ # variant: no call, directly as decorator for a function.
+ @t.overload
+ def command(name: _AnyCallable) -> Command: ...

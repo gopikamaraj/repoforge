@@ -1,0 +1,45 @@
+# Research candidate zod-specs-r3-10 (llm-specs); counted = false. Do not edit: regenerate from the decision log.
+schema_version: repoforge-ir/1
+api: []
+command:
+  params:
+  - api_args: {}
+    decls: [--api-key]
+    kind: option
+    name: key_primary
+    type: string
+  - api_args: {}
+    decls: [--token]
+    kind: option
+    name: key_alias
+    type: string
+id: parameter-aliasing
+kind: feature
+ops:
+- {id: kp_cli, op: read_source, param: key_primary, source: cli}
+- after: [kp_cli]
+  id: kp_src
+  op: resolve_precedence
+  order: [cli]
+  param: key_primary
+- {id: ka_cli, op: read_source, param: key_alias, source: cli}
+- after: [ka_cli]
+  id: ka_src
+  op: resolve_precedence
+  order: [cli]
+  param: key_alias
+- by_source: false
+  dest: internal_key
+  id: merge_keys
+  op: merge
+  params: [key_primary, key_alias]
+  policy: first-wins
+- error_class: bad_parameter
+  fields: {first: first.opts, second: second.opts}
+  id: merge_err
+  op: format_error
+  template: Conflict between --api-key and --token.
+summary: Allows multiple different parameters to map to a single internal value.
+title: Parameter Aliasing via Merge
+provenance: search
+repo: {adapter: zod, commit: b500a2ee95134f81d74da7911d7378dd2853d042, tag: ''}

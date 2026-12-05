@@ -1,0 +1,80 @@
+# Candidate intent-r1-07 (intent); counted = false. Do not edit: regenerate.
+schema_version: repoforge-ir/1
+id: quantity
+kind: feature
+title: 'Quantity: new parameter type'
+summary: 'New API Quantity (a NEW parameter type, used by an option): parse text with unit suffixes (such as 1h30m)
+  into a number; reject a value below a limit; reject a value above a limit.'
+provenance: search
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}
+api:
+- {kind: new_type, owner: click, name: Quantity, signature: click.Quantity(), metavar: QUANTITY, value_type: int,
+  doc: 'A parameter type that does the following: parse text with unit suffixes (such as 1h30m) into a number; reject
+    a value below a limit; reject a value above a limit.'}
+command:
+  name: cli
+  params:
+  - name: limit
+    kind: option
+    type: Quantity
+    envvar: APP_LIMIT
+    decls: [--limit]
+  - name: name
+    decls: [--name]
+ops:
+- {id: limit_cli, op: read_source, param: limit, source: cli}
+- {id: name_cli, op: read_source, param: name, source: cli}
+- {id: limit_env, op: read_source, param: limit, source: env}
+- {id: limit_con, op: read_source, param: limit, source: config}
+- {id: limit_def, op: read_source, param: limit, source: default}
+- {id: name_con, op: read_source, param: name, source: config}
+- {id: name_def, op: read_source, param: name, source: default}
+- id: limit_src
+  op: resolve_precedence
+  param: limit
+  order: [cli, env, config, default]
+  after: [limit_cli, limit_env, limit_con, limit_def]
+- id: name_src
+  op: resolve_precedence
+  param: name
+  order: [cli, config, default]
+  after: [name_cli, name_con, name_def]
+- id: limit_units
+  op: parse
+  param: limit
+  after: [limit_src]
+  on_error: limit_units_msg
+  grammar:
+    kind: number_with_units
+    units:
+    - [k, 1000]
+    - [u, 1]
+    bare_number_unit: u
+- id: limit_range_min
+  op: validate
+  param: limit
+  after: [limit_units]
+  on_error: limit_range_min_msg
+  predicate: {kind: range, min: 1, min_inclusive: true}
+- id: limit_range_max
+  op: validate
+  param: limit
+  after: [limit_range_min]
+  on_error: limit_range_max_msg
+  predicate: {kind: range, max: 10, max_inclusive: true}
+- id: limit_units_msg
+  op: format_error
+  error_class: bad_parameter
+  template: '{value} is not a valid amount.'
+  fields: {value: raw.repr}
+- id: limit_range_min_msg
+  op: format_error
+  error_class: bad_parameter
+  template: must be at least {bound}, got {value}.
+  fields: {bound: bound, value: raw.repr}
+- id: limit_range_max_msg
+  op: format_error
+  error_class: bad_parameter
+  template: must be at most {bound}, got {value}.
+  fields: {bound: bound, value: raw.repr}
+unexpressed: []

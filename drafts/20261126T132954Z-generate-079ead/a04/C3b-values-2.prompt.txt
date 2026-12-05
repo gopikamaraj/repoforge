@@ -1,0 +1,168 @@
+[system]
+You choose inputs and exact expected results for ONE rule. Code renders the tests from <pattern>.
+
+Write one case for each kind in <required_kinds>. Each case has:
+- slots: a JSON value for EVERY slot of <pattern> (strings in JSON quotes, numbers, lists, objects, true, false, null). For a value JSON cannot express (a Python object), write {"py": "<one Python expression>"}.
+- expected: exactly one of
+  {"kind": "returns", "value": <the JSON value the expression returns>}
+  {"kind": "returns_bytes", "text": "<the returned bytes as text>"}
+  {"kind": "raises", "exception": "ValueError", "message_fragment": "<part of the message>"} (the fragment is required for the package's own exceptions and for TypeError/AttributeError, which the current code also raises for unknown names)
+  {"kind": "cli", "exit_code": 0, "output_fragment": "<part of the output>"} (cli patterns only)
+
+The expected result must follow from the rule text alone. 'boundary' is the edge of what the rule allows; 'invalid' is input the rule rejects, and it must fail because of the NEW behaviour; 'interaction' is a case where this rule and another rule in <rules> apply together. Different cases need different inputs. <example> shows the format for a different task.
+
+[user]
+<idea>
+{
+ "name": "argument-help-text",
+ "title": "Add Argument.get_help_text()",
+ "behaviour": "Argument.get_help_text(ctx) returns a single string combining the metavar and the help text, with an optional '(required)' prefix.",
+ "new_names": [
+  "click.Argument.get_help_text"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/core.py::Argument"
+ ],
+ "rule_sketch": [
+  "The function returns a string combining the metavar and the help text, separated by a space.",
+  "If the argument is required, the metavar is prefixed with '(required) '."
+ ],
+ "estimated_changed_lines": 10,
+ "tags": {
+  "task_type": "feature",
+  "area": "help-formatting",
+  "rule_kind": "state",
+  "api_surface": "new-function",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.Argument.get_help_text",
+  "kind": "method",
+  "signature": "def get_help_text(self, ctx: Context) -> str",
+  "summary": "Returns a string combining the metavar and the help text, with an optional '(required)' prefix."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "state",
+  "given": "an Argument with metavar='FILE' and help='The input file'",
+  "when": "calling get_help_text(ctx)",
+  "then": "returns 'FILE The input file'"
+ },
+ {
+  "id": "R2",
+  "kind": "state",
+  "given": "an Argument with metavar='FILE', help='The input file', and required=True",
+  "when": "calling get_help_text(ctx)",
+  "then": "returns '(required) FILE The input file'"
+ }
+]
+</rules>
+
+<rule>
+{
+ "id": "R1",
+ "kind": "state",
+ "given": "an Argument with metavar='FILE' and help='The input file'",
+ "when": "calling get_help_text(ctx)",
+ "then": "returns 'FILE The input file'"
+}
+</rule>
+
+<pattern>
+{
+ "type": "call",
+ "setup": "import click\nfrom click.core import Context\nctx = Context(click.Command('cmd'))\narg = click.Argument(type=click.STRING, metavar='{metavar}', help='{help}')",
+ "expr": "arg.get_help_text(ctx)",
+ "command": null,
+ "args": null,
+ "input_slot": null,
+ "slots": [
+  {
+   "name": "metavar",
+   "meaning": "the metavar string for the argument"
+  },
+  {
+   "name": "help",
+   "meaning": "the help text for the argument"
+  }
+ ]
+}
+</pattern>
+
+<required_kinds>
+[
+ "normal",
+ "boundary",
+ "interaction"
+]
+</required_kinds>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.core`: Argument, Command, CommandCollection, Context, F, Group, Option, Parameter, ParameterSource, V, augment_usage_errors, batch, iter_params_for_processing.
+Importable from `click.formatting`: FORCED_WIDTH, HelpFormatter, iter_rows, join_options, measure_table, wrap_text.
+NOT importable from `click` top level: F (use click.core.F), V (use click.core.V), augment_usage_errors (use click.core.augment_usage_errors), batch (use click.core.batch), iter_params_for_processing (use click.core.iter_params_for_processing), FORCED_WIDTH (use click.formatting.FORCED_WIDTH), iter_rows (use click.formatting.iter_rows), join_options (use click.formatting.join_options), measure_table (use click.formatting.measure_table).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "cases": [
+  {
+   "kind": "normal",
+   "slots": {
+    "step": 5,
+    "value": "5"
+   },
+   "expected": {
+    "kind": "returns",
+    "value": 5
+   },
+   "why": "a value on the grid is accepted"
+  },
+  {
+   "kind": "invalid",
+   "slots": {
+    "step": 5,
+    "value": "7"
+   },
+   "expected": {
+    "kind": "raises",
+    "exception": "click.BadParameter",
+    "message_fragment": "not a multiple of 5"
+   },
+   "why": "a value off the grid is rejected"
+  },
+  {
+   "kind": "boundary",
+   "slots": {
+    "step": 5,
+    "value": "10"
+   },
+   "expected": {
+    "kind": "returns",
+    "value": 10
+   },
+   "why": "the upper bound is on the grid"
+  }
+ ]
+}
+</example>
+
+<error>
+Your previous answer was rejected by automatic checks. Fix exactly these problems and answer again:
+- cover every required kind for R1: missing ['interaction']
+</error>
+
+Answer with one JSON object that matches the response schema. Nothing else.

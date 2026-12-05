@@ -1,0 +1,36 @@
+|path|type|base_commit_key|base_commit_40hex|licence_field|fail_to_pass.json|pass_to_pass.json|reward_formula|bugfix_or_modified_start|one_repo_click|feature_test_net_hint|
+|---|---|---|---|---|---|---|---|---|---|---|
+|tasks/factory/click-conflicts-with|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/factory/click-duration|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/factory/click-envvar-error-hint|bugfix|False|True|False|False|False|binary 0/1|True|True|False|
+|tasks/factory/click-invoke-parameter-source|bugfix|False|True|False|False|False|binary 0/1|True|True|False|
+|tasks/factory/click-metavar-ellipsis|change|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/generated/click-format-test-result|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/generated/click-missing-prerequisite-error|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/generated/click-pass-meta-key-factory|change|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/generated/click-format-help-list|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/research-ir/click-all-or-none|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/research-ir/click-max-uses|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/research-ir/click-key-value|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/research-ir/click-env-presence|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/research-ir/click-envvar-first|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/research-ir/click-option-example|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/research-ir/click-count-range|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/research-ir/click-default-context|change|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/research-ir/click-variadic-min|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/research-ir/click-count-cap|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/research-ir/click-value-pattern|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/specgen/click-trim-value-min-size-value-regex|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/specgen/click-trim-whitespace|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/specgen/click-strip-value|feature|False|True|False|False|False|binary 0/1|False|True|False|
+|tasks/variety/click-bug-01-era-prom|bugfix|False|True|False|False|False|binary 0/1|True|True|False|
+|tasks/variety/zod-trim-value-min-size-value-regex|feature|False|True|False|False|False|binary 0/1|False|False|False|
+|tasks/variety/zod-together-with|feature|False|True|False|False|False|binary 0/1|False|False|False|
+|tasks/variety/zod-key-value|feature|False|True|False|False|False|binary 0/1|False|False|False|
+|tasks/variety/click-bug-02-1b0e19f5|bugfix|False|True|False|False|False|binary 0/1|True|True|False|
+|tasks/variety/click-bug-03-1c20dc6e|bugfix|False|True|False|False|False|binary 0/1|True|True|False|
+|tasks/variety/click-bug-04-era-flag|bugfix|False|True|False|False|False|binary 0/1|True|True|False|
+|tasks/variety/click-bug-05-607316f9|bugfix|False|True|False|False|False|binary 0/1|True|True|False|
+|tasks/variety/click-bug-06-0f71fe77|bugfix|False|True|False|False|False|binary 0/1|True|True|False|
+|tasks/variety/click-bug-07-06847da9|bugfix|False|True|False|False|False|binary 0/1|True|True|False|
+|tasks/variety/zod-duration|feature|False|True|False|False|False|binary 0/1|False|False|False|

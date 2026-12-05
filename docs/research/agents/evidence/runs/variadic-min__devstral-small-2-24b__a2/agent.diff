@@ -1,0 +1,46 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..b075338 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -3715,6 +3715,7 @@ class Argument(Parameter):
+         param_decls: cabc.Sequence[str],
+         required: bool | None = None,
+         help: str | None = None,
++        min_values: int | None = None,
+         **attrs: t.Any,
+     ) -> None:
+         # Auto-detect the requirement status of the argument if not explicitly set.
+@@ -3731,6 +3732,7 @@ class Argument(Parameter):
+             raise TypeError("__init__() got an unexpected keyword argument 'multiple'.")
+ 
+         super().__init__(param_decls, required=required, help=help, **attrs)
++        self.min_values = min_values
+ 
+     @property
+     def human_readable_name(self) -> str:
+@@ -3797,6 +3799,25 @@ class Argument(Parameter):
+             return f"'{self.make_metavar(ctx)}'"
+         return f"'{self.human_readable_name}'"
+ 
++    def process_value(self, ctx: Context, value: t.Any) -> t.Any:
++        # Call the parent's process_value to handle type casting and callbacks
++        value = super().process_value(ctx, value)
++        
++        # Check min_values constraint for nargs=-1
++        if self.min_values is not None and self.nargs == -1:
++            if not isinstance(value, (tuple, list)):
++                value = (value,) if value is not None else ()
++            
++            count = len(value)
++            if count < self.min_values:
++                raise BadParameter(
++                    f"needs at least {self.min_values} values, got {count}.",
++                    ctx=ctx,
++                    param=self
++                )
++        
++        return value
++
+     def add_to_parser(self, parser: _OptionParser, ctx: Context) -> None:
+         parser.add_argument(dest=self.name, nargs=self.nargs, obj=self)
+ 

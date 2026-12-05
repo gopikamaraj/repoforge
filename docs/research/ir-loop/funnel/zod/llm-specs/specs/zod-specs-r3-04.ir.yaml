@@ -1,0 +1,46 @@
+# Research candidate zod-specs-r3-04 (llm-specs); counted = false. Do not edit: regenerate from the decision log.
+schema_version: repoforge-ir/1
+api: []
+command:
+  params:
+  - api_args: {}
+    decls: [--mode]
+    kind: option
+    name: mode
+    type: string
+id: sequential-transform
+kind: feature
+ops:
+- {id: m_cli, op: read_source, param: mode, source: cli}
+- after: [m_cli]
+  id: m_src
+  op: resolve_precedence
+  order: [cli]
+  param: mode
+- after: [m_src]
+  fn: {kind: strip}
+  id: m_strip
+  op: transform
+  param: mode
+- after: [m_strip]
+  fn: {kind: lower}
+  id: m_lower
+  op: transform
+  param: mode
+- after: [m_lower]
+  id: m_val
+  on_error: m_err
+  op: validate
+  param: mode
+  predicate:
+    kind: one_of
+    values: [fast, slow]
+- error_class: bad_parameter
+  fields: {value: raw.repr}
+  id: m_err
+  op: format_error
+  template: 'Invalid mode {value}. Allowed: fast, slow.'
+summary: Applies multiple transformations in sequence before final validation.
+title: Sequential Transformation Pipeline
+provenance: search
+repo: {adapter: zod, commit: b500a2ee95134f81d74da7911d7378dd2853d042, tag: ''}

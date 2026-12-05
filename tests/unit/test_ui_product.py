@@ -1,0 +1,207 @@
+"""The product pages' data layer: content files, metric placeholders, submission counters, the export's secret scan,
+path safety, and the routes. Offline: reads committed files only (other branches through git when present)."""
+
+from __future__ import annotations
+
+import json
+import re
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+from repoforge.ui import content, export, metrics, product_api, sources
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+# ---------------------------------------------------------------- content
+
+def test_yaml_subset_matches_pyyaml_on_every_content_file():
+    yaml = pytest.importorskip("yaml")
+    for name in ("glossary.yaml", "submission.yaml", "tour.yaml"):
+        text = (content.CONTENT / name).read_text(encoding="utf-8")
+        assert content.parse_yaml(text) == yaml.safe_load(text), name
+
+
+def test_yaml_subset_handles_blocks_lists_and_inline_maps():
+    doc = "a: 1\nb: >\n  folded\n  text\nc:\n  - x: [1, two]\n    y: {k: v, n: [3]}\n  - plain\nd: \"q: uoted\"\n"
+    assert content.parse_yaml(doc) == {"a": 1, "b": "folded text\n", "c": [{"x": [1, "two"], "y": {"k": "v", "n": [3]}},
+                                                                         "plain"], "d": "q: uoted"}
+
+
+def test_every_content_file_is_a_draft_and_loads():
+    c = content.load_all()
+    assert c["factory"]["meta"]["status"] == "draft" and c["research"]["meta"]["status"] == "draft"
+    for f in ("glossary", "submission", "tour"):
+        assert c[f]["status"] == "draft"
+    assert {s["id"] for s in c["factory"]["sections"]} >= {"problem", "idea", "opportunity", "process", "architecture"}
+    assert 10 <= len(c["tour"]["stops"]) <= 12
+    assert all(t["term"] and t["short"] for t in c["glossary"]["terms"])
+
+
+def test_no_numbers_typed_into_narrative_claims():
+    """Evidence numbers come from {{metric:...}} placeholders: no "N/M" or percentages in the Markdown content."""
+    for name in ("factory.md", "research.md"):
+        text = (content.CONTENT / name).read_text(encoding="utf-8")
+        prose = re.sub(r"\{\{metric:[^}]+\}\}|<!--.*?-->|`[^`]*`", "", text, flags=re.S)
+        assert not re.search(r"\b\d+\s*/\s*\d+\b|\b\d+(\.\d+)?\s*%", prose), name
+
+
+# ---------------------------------------------------------------- metrics
+
+def test_every_placeholder_in_content_has_a_metric():
+    missing = content.metric_ids() - set(metrics.REGISTRY)
+    assert not missing, missing
+
+
+def test_metrics_carry_source_and_how_and_resolve_in_text():
+    ms = metrics.compute()
+    for mid, m in ms.items():
+        assert "how" in m and m["how"], mid
+        if m["value"] is not None:
+            assert m["display"] and m["source"], mid
+    # the committed evidence on this branch is always there
+    assert ms["calibration.oracle"]["display"] == "172/172"
+    assert ms["replay.phase4"]["display"] == "21/21"
+    text = product_api._resolve("x {{metric:calibration.oracle}} y {{metric:no.such}}", ms)  # noqa: SLF001
+    assert text == "x 172/172 y not measured yet"
+
+
+def test_unknown_metric_is_not_measured_yet():
+    out = metrics.compute(["no.such.metric"])
+    assert out["no.such.metric"]["value"] is None
+
+
+# ---------------------------------------------------------------- submission counters
+
+def test_submission_counters_match_the_resolved_text_and_limits():
+    s = product_api.submission({}, {})
+    by = {f["id"]: f for f in s["fields"]}
+    for f in s["fields"]:
+        assert f["chars"] == len(f["resolved"])
+        assert f["over"] == (f["chars"] > int(f["limit"]))
+        assert "{{metric:" not in f["resolved"]
+    assert by["brief"]["limit"] == 1024 and not by["brief"]["over"]
+    assert by["stack"]["limit"] == 1024 and not by["stack"]["over"]
+
+
+def test_deliverable_checks_read_the_repository():
+    s = product_api.submission({}, {})
+    d = {x["id"]: x for x in s["deliverables"]}
+    assert d["source"]["ok"] and d["disclosure"]["ok"]
+    assert d["explanation"]["ok"] is False  # the video and deck links are the owner's to set
+
+
+# ---------------------------------------------------------------- export: key encoding and secret scan
+
+def test_api_key_matches_urlsearchparams():
+    # what the browser's URLSearchParams produces for the same query, sorted by key
+    assert export.api_key("p/file", {"src": "research/phase5:docs/a b.md"}) == "p/file?src=research%2Fphase5%3Adocs%2Fa+b.md"
+    assert export.api_key("p/doc", {"section": "^Next phase", "src": "x~y*z"}) == "p/doc?section=%5ENext+phase&src=x%7Ey*z"
+    assert export.api_key("p/tasks", {}) == "p/tasks?"
+
+
+@pytest.mark.parametrize("planted", [
+    "Authorization: Bearer abcdefghijklmnop123",
+    "GEMINI_API_KEY=AIza" + "x" * 35,
+    "ANTHROPIC_API_KEY=sk-ant-" + "a1" * 12,
+    "https://abc-def.trycloudflare.com/v1",
+    "client_secret = 'k9s8d7f6g5h4'",
+])
+def test_scan_finds_planted_secrets(planted):
+    assert export.scan("text before\n" + planted + "\nafter")
+
+
+def test_scan_ignores_code_and_counters():
+    code = 'headers = {"x-goog-api-key": self.key}\nTOKEN_SLOT = "<!--RF-TOKEN-->"\n"tokens_in": 9395\npassword=None\n'
+    assert export.scan_code(code) == 0
+    assert export.scan_data({"a": "password=None\nE   next line", "b": ["tokens_in: 120"]}) == []
+
+
+def test_export_fails_and_writes_nothing_on_a_planted_secret(tmp_path, monkeypatch):
+    monkeypatch.setattr(export, "collect", lambda include_secrets_check=True: {
+        "p/content?": {"x": "ANTHROPIC_API_KEY=sk-ant-" + "b2" * 12}, "__meta__": {"files": 0}})
+    out = tmp_path / "site"
+    with pytest.raises(export.ExportError, match="secret scan failed"):
+        export.export(out)
+    assert not out.exists()
+
+
+def test_export_replaces_home_paths():
+    assert export._home_paths({"p": "C:\\Users\\someone\\repo\\x.txt", "q": ["C:/Users/a b"]}) == {  # noqa: SLF001
+        "p": "~/repo/x.txt", "q": ["~ b"]}
+
+
+# ---------------------------------------------------------------- path safety
+
+@pytest.mark.parametrize("bad", [".env", "sub/.env", ".env.local", "../x", "/etc/passwd", "C:/x", ".git/config",
+                                 "workspace/click/x.py", "repoforge-data/x", "a/../../b", ""])
+def test_sources_refuse_unsafe_paths(bad):
+    with pytest.raises(ValueError):
+        sources.split(bad)
+
+
+def test_sources_allow_example_env_and_branch_refs():
+    assert sources.split(".env.example") == (None, ".env.example")
+    assert sources.split("research/phase5:PITCH_NUMBERS.md") == ("research/phase5", "PITCH_NUMBERS.md")
+    with pytest.raises(ValueError):
+        sources.split("bad ref:PITCH_NUMBERS.md")
+
+
+def test_file_route_never_serves_env(tmp_path):
+    with pytest.raises(ValueError):
+        product_api.file({"src": ".env"}, {})
+
+
+# ---------------------------------------------------------------- kill matrix rule tags
+
+def test_parametrised_tests_carry_their_functions_rule_tags():
+    from repoforge.ui import factory_data
+
+    src = "@rule('*', 'differential', 'diff')\n@pytest.mark.parametrize('row', range(3))\ndef test_diff(row):\n    pass\n"
+    tags = factory_data.rule_tags(src)
+    assert factory_data.tags_for(tags, "test_diff[2]") == [{"op": "*", "kind": "differential", "case": "diff"}]
+    assert factory_data.tags_for(tags, "test_other") == []
+
+
+# ---------------------------------------------------------------- the shipped scripts parse
+
+def test_static_scripts_parse():
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    for f in sorted((ROOT / "src" / "repoforge" / "ui" / "static").glob("*.js")):
+        r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True, check=False)
+        assert r.returncode == 0, f"{f.name}: {r.stderr[:300]}"
+
+
+# ---------------------------------------------------------------- the routes through the server
+
+@pytest.fixture()
+def server(tmp_path):
+    from tests.unit._uiserver import running
+
+    with running(tmp_path / "traces", rebuild=True, sessions_dir=tmp_path / "sessions",
+                 data_dir=tmp_path / "data") as srv:
+        yield f"http://127.0.0.1:{srv.server_address[1]}"
+
+
+def _get(url):
+    with urllib.request.urlopen(url, timeout=120) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def test_product_routes_on_a_fresh_trace_folder(server):
+    assert _get(server + "/api/p/tasks")["tasks"]
+    assert _get(server + "/api/p/journey")["phases"][0]["targets"]
+    v = _get(server + "/api/p/validation")
+    assert v["n"] >= 1 and v["wrong_total"] >= v["killed"]
+    t = _get(server + "/api/p/task?id=click-max-uses")
+    assert t["kill_matrix"]["columns"] and t["cases"]["rows"]
+    from tests.unit._uiserver import status
+
+    assert status(urllib.request.Request(server + "/api/p/file?src=.env")) == 400

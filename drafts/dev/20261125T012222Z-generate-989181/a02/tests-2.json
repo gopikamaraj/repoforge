@@ -1,0 +1,65 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "feedback",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a02",
+  "backend": "ollama",
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "95ba26caf8993c2117ce2bf003e2c5063a9466f605c8cae67bb869b7c4b28aad",
+    "feedback": "821716a5781878df5722d24fb5b9cd68260ba336dd291ec3e9bffee720a56d45",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "573de8b38c8fb2e124d143aa5169942b67bfebc978906ff7937e1c65f9591e8f"
+  },
+  "meta": {
+    "chunks": 1180,
+    "done_reason": "stop",
+    "eval_duration_ns": 3487701000,
+    "first_token_s": 0.531,
+    "load_duration_ns": 5259100,
+    "max_gap_between_chunks_s": 0.531,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 3750693800
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 2,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 0,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-2.prompt.txt",
+  "prompt_sha256": "1ad546ac492437f843b168170573a8b581b7940b8670b45ff1e1925abb316ee6",
+  "raw_response": "{\n \"test_source\": \"import io\\nimport pytest\\nimport click\\nfrom harness import rule\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_secho_default_behavior_no_ansi():\\n    \\\"\\\"\\\"Guard: Ensure existing behavior of secho with color=True still produces ANSI codes.\\\"\\\"\\\"\\n    out = io.StringIO()\\n    click.secho(\\\"hello\\\", fg=\\\"red\\\", file=out)\\n    output = out.getvalue()\\n    # In the original version, this contains ANSI escape sequences.\\n    # We assert that it DOES contain them to ensure we haven't broken default behavior.\\n    assert \\\"\\\\x1b[31m\\\" in output\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_secho_strip_ansi_with_fg(tmp_path):\\n    \\\"\\\"\\\"R1: strip_ansi=True should remove foreground color codes.\\\"\\\"\\\"\\n    out = tmp_path / \\\"out.txt\\\"\\n    click.secho(\\\"hello\\\", fg=\\\"red\\\", strip_ansi=True, file=out)\\n    assert out.read_text() == \\\"hello\\\\n\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_secho_strip_ansi_with_bold(tmp_path):\\n    \\\"\\\"\\\"R1: strip_ansi=True should remove bold style codes.\\\"\\\"\\\"\\n    out = tmp_path / \\\"out.txt\\\"\\n    click.secho(\\\"hello\\\", bold=True, strip_ansi=True, file=out)\\n    assert out.read_text() == \\\"hello\\\\n\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_secho_strip_ansi_with_multiple_styles(tmp_path):\\n    \\\"\\\"\\\"R1: strip_ansi=True should remove multiple style codes.\\\"\\\"\\\"\\n    out = tmp_path / \\\"out.txt\\\"\\n    click.secho(\\\"hello\\\", fg=\\\"blue\\\", bold=True, strip_ansi=True, file=out)\\n    assert out.read_text() == \\\"hello\\\\n\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_secho_strip_ansi_with_color_true(tmp_path):\\n    \\\"\\\"\\\"R1: strip_ansi=True should remove codes even if color=True is explicitly passed.\\\"\\\"\\\"\\n    out = tmp_path / \\\"out.txt\\\"\\n    click.secho(\\\"hello\\\", color=True, fg=\\\"green\\\", strip_ansi=True, file=out)\\n    assert out.read_text() == \\\"hello\\\\n\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_secho_strip_ansi_with_nl_false(tmp_path):\\n    \\\"\\\"\\\"R1: strip_ansi=True should respect the nl parameter.\\\"\\\"\\\"\\n    out = tmp_path / \\\"out.txt\\\"\\n    click.secho(\\\"hello\\\", fg=\\\"red\\\", strip_ansi=True, nl=False, file=out)\\n    assert out.read_text() == \\\"hello\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_secho_strip_ansi_with_existing_ansi_in_text(tmp_path):\\n    \\\"\\\"\\\"R1: strip_ansi=True should remove ANSI sequences that were already in the message string.\\\"\\\"\\\"\\n    out = tmp_path / \\\"out.txt\\\"\\n    # \\u001b[31m is red\\n    message = \\\"\\\\u001b[31mhello\\\\u001b[0m\\\"\\n    click.secho(message, strip_ansi=True, file=out)\\n    assert out.read_text() == \\\"hello\\\\n\\\"\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_secho_strip_ansi_empty_string(tmp_path):\\n    \\\"\\\"\\\"R1: strip_ansi=True with an empty string.\\\"\\\"\\\"\\n    out = tmp_path / \\\"out.txt\\\"\\n    click.secho(\\\"\\\", strip_ansi=True, file=out)\\n    assert out.read_text() == \\\"\\\\n\\\"\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_secho_strip_ansi_already_clean_string(tmp_path):\\n    \\\"\\\"\\\"R1: strip_ansi=True with a string that has no ANSI codes.\\\"\\\"\\\"\\n    out = tmp_path / \\\"out.txt\\\"\\n    click.secho(\\\"plain text\\\", strip_ansi=True, file=out)\\n    assert out.read_text() == \\\"plain text\\\\n\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_secho_strip_ansi_default_is_false(tmp_path):\\n    \\\"\\\"\\\"R1: Ensure strip_ansi defaults to False (existing behavior).\\\"\\\"\\\"\\n    out = tmp_path / \\\"out.txt\\\"\\n    click.secho(\\\"hello\\\", fg=\\\"red\\\", file=out)\\n    assert \\\"\\\\x1b[31m\\\" in out.read_text()\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T012222Z-generate-989181",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 4.015,
+  "seed": 0,
+  "started_at": "2026-11-25T01:23:15.830444+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1771,
+  "tokens_out": 1180,
+  "try": 1
+}

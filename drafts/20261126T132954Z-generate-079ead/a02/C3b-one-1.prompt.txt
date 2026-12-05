@@ -1,0 +1,180 @@
+[system]
+Write ONE case of kind <kind> for <rule>, using <pattern>. <problem> says why it is needed: a case that already passed with the current code, a replacement for a case that had to be dropped, or a careless implementation that passes every existing case.
+
+The new case must differ from every case in <existing_cases> and must fail with the current code unless its kind is 'guard'. Same format as <example>: slots with a JSON value for every slot of <pattern>, and exactly one expected result that follows from the rule text alone.
+
+[user]
+<idea>
+{
+ "name": "parse-shell-instruction",
+ "title": "Add parse_shell_instruction to click.shell_completion",
+ "behaviour": "click.shell_completion.parse_shell_instruction(instruction) parses strings like 'bash_source' into ('bash', 'source')",
+ "new_names": [
+  "click.shell_completion.parse_shell_instruction"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/shell_completion.py::shell_complete"
+ ],
+ "rule_sketch": [
+  "The function must split the input string at the first underscore into a (shell, action) tuple.",
+  "It must raise ValueError if the input string lacks an underscore or if either the shell or action part is empty."
+ ],
+ "estimated_changed_lines": 10,
+ "tags": {
+  "task_type": "feature",
+  "area": "shell-completion",
+  "rule_kind": "parsing",
+  "api_surface": "new-function",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.shell_completion.parse_shell_instruction",
+  "kind": "function",
+  "signature": "def parse_shell_instruction(instruction: str) -> tuple[str, str]",
+  "summary": "Parses a shell instruction string into a (shell, action) tuple."
+ }
+]
+</api>
+
+<rule>
+{
+ "id": "R1",
+ "kind": "parsing",
+ "given": "instruction=\"bash_source\"",
+ "when": "click.shell_completion.parse_shell_instruction(\"bash_source\")",
+ "then": "returns `('bash', 'source')`"
+}
+</rule>
+
+<pattern>
+{
+ "type": "call",
+ "setup": "",
+ "expr": "click.shell_completion.parse_shell_instruction({instruction})",
+ "command": null,
+ "args": null,
+ "input_slot": null,
+ "slots": [
+  {
+   "name": "instruction",
+   "meaning": "the shell instruction string to parse"
+  }
+ ]
+}
+</pattern>
+
+<kind>
+interaction
+</kind>
+
+<problem>
+case R1-interaction-1 had to be dropped (arbitration: ambiguous); write a different case of kind interaction that pins the rule
+</problem>
+
+<existing_cases>
+[
+ {
+  "id": "R1-normal-1",
+  "rule": "R1",
+  "kind": "normal",
+  "visibility": "public",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "",
+  "expr": "click.shell_completion.parse_shell_instruction('bash_source')",
+  "expect": {
+   "value": "['bash', 'source']"
+  },
+  "why": "a standard instruction with one underscore is parsed correctly",
+  "slots": {
+   "instruction": "\"bash_source\""
+  }
+ },
+ {
+  "id": "R1-boundary-1",
+  "rule": "R1",
+  "kind": "boundary",
+  "visibility": "hidden",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "",
+  "expr": "click.shell_completion.parse_shell_instruction('zsh_a_b_c')",
+  "expect": {
+   "value": "['zsh', 'a_b_c']"
+  },
+  "why": "the rule says split at the first underscore, so subsequent underscores are part of the action",
+  "slots": {
+   "instruction": "\"zsh_a_b_c\""
+  }
+ },
+ {
+  "id": "R1-invalid-1",
+  "rule": "R1",
+  "kind": "invalid",
+  "visibility": "hidden",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "",
+  "expr": "click.shell_completion.parse_shell_instruction('bash')",
+  "expect": {
+   "raises": "ValueError",
+   "match": "underscore"
+  },
+  "why": "missing underscore should raise ValueError",
+  "slots": {
+   "instruction": "\"bash\""
+  }
+ },
+ {
+  "id": "R1-interaction-1",
+  "rule": "R1",
+  "kind": "interaction",
+  "visibility": "hidden",
+  "origin": "C3b",
+  "type": "call",
+  "setup": "",
+  "expr": "click.shell_completion.parse_shell_instruction('_source')",
+  "expect": {
+   "raises": "ValueError",
+   "match": "empty"
+  },
+  "why": "if the shell part is empty (starts with underscore), it should raise ValueError per the rule sketch",
+  "slots": {
+   "instruction": "\"_source\""
+  }
+ }
+]
+</existing_cases>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.shell_completion`: BashComplete, CompletionItem, FishComplete, PowerShellComplete, ShellComplete, ZshComplete, add_completion_class, get_completion_class, shell_complete, split_arg_string.
+NOT importable from `click` top level: BashComplete (use click.shell_completion.BashComplete), CompletionItem (use click.shell_completion.CompletionItem), FishComplete (use click.shell_completion.FishComplete), PowerShellComplete (use click.shell_completion.PowerShellComplete), ShellComplete (use click.shell_completion.ShellComplete), ZshComplete (use click.shell_completion.ZshComplete), add_completion_class (use click.shell_completion.add_completion_class), get_completion_class (use click.shell_completion.get_completion_class), shell_complete (use click.shell_completion.shell_complete), split_arg_string (use click.shell_completion.split_arg_string).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "case": {
+  "kind": "invalid",
+  "slots": {
+   "step": 5,
+   "value": "7"
+  },
+  "expected": {
+   "kind": "raises",
+   "exception": "click.BadParameter",
+   "message_fragment": "not a multiple of 5"
+  },
+  "why": "a value off the grid is rejected"
+ }
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

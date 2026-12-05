@@ -1,0 +1,179 @@
+# Phase 1 replay spec for click 61f8101f "Fix printing of default option value to handle empty strings".
+# Provenance: human-authored (this session), from the commit's CHANGES entry and tests (dev set).
+# migrated by scripts/research/p2_migrate.py (preserve); target era 8.1; explicit deltas left: none
+schema_version: repoforge-ir/1
+id: r-61f8101f
+kind: bugfix
+title: An empty-string default is shown as "" in help
+summary: With show_default, a default of the empty string is rendered as "" in the option's help record.
+repo:
+  adapter: click
+  commit: 61f8101f4e0d02cb902ef17853fa35ad88185265
+  tag: ''
+provenance: human-authored
+command:
+  name: cli
+  params:
+  - name: limit
+    decls:
+    - --limit
+    default: ''
+    attrs:
+      show_default: true
+      help: Limit.
+  - name: label
+    decls:
+    - --label
+    default: x
+    attrs:
+      show_default: true
+  - name: count
+    decls:
+    - -c
+    - --count
+    type: int
+    default: 1
+    attrs:
+      show_default: true
+  - name: shout
+    decls:
+    - --shout
+    secondary:
+    - --no-shout
+    kind: flag
+    default: false
+    attrs:
+      show_default: true
+ops:
+- id: limit_cli
+  op: read_source
+  param: limit
+  source: cli
+- id: limit_con
+  op: read_source
+  param: limit
+  source: config
+- id: limit_def
+  op: read_source
+  param: limit
+  source: default
+- id: limit_src
+  op: resolve_precedence
+  param: limit
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - limit_cli
+  - limit_con
+  - limit_def
+- id: label_cli
+  op: read_source
+  param: label
+  source: cli
+- id: label_con
+  op: read_source
+  param: label
+  source: config
+- id: label_def
+  op: read_source
+  param: label
+  source: default
+- id: label_src
+  op: resolve_precedence
+  param: label
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - label_cli
+  - label_con
+  - label_def
+- id: count_cli
+  op: read_source
+  param: count
+  source: cli
+- id: count_con
+  op: read_source
+  param: count
+  source: config
+- id: count_def
+  op: read_source
+  param: count
+  source: default
+- id: count_src
+  op: resolve_precedence
+  param: count
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - count_cli
+  - count_con
+  - count_def
+- id: shout_cli
+  op: read_source
+  param: shout
+  source: cli
+- id: shout_con
+  op: read_source
+  param: shout
+  source: config
+- id: shout_def
+  op: read_source
+  param: shout
+  source: default
+- id: shout_src
+  op: resolve_precedence
+  param: shout
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - shout_cli
+  - shout_con
+  - shout_def
+- id: help_names
+  op: help_fragment
+  slot: names
+  params: &id001
+  - limit
+  - label
+  - count
+- id: help_text
+  op: help_fragment
+  slot: help
+  params: *id001
+- id: help_default
+  op: help_fragment
+  slot: extra
+  key: default
+  template: 'default: {value}'
+  params: *id001
+  default_from: default_map
+- id: help_names_switch
+  op: help_fragment
+  slot: names
+  params:
+  - shout
+- id: help_text_switch
+  op: help_fragment
+  slot: help
+  params:
+  - shout
+- id: help_default_switch
+  op: help_fragment
+  slot: extra
+  key: default
+  template: 'default: {value}'
+  params:
+  - shout
+  default_from: declared
+unexpressed: []
+target:
+  repo: click
+  version: 8.1.8

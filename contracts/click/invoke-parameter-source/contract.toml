@@ -1,0 +1,78 @@
+# C6 (Step 2 §5): a real bug at the pin, based on upstream issue #2753.
+# Picked by the user on 2026-11-24 with decision (a): add ParameterSource.INVOKE.
+# The instruction states the result for (i) invoke keyword arguments, (ii) parameters filled in during
+# invoke, (iii) values passed through forward. It is written from this contract, not from the issue text.
+# repro.py shows the bug at the pin; the builder runs it and keeps its output in repoforge-build.json.
+schema_version = "repoforge-contract/1"
+instruction = "instruction.md"
+reference_patch = "reference.diff"
+feature_tests = "test_feature.py"
+reproduction = "repro.py"
+
+[repo]
+url = "https://github.com/pallets/click"
+tag = "8.5.1"
+commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+adapter = "click"
+
+[task]
+id = "invoke-parameter-source"
+title = "Fix: get_parameter_source returns None after ctx.invoke / ctx.forward (add ParameterSource.INVOKE)"
+type = "bugfix"
+description = "Record parameter sources for commands run by Context.invoke and Context.forward, adding ParameterSource.INVOKE for keyword arguments"
+difficulty = "hard"
+expert_time_estimate_min = 60
+junior_time_estimate_min = 240
+keywords = ["click", "python", "cli", "bugfix", "context", "parameter-source"]
+guard_note = "The 5 guards keep the calling context's own sources unchanged, keep None for parameters with expose_value=False and for unknown names, keep a plain-callable invoke free of recorded sources, and keep command-line parsing and the values passed by invoke/forward exactly as at the pin."
+
+[task.variation]
+area = "core-context"
+rule_kinds = ["state", "source-precedence", "ordering", "compatibility"]
+api_surface = "changed-behaviour"
+
+[task.public_prior_attempt]
+# One AI-generated PR for #2753 was closed by the maintainers ("AI junk"); its diff is public.
+kind = "rejected_ai_pr"
+issue = "https://github.com/pallets/click/issues/2753"
+urls = ["https://github.com/pallets/click/pull/3790"]
+
+[[wrong_patches]]
+id = "w1-caller-source-for-kwargs-pr3790"
+path = "wrong/w1-caller-source-for-kwargs-pr3790.diff"
+derived_from = "https://github.com/pallets/click/pull/3790"
+breaks = "Invoke keyword arguments copy the caller's source for the same name (else DEFAULT) instead of INVOKE, and default_map values report DEFAULT (src change of the PR ported to the pin, plus the INVOKE member the spec requires so tests compare behaviour, not a missing name; its tests dropped)"
+expect_failing = [
+    "test_invoke_keyword_argument_reports_invoke",
+    "test_invoke_keyword_argument_ignores_the_callers_own_source",
+    "test_invoke_keyword_argument_equal_to_default_still_reports_invoke",
+    "test_invoke_arguments_too",
+    "test_invoke_filled_from_default_map_reports_default_map",
+    "test_forward_keyword_argument_reports_invoke",
+    "test_forward_value_without_a_recorded_source_reports_invoke",
+    "test_forward_after_invoke_keeps_invoke",
+]
+
+[[wrong_patches]]
+id = "w2-forward-reports-invoke"
+path = "wrong/w2-forward-reports-invoke.diff"
+breaks = "forward reports INVOKE for copied values instead of the source the calling context recorded"
+expect_failing = [
+    "test_forward_copies_commandline_source",
+    "test_forward_copies_default_source",
+    "test_forward_copies_environment_and_default_map_sources",
+    "test_forward_after_invoke_keeps_invoke",
+]
+
+[[wrong_patches]]
+id = "w3-invoke-member-last"
+path = "wrong/w3-invoke-member-last.diff"
+breaks = "Appends INVOKE after DEFAULT, so it compares as less explicit than a default"
+expect_failing = ["test_invoke_member_is_ordered_between_environment_and_default_map"]
+
+[resources]
+cpus = 2
+memory_mb = 4096
+agent_timeout_sec = 1800
+verifier_timeout_sec = 600
+build_timeout_sec = 900

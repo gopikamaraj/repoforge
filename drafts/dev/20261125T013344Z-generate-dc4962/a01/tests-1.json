@@ -1,0 +1,63 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a01",
+  "backend": "ollama",
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "34db24345dda424a4ee0c04b3d84e4b5e837f9c7e11284a732f2ce6029f09ff9",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "0ad3cf3fa7522ed085c4bf3f82dcb7abb1081cd9b8375191db9ef34df4962274"
+  },
+  "meta": {
+    "chunks": 943,
+    "done_reason": "stop",
+    "eval_duration_ns": 5254713000,
+    "first_token_s": 1.078,
+    "load_duration_ns": 4764100,
+    "max_gap_between_chunks_s": 1.078,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 5897176600
+  },
+  "model_digest": "22130167c4c20e20c7b71454612966ca8e8171e9b3cc8ab6ce8aa6cbfec79643",
+  "model_reported": "qwen3.8:27b",
+  "model_requested": "qwen3.8:27b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 0,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "1525f564bf48f113e3f9f1c2c01ededfdfd865a410110dfa1a36616035aef113",
+  "raw_response": "{\n  \"test_source\": \"import pytest\\nfrom click import command, group, pass_ctx_attr\\n\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n\\n    return tag\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_pass_ctx_attr_info_name_normal():\\n    \\\"\\\"\\\"R1 normal: callback receives ctx.info_name as first arg for a named command.\\\"\\\"\\\"\\n    results = []\\n\\n    @command(name=\\\"mycmd\\\")\\n    @pass_ctx_attr(\\\"info_name\\\")\\n    def mycmd(info_name):\\n        results.append(info_name)\\n\\n    from click.testing import CliRunner\\n\\n    runner = CliRunner()\\n    result = runner.invoke(mycmd, [])\\n    assert result.exit_code == 0\\n    assert results == [\\\"mycmd\\\"]\\n\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_pass_ctx_attr_info_name_boundary_empty_name():\\n    \\\"\\\"\\\"R1 boundary: command with empty name passes empty string.\\\"\\\"\\\"\\n    results = []\\n\\n    @command(name=\\\"\\\")\\n    @pass_ctx_attr(\\\"info_name\\\")\\n    def empty_cmd(info_name):\\n        results.append(info_name)\\n\\n    from click.testing import CliRunner\\n\\n    runner = CliRunner()\\n    result = runner.invoke(empty_cmd, [])\\n    assert result.exit_code == 0\\n    assert results == [\\\"\\\"]\\n\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_pass_ctx_attr_info_name_with_other_args():\\n    \\\"\\\"\\\"R1 interaction: pass_ctx_attr works alongside other parameters.\\\"\\\"\\\"\\n    results = []\\n\\n    @command(name=\\\"mycmd\\\")\\n    @pass_ctx_attr(\\\"info_name\\\")\\n    def mycmd(info_name, extra):\\n        results.append((info_name, extra))\\n\\n    from click.testing import CliRunner\\n\\n    runner = CliRunner()\\n    result = runner.invoke(mycmd, [\\\"hello\\\"])\\n    assert result.exit_code == 0\\n    assert results == [(\\\"mycmd\\\", \\\"hello\\\")]\\n\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_pass_ctx_attr_parent_in_group():\\n    \\\"\\\"\\\"R2 normal: callback inside a group receives parent Context object.\\\"\\\"\\\"\\n    results = []\\n\\n    @group()\\n    def cli():\\n        pass\\n\\n    @cli.command(name=\\\"subcmd\\\")\\n    @pass_ctx_attr(\\\"parent\\\")\\n    def subcmd(parent):\\n        results.append(parent)\\n\\n    from click.testing import CliRunner\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cli, [\\\"subcmd\\\"])\\n    assert result.exit_code == 0\\n    assert len(results) == 1\\n    # parent should be a Context object (not None)\\n    assert results[0] is not None\\n    assert results[0].info_name == \\\"cli\\\"\\n\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_pass_ctx_attr_parent_top_level_none():\\n    \\\"\\\"\\\"R2 boundary: top-level command with no parent receives None.\\\"\\\"\\\"\\n    results = []\\n\\n    @command(name=\\\"topcmd\\\")\\n    @pass_ctx_attr(\\\"parent\\\")\\n    def topcmd(parent):\\n        results.append(parent)\\n\\n    from click.testing import CliRunner\\n\\n    runner = CliRunner()\\n    result = runner.invoke(topcmd, [])\\n    assert result.exit_code == 0\\n    assert results == [None]\\n\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_pass_ctx_attr_parent_nested_group():\\n    \\\"\\\"\\\"R2 interaction: nested group - inner command receives immediate parent Context.\\\"\\\"\\\"\\n    results = []\\n\\n    @group()\\n    def root():\\n        pass\\n\\n    @group()\\n    def mid():\\n        pass\\n\\n    @mid.command(name=\\\"leaf\\\")\\n    @pass_ctx_attr(\\\"parent\\\")\\n    def leaf(parent):\\n        results.append(parent)\\n\\n    root.add_command(mid)\\n\\n    from click.testing import CliRunner\\n\\n    runner = CliRunner()\\n    result = runner.invoke(root, [\\\"mid\\\", \\\"leaf\\\"])\\n    assert result.exit_code == 0\\n    assert len(results) == 1\\n    # parent should be the mid group's context\\n    assert results[0] is not None\\n    assert results[0].info_name == \\\"mid\\\"\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T013344Z-generate-dc4962",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 6.328,
+  "seed": 0,
+  "started_at": "2026-11-25T01:34:01.319573+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1585,
+  "tokens_out": 1041,
+  "try": 1
+}

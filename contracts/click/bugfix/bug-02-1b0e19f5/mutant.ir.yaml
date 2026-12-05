@@ -1,0 +1,115 @@
+id: r-1b0e19f5
+kind: bugfix
+title: The missing-option hint names an envvar only when one is configured
+summary: 'A required option that is missing is reported as "Missing option ''--x''." With show_envvar=True and an
+  envvar configured the hint adds " (env var: ''X'')"; without a configured envvar nothing is added.'
+repo:
+  adapter: click
+  commit: 1b0e19f50595a07957bd96a600c37cd44b7e0cc3
+target:
+  repo: click
+  version: 8.2.2
+command:
+  params:
+  - name: foo
+    decls:
+    - --foo
+    attrs:
+      required: true
+      show_envvar: true
+  - name: bar
+    decls:
+    - --bar
+    envvar: BAR
+    attrs:
+      required: true
+      show_envvar: true
+  - name: baz
+    decls:
+    - --baz
+    envvar: BAZ
+    attrs:
+      required: true
+ops:
+- id: foo_cli
+  op: read_source
+  param: foo
+  source: cli
+- id: foo_cfg
+  op: read_source
+  param: foo
+  source: config
+- id: foo_def
+  op: read_source
+  param: foo
+  source: default
+- id: foo_src
+  after:
+  - foo_cli
+  - foo_cfg
+  - foo_def
+  op: resolve_precedence
+  param: foo
+  order:
+  - cli
+  - config
+  - default
+- id: bar_cli
+  op: read_source
+  param: bar
+  source: cli
+- id: bar_env
+  op: read_source
+  param: bar
+  source: env
+- id: bar_cfg
+  op: read_source
+  param: bar
+  source: config
+- id: bar_def
+  op: read_source
+  param: bar
+  source: default
+- id: bar_src
+  after:
+  - bar_cli
+  - bar_env
+  - bar_cfg
+  - bar_def
+  op: resolve_precedence
+  param: bar
+  order:
+  - cli
+  - env
+  - config
+  - default
+- id: baz_cli
+  op: read_source
+  param: baz
+  source: cli
+- id: baz_env
+  op: read_source
+  param: baz
+  source: env
+- id: baz_cfg
+  op: read_source
+  param: baz
+  source: config
+- id: baz_def
+  op: read_source
+  param: baz
+  source: default
+- id: baz_src
+  after:
+  - baz_cli
+  - baz_env
+  - baz_cfg
+  - baz_def
+  op: resolve_precedence
+  param: baz
+  order:
+  - cli
+  - env
+  - config
+  - default
+schema_version: repoforge-ir/1

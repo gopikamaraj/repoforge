@@ -1,0 +1,44 @@
+# Research candidate click-specs-v2-r2-07 (llm-specs-v2); counted = false. Do not edit: regenerate from the decision log.
+schema_version: repoforge-ir/1
+api:
+- {doc: A mapping from input strings to foreign enum variants., kind: new_parameter, name: enum_map, owner: Option,
+  signature: 'Option(..., enum_map={''debug'': LogLevel.DEBUG})', value_type: dict}
+command:
+  params:
+  - api_args:
+      enum_map: {debug: EXT_DEBUG, info: EXT_INFO}
+    decls: [--level]
+    kind: option
+    name: level
+    type: str
+id: foreign-enum-support
+kind: feature
+ops:
+- {id: l_cli, op: read_source, param: level, source: cli}
+- after: [l_cli]
+  id: l_res
+  op: resolve_precedence
+  order: [cli]
+  param: level
+- after: [l_res]
+  fn: {kind: lower}
+  id: l_trans
+  op: transform
+  param: level
+- after: [l_trans]
+  id: l_val
+  on_error: l_err
+  op: validate
+  param: level
+  predicate:
+    kind: one_of
+    values: [debug, info]
+- error_class: bad_parameter
+  fields: {value: raw.repr}
+  id: l_err
+  op: format_error
+  template: Invalid level {value}. Use debug or info.
+summary: Maps command-line input strings to external enum variants using a custom transformation function.
+title: Support Foreign Enum Values
+provenance: search
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}

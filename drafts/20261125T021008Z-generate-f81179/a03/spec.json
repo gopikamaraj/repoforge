@@ -1,0 +1,37 @@
+{
+  "task_id": "progressbar-initial-pos",
+  "title": "Support initial position offset in progressbar (initial_pos)",
+  "description": "Allow click.progressbar to initialize progress from a non-zero position using a new initial_pos parameter.",
+  "goal": "When resuming interrupted batch processing, file downloads, or multi-step migrations from an existing checkpoint, CLI progress bars should accurately reflect the completed portion instead of starting at 0%.\n\n```python\n# Resume processing from record 400 out of 1000\nwith click.progressbar(records, length=1000, initial_pos=400, label=\"Syncing\") as bar:\n    for record in bar:\n        sync_record(record)\n```",
+  "api_sketch": "```python\ndef progressbar(\n    iterable: cabc.Iterable[V] | None = None,\n    length: int | None = None,\n    label: str | None = None,\n    hidden: bool = False,\n    show_eta: bool = True,\n    show_percent: bool | None = None,\n    show_pos: bool = False,\n    item_show_func: t.Callable[[V | None], str | None] | None = None,\n    fill_char: str = \"#\",\n    empty_char: str = \"-\",\n    bar_template: str = \"%(label)s  [%(bar)s]  %(info)s\",\n    info_sep: str = \"  \",\n    width: int = 36,\n    file: t.TextIO | None = None,\n    color: bool | None = None,\n    update_min_steps: int = 1,\n    initial_pos: int = 0,\n) -> ProgressBar[V]:\n    ...\n```",
+  "rules": [
+    {
+      "id": "R1",
+      "kind": "state",
+      "text": "When click.progressbar(..., initial_pos=N) is called, the progress bar's pos attribute is initialized to the resolved starting position (defaulting to 0 when initial_pos is omitted), and its pct attribute is initialized to min(pos / length, 1.0) if length is specified and positive (or 0.0 otherwise); calling bar.update(n_steps) increments pos by n_steps from that starting position and updates pct to min(pos / length, 1.0) if length is positive."
+    },
+    {
+      "id": "R2",
+      "kind": "boundary",
+      "text": "The resolved starting position is validated and bounded: if initial_pos < 0, click.progressbar raises ValueError(\"initial_pos must be non-negative\"); if length is specified and initial_pos > length, the resolved starting position is clamped to length."
+    }
+  ],
+  "new_public_names": [
+    "click.progressbar(initial_pos=)"
+  ],
+  "touch_points": [
+    "src/click/termui.py::progressbar",
+    "src/click/termui.py::ProgressBar.__init__"
+  ],
+  "guard_note": "Calls to progressbar() without initial_pos keep their existing behavior with pos starting at 0 and pct starting at 0.0.",
+  "difficulty": "easy",
+  "expert_time_estimate_min": 30,
+  "junior_time_estimate_min": 60,
+  "keywords": [
+    "termui",
+    "progressbar",
+    "initial_pos",
+    "state",
+    "boundary"
+  ]
+}

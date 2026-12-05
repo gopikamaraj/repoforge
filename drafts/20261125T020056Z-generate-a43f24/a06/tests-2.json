@@ -1,0 +1,68 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "feedback",
+    "harness",
+    "public_api",
+    "required_cases"
+  ],
+  "attempt_id": "a06",
+  "backend": "ollama",
+  "chain": [
+    "ollama",
+    "gemini"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "3c019cef9772f17e80d3e8d45889d184de2ae642144aec3bf4e7c3f962714245",
+    "feedback": "9da14e54dbcae8f4a74035712758611485fed002d6d5b3c3e4721bef3e1134fa",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "public_api": "508a67260426816e0fd4c797fd11085caf53bc1775526f49a9a2daae9f5eafcc",
+    "required_cases": "1f160893885a6ee6effefaab9d7896d282bd35879a6656def83d410b361e1844"
+  },
+  "meta": {
+    "chunks": 1426,
+    "done_reason": "stop",
+    "eval_duration_ns": 4511632000,
+    "first_token_s": 0.938,
+    "load_duration_ns": 6127700,
+    "max_gap_between_chunks_s": 0.938,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 4790803100
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 2,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 2,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-2.prompt.txt",
+  "prompt_sha256": "e82d5865d92701f9ad8cd0d568ac95a8c2ce5932087b7615dc9eaf125f5f2acb",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\nimport io\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_invoke_with_standard_string_input():\\n    \\\"\\\"\\\"Guard: Ensure standard string input still works as expected.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command()\\n    @click.pass_context\\n    def echo_ctx(ctx):\\n        click.echo(ctx.obj.get('input', ''))\\n    \\n    # We use a dummy command that reads from stdin\\n    @click.command()\\n    def echo_stdin():\\n        click.echo(click.get_text_stream('stdin').read())\\n\\n    result = runner.invoke(echo_stdin, input=\\\"standard string\\\")\\n    assert result.exit_code == 0\\n    assert result.output == \\\"standard string\\\\n\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_invoke_with_bytes_input_utf8():\\n    \\\"\\\"\\\"R1: Test that bytes input is passed correctly for UTF-8 content.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command()\\n    def echo_stdin():\\n        click.echo(click.get_text_stream('stdin').read())\\n\\n    input_bytes = b\\\"hello bytes\\\"\\n    result = runner.invoke(echo_stdin, input=input_bytes)\\n    assert result.exit_code == 0\\n    assert result.output == \\\"hello bytes\\\\n\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_invoke_with_bytes_input_non_utf8_latin1():\\n    \\\"\\\"\\\"R1: Test that bytes input containing non-UTF-8 is preserved and decoded via charset.\\\"\\\"\\\"\\n    # Use latin-1 to ensure we can decode the specific byte\\n    runner = CliRunner(charset='latin-1')\\n    @click.command()\\n    def echo_stdin():\\n        click.echo(click.get_text_stream('stdin').read())\\n\\n    # 0xFF is not valid UTF-8 but valid in latin-1\\n    input_bytes = b\\\"hello \\\\xff\\\"\\n    result = runner.invoke(echo_stdin, input=input_bytes)\\n    assert result.exit_code == 0\\n    # In latin-1, 0xFF is 'ÿ'\\n    assert result.output == \\\"hello ÿ\\\\n\\\"\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_invoke_with_empty_bytes():\\n    \\\"\\\"\\\"R1: Test boundary case of empty bytes input.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command()\\n    def echo_stdin():\\n        click.echo(click.get_text_stream('stdin').read())\\n\\n    result = runner.invoke(echo_stdin, input=b\\\"\\\")\\n    assert result.exit_code == 0\\n    assert result.output == \\\"\\\"\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_invoke_with_large_bytes_input():\\n    \\\"\\\"\\\"R1: Test boundary case of large bytes input.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command()\\n    def echo_stdin():\\n        click.echo(click.get_text_stream('stdin').read())\\n\\n    input_bytes = b\\\"a\\\" * 10000\\n    result = runner.invoke(echo_stdin, input=input_bytes)\\n    assert result.exit_code == 0\\n    assert result.output == \\\"a\\\" * 10000 + \\\"\\\\n\\\"\\n\\n@rule(\\\"R1\\\", \\\"invalid\\\")\\ndef test_invoke_with_bytes_that_cannot_be_decoded_by_charset():\\n    \\\"\\\"\\\"R1: Test that if bytes cannot be decoded by the runner's charset, it doesn't crash during invoke, \\n    but the command receives the raw bytes.\\\"\\\"\\\"\\n    # Runner expects utf-8\\n    runner = CliRunner(charset='utf-8')\\n    \\n    @click.command()\\n    def check_raw_bytes():\\n        # We read raw bytes from stdin to verify what actually arrived\\n        import sys\\n        raw = sys.stdin.buffer.read()\\n        # We echo the hex representation to avoid encoding issues in the result.output\\n        click.echo(raw.hex())\\n\\n    # 0x80 is invalid UTF-8\\n    input_bytes = b\\\"\\\\x80\\\"\\n    result = runner.invoke(check_raw_bytes, input=input_bytes)\\n    \\n    assert result.exit_code == 0\\n    # The command should have received 0x80\\n    assert result.output.strip() == \\\"80\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_invoke_with_mixed_bytes_and_strings_in_command():\\n    \\\"\\\"\\\"R1: Ensure bytes input doesn't interfere with command's ability to handle other streams.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    \\n    @click.command()\\n    def complex_stdin():\\n        import sys\\n        # Read everything from stdin\\n        data = sys.stdin.buffer.read()\\n        click.echo(data.hex())\\n\\n    input_bytes = b\\\"\\\\x01\\\\x02\\\\x03\\\"\\n    result = runner.invoke(complex_stdin, input=input_bytes)\\n    assert result.exit_code == 0\\n    assert result.output.strip() == \\\"010203\\\"\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T020056Z-generate-a43f24",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 5.344,
+  "seed": 2,
+  "started_at": "2026-11-25T02:04:43.807771+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 2615,
+  "tokens_out": 1426,
+  "try": 1
+}

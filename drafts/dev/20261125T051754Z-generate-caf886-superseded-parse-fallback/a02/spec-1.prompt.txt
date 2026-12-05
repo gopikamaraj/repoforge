@@ -1,0 +1,216 @@
+[system]
+You design coding tasks for evaluating software engineers on a real open-source Python repository.
+Given a brief (the kind of task wanted) and an excerpt of the repository's public API, propose ONE new
+task that satisfies every constraint in the brief.
+
+Requirements:
+- The feature must be genuinely useful, small and self-contained, and must NOT already exist.
+- Use distinctive names for anything new (avoid generic words such as 'name', 'value', 'default').
+- Rules (R1..Rn) are the contract. Each rule states exact inputs and outputs: exact return values,
+  exact exception types and exact message strings where errors are involved. A tester who reads only
+  the rules must be able to write tests that a correct implementation passes and wrong ones fail.
+- Never mention tests, test files or test names. Do not prescribe private helper names.
+- new_public_names lists every new public name, in the forms 'pkg.Name' (new export),
+  'pkg.Class.member' (new method or attribute) or 'pkg.Class(param=)' (new keyword parameter).
+- touch_points lists the existing code an implementer must read or change
+  ('path', 'path::Symbol' or 'path::Class.method'), paths relative to the repository root.
+- The kinds of the rules must include the brief's rule_kind; the number of rules must equal the brief's
+  rule_count.
+- guard_note is ONE sentence naming existing behaviour that must keep working unchanged (for example
+  "Options without the new parameter keep their current parsing and help output."). It is not advice.
+- Prefer behaviour that is observable through return values, raised exceptions with exact messages,
+  or exact command output; avoid anything that depends on timing, the terminal or the environment.
+- <worked_examples> (if given) are tasks already accepted for this repository. They show the expected
+  precision of rules and API sketches. Do NOT reuse their features or names.
+- Name touch points precisely ('path::Class.method'); a bare path is only right for a short file.
+
+[user]
+<worked_examples>
+### Accepted task `metavar-ellipsis` (type change, area help-formatting, rule kinds output-format, boundary, compatibility, api surface changed-behaviour)
+Title: Mark repeatable options (multiple=True) with ... in help output
+
+Instruction (excerpt):
+
+## Background
+
+An option declared with `multiple=True` can be given several times (`--tag a --tag b`), but its help row looks exactly like a single-value option's:
+
+```
+  --tag TEXT  Tag to apply.
+```
+
+Readers cannot tell that the option can be repeated. Click already writes `...` after a metavar when a parameter takes several values at once (`nargs`). Use the same marker for repeatable options.
+
+## Required behaviour
+
+The marker is three dots, `...`, placed directly after the metavar with no space.
+
+1. **Repeatable options get the marker.** An option has `multiple=True` and takes a value; it is neither a flag (`is_flag`) nor a counter (`count=True`). Its metavar ends with `...`. This covers:
+   - a metavar derived from the type: `--tag TEXT...`, `--count INTEGER...`;
+   - a `click.Choice`: `--mode [fast|slow]...`;
+   - an explicit `metavar=`: with `metavar="NAME"` the help row shows `--tag NAME...`. With `metavar="X Y"`, `nargs=2` and `multiple=True`, it shows `--pt X Y...`.
+2. **Never more than one marker.** If the metavar already ends with `...`, nothing is added:
+   - an explicit `metavar="ITEM..."` stays `ITEM...`;
+   - an option with `nargs=2` and `multiple=True` and no explicit metavar shows `FLOAT...` (click already adds the marker for `nargs`), not `FLOAT......`.
+3. **The metavar itself changes, not only the help text.** `Option.make_metavar(ctx)` returns the marked form (`"TEXT..."`, `"NAME..."`, `"[a|b]..."`), so the help row and anything else that builds on `make_metavar` (such as a custom help formatter) see the same text.
+4. **Everything else stays as it is:**
+   - options without `multiple=True`, including an explicit metavar with `nargs=2` (`--pt X Y` stays unmarked) and the existing `nargs` marker (`--point FLOAT...`);
+   - flags and counters, even with `multiple=True`: `--verbose` and `--shout / --no-shout` show no metavar and no marker;
+   - arguments: their usage forms (`[FILES]...`, `SRC...`) are unchanged;
+   - parsing: repeated values are collected exactly as before.
+
+## Constraints
+
+- Keep all existing behaviour not covered above, and click's existing test suite passing.
+- Do not add new dependencies.
+
+
+### Accepted task `format-test-result` (type feature, area testing, rule kinds output-format, api surface new-function)
+Spec draft it was generated from:
+```json
+{
+ "title": "Add format_result helper in click.testing for test diagnostics",
+ "api_sketch": "```python\n# In click.testing\nfrom click.testing import Result\n\ndef format_result(result: Result) -> str:\n    \"\"\"Return a formatted diagnostic summary of an invoked Result.\"\"\"\n```",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "output-format",
+   "text": "`format_result(result)` returns a string formatted as `Exit code: {result.exit_code}\\nException: {exc_text}\\n{output_text}` where `{exc_text}` is `'None'` if `result.exception` is `None`, `f'{type(result.exception).__name__}: {result.exception}'` if `result.exception` is not `None` and `str(result.exception)` is non-empty, and `f'{type(result.exception).__name__}'` if `result.exception` is not `None` and `str(result.exception)` is empty; and `{output_text}` is `'Output: (no output)'` if `result.output` is empty (`\"\"`), or `f'Output:\\n{result.output}'` if `result.output` is non-empty."
+  }
+ ],
+ "new_public_names": [
+  "click.testing.format_result"
+ ],
+ "touch_points": [
+  "src/click/testing.py"
+ ],
+ "guard_note": "Existing CliRunner invocation, output stream isolation, and Result attributes remain unchanged."
+}
+```
+
+### Accepted task `missing-prerequisite-error` (type feature, area error-reporting, rule kinds cross-parameter, error-format, api surface new-type)
+Spec draft it was generated from:
+```json
+{
+ "title": "Add click.MissingPrerequisite exception for cross-parameter dependency validation",
+ "api_sketch": "```python\nfrom click.exceptions import UsageError\nimport collections.abc as cabc\n\nclass MissingPrerequisite(UsageError):\n    param_name: str\n    prerequisites: tuple[str, ...]\n\n    def __init__(self,\n        param_name: str,\n        prerequisites: str | cabc.Sequence[str],\n        message: str | None = None,\n        ctx: Context | None = None,\n    ) -> None: ...\n```",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "cross-parameter",
+   "text": "`click.MissingPrerequisite` inherits from `click.UsageError` and accepts `param_name: str`, `prerequisites: str | cabc.Sequence[str]`, optional `message: str | None = None`, and optional `ctx: Context | None = None`. If `prerequisites` is a non-empty `str`, it is normalized to a 1-tuple `(prerequisites,)`; if it is a sequence of strings, it is converted to `tuple[str, ...]`. If `prerequisites` is empty (an empty string or an empty sequence), `ValueError` is raised with the message `'At least one prerequisite must be provided.'`. The instance stores `param_name` as `self.param_name`, the normalized tuple as `self.prerequisites`, and `ctx` as `self.ctx`."
+  },
+  {
+   "id": "R2",
+   "kind": "error-format",
+   "text": "If `message` is `None`, `self.message` is formatted as `'Missing prerequisite for \\'{param_name}\\': {formatted_prereqs}'`, where `formatted_prereqs` is `', '.join(self.prerequisites)`. If `message` is a non-`None` string, `self.message` is set to that string. Calling `format_message()` returns `self.message`."
+  }
+ ],
+ "new_public_names": [
+  "click.MissingPrerequisite"
+ ],
+ "touch_points": [
+  "src/click/exceptions.py",
+  "src/click/__init__.py"
+ ],
+ "guard_note": "Existing exception classes, usage errors, and command execution without MissingPrerequisite continue to format and exit as before."
+}
+```
+</worked_examples>
+
+<brief>
+{
+ "schema": "repoforge-brief/1",
+ "index": 1,
+ "seed": 3,
+ "cell": {
+  "task_type": "change",
+  "area": "decorators",
+  "rule_kind": "state",
+  "api_surface": "new-parameter",
+  "rule_count": 1
+ },
+ "coverage_score": 6,
+ "tied_cells": 4,
+ "area_files": [
+  "src/click/decorators.py"
+ ],
+ "constraints": [
+  "Task type 'change': an intentional change of existing behaviour, with guard tests that pin what must stay the same (guards pass both before and after the change).",
+  "API surface 'new-parameter': add one new keyword parameter to an existing public class or function.",
+  "Area 'decorators': the change lives mainly in ['src/click/decorators.py'].",
+  "Exactly 1 numbered rule(s) R1..R1. At least one rule has kind 'state'. Every rule is checkable by a black-box test through the public API.",
+  "The task must be new: no existing public name may be reused for the new API, and it must not duplicate an existing task (listed under existing_tasks).",
+  "A competent engineer can finish it in 30-120 minutes, in fewer than about 150 changed lines.",
+  "No new dependencies, no network, no changes to the repository's existing tests."
+ ],
+ "existing_tasks": [
+  {
+   "id": "conflicts-with",
+   "title": "Add mutually exclusive options to click (conflicts_with)",
+   "type": "feature",
+   "area": "core-parsing"
+  },
+  {
+   "id": "duration",
+   "title": "Add a click.Duration parameter type (1h30m -> timedelta)",
+   "type": "feature",
+   "area": "types"
+  },
+  {
+   "id": "envvar-error-hint",
+   "title": "Fix: error messages omit the env var derived from auto_envvar_prefix",
+   "type": "bugfix",
+   "area": "error-reporting"
+  },
+  {
+   "id": "format-test-result",
+   "title": "Add format_result helper in click.testing for test diagnostics",
+   "type": "feature",
+   "area": "testing"
+  },
+  {
+   "id": "missing-prerequisite-error",
+   "title": "Add click.MissingPrerequisite exception for cross-parameter dependency validation",
+   "type": "feature",
+   "area": "error-reporting"
+  },
+  {
+   "id": "invoke-parameter-source",
+   "title": "Fix: get_parameter_source returns None after ctx.invoke / ctx.forward (add ParameterSource.INVOKE)",
+   "type": "bugfix",
+   "area": "core-context"
+  },
+  {
+   "id": "metavar-ellipsis",
+   "title": "Mark repeatable options (multiple=True) with ... in help output",
+   "type": "change",
+   "area": "help-formatting"
+  }
+ ]
+}
+</brief>
+
+<study_excerpt>
+Area `decorators`: files ['src/click/decorators.py']
+
+## module click.decorators (src/click/decorators.py)
+def pass_context(f: t.Callable[te.Concatenate[Context, P], R]) -> t.Callable[P, R]  # Marks a callback as wanting to receive the current context object as first argument.
+def pass_obj(f: t.Callable[te.Concatenate[T, P], R]) -> t.Callable[P, R]  # Similar to :func:`pass_context`, but only pass the object on the context onwards (:attr:`Context.obj
+def make_pass_decorator(object_type: type[T], ensure: bool=False) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]  # Given an object type this creates a decorator that will work similar to :func:`pass_obj` but instead
+def pass_meta_key(key: str, *, doc_description: str | None=None) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]  # Create a decorator that passes a key from :attr:`click.Context.meta` as the first argument to the de
+def command(name: str | _AnyCallable | None=None, cls: type[CmdType] | None=None, **attrs: t.Any) -> Command | t.Callable[[_AnyCallable], Command | CmdType]  # Creates a new :class:`Command` and uses the decorated function as callback.  This will also automati
+def group(name: str | _AnyCallable | None=None, cls: type[GrpType] | None=None, **attrs: t.Any) -> Group | t.Callable[[_AnyCallable], Group | GrpType]  # Creates a new :class:`Group` with a function as callback.  This works otherwise the same as :func:`c
+def argument(*param_decls: str, cls: type[Argument] | None=None, **attrs: t.Any) -> t.Callable[[FC], FC]  # Attaches an argument to the command.  All positional arguments are passed as parameter declarations 
+def option(*param_decls: str, cls: type[Option] | None=None, **attrs: t.Any) -> t.Callable[[FC], FC]  # Attaches an option to the command.  All positional arguments are passed as parameter declarations to
+def confirmation_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]  # Add a ``--yes`` option which shows a prompt before continuing if not passed. If the prompt is declin
+def password_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]  # Add a ``--password`` option which prompts for a password, hiding input and asking to enter the value
+def version_option(version: str | None=None, *param_decls: str, package_name: str | None=None, prog_name: str | None=None, message: str | None=None, **kwargs: t.Any) -> t.Callable[[FC], FC]  # Add a ``--version`` option which immediately prints the version number and exits the program.
+def custom_version_option(callback: t.Callable[[Context], str], *param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]  # Add a ``--version`` option whose output is produced by ``callback``.
+def help_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]  # Pre-configured ``--help`` option which immediately prints the help page and exits the program.
+
+Existing test files covering these modules: ['tests/test_abort_interrupt.py', 'tests/test_arguments.py', 'tests/test_basic.py', 'tests/test_chain.py', 'tests/test_command_decorators.py', 'tests/test_commands.py', 'tests/test_context.py', 'tests/test_custom_classes.py', 'tests/test_defaults.py', 'tests/test_formatting.py', 'tests/test_info_dict.py', 'tests/test_normalization.py', 'tests/test_options.py', 'tests/test_shell_completion.py', 'tests/test_stream_lifecycle.py', 'tests/test_termui.py', 'tests/test_testing.py', 'tests/test_utils/test_confirm.py', 'tests/test_utils/test_echo.py', 'tests/test_utils/test_open_file.py', 'tests/test_utils/test_prompt.py', 'tests/test_utils/test_sentinel.py']
+Names exported by the package: Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text
+</study_excerpt>
+
+Answer with one JSON object matching the response schema. No prose outside it.

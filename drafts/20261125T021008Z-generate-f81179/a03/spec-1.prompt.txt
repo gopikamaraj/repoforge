@@ -1,0 +1,118 @@
+[system]
+You design coding tasks for evaluating software engineers on a real open-source Python repository.
+Given a brief (the kind of task wanted) and an excerpt of the repository's public API, propose ONE new
+task that satisfies every constraint in the brief.
+
+Requirements:
+- The feature must be genuinely useful, small and self-contained, and must NOT already exist.
+- Use distinctive names for anything new (avoid generic words such as 'name', 'value', 'default').
+- Rules (R1..Rn) are the contract. Each rule states exact inputs and outputs: exact return values,
+  exact exception types and exact message strings where errors are involved. A tester who reads only
+  the rules must be able to write tests that a correct implementation passes and wrong ones fail.
+- Never mention tests, test files or test names. Do not prescribe private helper names.
+- new_public_names lists every new public name, in the forms 'pkg.Name' (new export),
+  'pkg.Class.member' (new method or attribute) or 'pkg.Class(param=)' (new keyword parameter).
+- touch_points lists the existing code an implementer must read or change
+  ('path', 'path::Symbol' or 'path::Class.method'), paths relative to the repository root.
+- The kinds of the rules must include the brief's rule_kind; the number of rules must equal the brief's
+  rule_count.
+- guard_note is ONE sentence naming existing behaviour that must keep working unchanged (for example
+  "Options without the new parameter keep their current parsing and help output."). It is not advice.
+- Prefer behaviour that is observable through return values, raised exceptions with exact messages,
+  or exact command output; avoid anything that depends on timing, the terminal or the environment.
+
+[user]
+<brief>
+{
+ "schema": "repoforge-brief/1",
+ "index": 2,
+ "seed": 2,
+ "cell": {
+  "task_type": "change",
+  "area": "termui",
+  "rule_kind": "state",
+  "api_surface": "new-parameter",
+  "rule_count": 2
+ },
+ "coverage_score": 6,
+ "tied_cells": 36,
+ "area_files": [
+  "src/click/termui.py",
+  "src/click/utils.py"
+ ],
+ "constraints": [
+  "Task type 'change': an intentional change of existing behaviour, with guard tests that pin what must stay the same (guards pass both before and after the change).",
+  "API surface 'new-parameter': add one new keyword parameter to an existing public class or function.",
+  "Area 'termui': the change lives mainly in ['src/click/termui.py', 'src/click/utils.py'].",
+  "Exactly 2 numbered rule(s) R1..R2. At least one rule has kind 'state'. Every rule is checkable by a black-box test through the public API. The rules interact: at least one behaviour depends on two rules at once.",
+  "The task must be new: no existing public name may be reused for the new API, and it must not duplicate an existing task (listed under existing_tasks).",
+  "A competent engineer can finish it in 30-120 minutes, in fewer than about 150 changed lines.",
+  "No new dependencies, no network, no changes to the repository's existing tests."
+ ],
+ "existing_tasks": [
+  {
+   "id": "conflicts-with",
+   "title": "Add mutually exclusive options to click (conflicts_with)",
+   "type": "feature",
+   "area": "core-parsing"
+  },
+  {
+   "id": "duration",
+   "title": "Add a click.Duration parameter type (1h30m -> timedelta)",
+   "type": "feature",
+   "area": "types"
+  },
+  {
+   "id": "envvar-error-hint",
+   "title": "Fix: error messages omit the env var derived from auto_envvar_prefix",
+   "type": "bugfix",
+   "area": "error-reporting"
+  },
+  {
+   "id": "invoke-parameter-source",
+   "title": "Fix: get_parameter_source returns None after ctx.invoke / ctx.forward (add ParameterSource.INVOKE)",
+   "type": "bugfix",
+   "area": "core-context"
+  },
+  {
+   "id": "metavar-ellipsis",
+   "title": "Mark repeatable options (multiple=True) with ... in help output",
+   "type": "change",
+   "area": "help-formatting"
+  }
+ ]
+}
+</brief>
+
+<study_excerpt>
+Area `termui`: files ['src/click/termui.py', 'src/click/utils.py']
+
+## module click.termui (src/click/termui.py)
+def hidden_prompt_func(prompt: str) -> str
+def prompt(text: str, default: V | str | None=None, hide_input: bool=False, confirmation_prompt: bool | str=False, type: ParamType[V, str] | type[V] | None=None, value_proc: t.Callable[[str], V] | None=None, prompt_suffix: str=': ', show_default: bool | str=True, err: bool=False, show_choices: bool=True) -> V  # Prompts a user for input.  This is a convenience function that can be used to prompt a user for inpu
+def confirm(text: str, default: bool | None=False, abort: bool=False, prompt_suffix: str=': ', show_default: bool=True, err: bool=False) -> bool  # Prompts for confirmation (yes/no question).
+def get_pager_file(color: bool | None=None) -> t.ContextManager[t.TextIO]  # Context manager.
+def echo_via_pager(text_or_generator: cabc.Iterable[str] | t.Callable[[], cabc.Iterable[str]] | str, color: bool | None=None) -> None  # This function takes a text and shows it via an environment specific pager on stdout.
+def progressbar(iterable: cabc.Iterable[V] | None=None, length: int | None=None, label: str | None=None, hidden: bool=False, show_eta: bool=True, show_percent: bool | None=None, show_pos: bool=False, item_show_func: t.Callable[[V | None], str | None] | None=None, fill_char: str='#', empty_char: str='-', bar_template: str='%(label)s  [%(bar)s]  %(info)s', info_sep: str='  ', width: int=36, file: t.TextIO | None=None, color: bool | None=None, update_min_steps: int=1) -> ProgressBar[V]  # This function creates an iterable context manager that can be used to iterate over something while s
+def clear() -> None  # Clears the terminal screen.  This will have the effect of clearing the whole visible space of the te
+def style(text: t.Any, fg: int | tuple[int, int, int] | str | None=None, bg: int | tuple[int, int, int] | str | None=None, bold: bool | None=None, dim: bool | None=None, underline: bool | None=None, overline: bool | None=None, italic: bool | None=None, blink: bool | None=None, reverse: bool | None=None, strikethrough: bool | None=None, reset: bool=True) -> str  # Styles a text with ANSI styles and returns the new string.  By default the styling is self contained
+def unstyle(text: str) -> str  # Removes ANSI styling information from a string.  Usually it's not necessary to use this function as 
+def secho(message: t.Any | None=None, file: t.IO[t.AnyStr] | None=None, nl: bool=True, err: bool=False, color: bool | None=None, **styles: t.Any) -> None  # This function combines :func:`echo` and :func:`style` into one call.  As such the following two call
+def edit(text: str | bytes | bytearray | None=None, editor: str | None=None, env: cabc.Mapping[str, str] | None=None, require_save: bool=True, extension: str='.txt', filename: str | os.PathLike[str] | cabc.Iterable[str | os.PathLike[str]] | None=None) -> str | bytes | bytearray | None  # Edits the given text in the defined editor.  If an editor is given (should be the full path to the e
+def launch(url: str, wait: bool=False, locate: bool=False) -> int  # This function launches the given URL (or filename) in the default viewer application for this file t
+def getchar(echo: bool=False) -> str  # Fetches a single character from the terminal and returns it.  This will always return a unicode char
+def raw_terminal() -> AbstractContextManager[int]
+def pause(info: str | None=None, err: bool=False) -> None  # This command stops execution and waits for the user to press any key to continue.  This is similar t
+
+## module click.utils (src/click/utils.py)
+def make_str(value: t.Any) -> str  # Converts a value into a valid string.
+def echo(message: object=None, file: t.IO[t.Any] | None=None, nl: bool=True, err: bool=False, color: bool | None=None) -> None  # Print a message and newline to stdout or a file. This should be used instead of :func:`print` becaus
+def open_file(filename: str | os.PathLike[str], mode: str='r', encoding: str | None=None, errors: str | None='strict', lazy: bool=False, atomic: bool=False) -> t.IO[t.Any]  # Open a file, with extra behavior to handle ``'-'`` to indicate a standard stream, lazy open on write
+def format_filename(filename: str | bytes | os.PathLike[str] | os.PathLike[bytes], shorten: bool=False) -> str  # Format a filename as a string for display. Ensures the filename can be displayed by replacing any in
+def get_app_dir(app_name: str, roaming: bool=True, force_posix: bool=False) -> str  # Returns the config folder for the application.  The default behavior is to return whatever is most a
+
+Existing test files covering these modules: ['tests/test_abort_interrupt.py', 'tests/test_arguments.py', 'tests/test_basic.py', 'tests/test_chain.py', 'tests/test_command_decorators.py', 'tests/test_commands.py', 'tests/test_context.py', 'tests/test_custom_classes.py', 'tests/test_defaults.py', 'tests/test_formatting.py', 'tests/test_normalization.py', 'tests/test_options.py', 'tests/test_shell_completion.py', 'tests/test_stream_lifecycle.py', 'tests/test_termui.py', 'tests/test_testing.py', 'tests/test_utils/test_confirm.py', 'tests/test_utils/test_echo.py', 'tests/test_utils/test_echo_via_pager.py', 'tests/test_utils/test_format_filename.py', 'tests/test_utils/test_open_file.py', 'tests/test_utils/test_prompt.py', 'tests/test_utils/test_style.py']
+Names exported by the package: Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text
+</study_excerpt>
+
+Answer with one JSON object matching the response schema. No prose outside it.

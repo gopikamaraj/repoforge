@@ -1,0 +1,41 @@
+# Research candidate click-specs-r2-02 (llm-specs); counted = false. Do not edit: regenerate from the decision log.
+schema_version: repoforge-ir/1
+api: []
+command:
+  params:
+  - {kind: argument, name: filename}
+id: multi-validation
+kind: feature
+ops:
+- {id: fn_cli, op: read_source, param: filename, source: cli}
+- after: [fn_cli]
+  id: fn_res
+  op: resolve_precedence
+  order: [cli]
+  param: filename
+- after: [fn_res]
+  id: fn_len
+  on_error: fn_len_err
+  op: validate
+  param: filename
+  predicate: {kind: length, min: 1, min_inclusive: true}
+- after: [fn_len]
+  id: fn_reg
+  on_error: fn_reg_err
+  op: validate
+  param: filename
+  predicate: {kind: regex, pattern: \.txt$}
+- error_class: bad_parameter
+  fields: {}
+  id: fn_len_err
+  op: format_error
+  template: Filename cannot be empty.
+- error_class: bad_parameter
+  fields: {value: raw.repr}
+  id: fn_reg_err
+  op: format_error
+  template: Filename must end with .txt.
+summary: Apply multiple validation rules (e.g., length and regex) to a single argument.
+title: Combine Multiple Validation Rules
+provenance: search
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}

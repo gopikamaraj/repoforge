@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="27" time="0.181" timestamp="2026-12-02T13:05:08.886987+00:00" hostname="2e532ebe3b04"><testcase classname="" name="test_both_on_command_line_is_usage_error" time="0.004" /><testcase classname="" name="test_order_on_command_line_does_not_change_message" time="0.001" /><testcase classname="" name="test_declared_on_later_option_only_is_symmetric" time="0.001"><failure message="assert &quot;Error: Option '--json' cannot be used together with option '--yaml'.&quot; in &quot;Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Option '--yaml' cannot be used together with option '--json'.\n&quot;&#10; +  where &quot;Error: Option '--json' cannot be used together with option '--yaml'.&quot; = conflict_message()&#10; +  and   &quot;Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Option '--yaml' cannot be used together with option '--json'.\n&quot; = &lt;Result SystemExit(2)&gt;.output">def test_declared_on_later_option_only_is_symmetric():
+        @click.command()
+        @click.option("--json", "json_", is_flag=True)
+        @click.option("--yaml", is_flag=True, conflicts_with=["json_"])
+        def cli(json_, yaml):
+            click.echo("ran")
+    
+        result = CliRunner().invoke(cli, ["--yaml", "--json"])
+        assert result.exit_code == 2
+        # Options are listed in declaration order, not in the order they were typed
+        # and not by which side declared the conflict.
+&gt;       assert conflict_message() in result.output
+E       assert "Error: Option '--json' cannot be used together with option '--yaml'." in "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Option '--yaml' cannot be used together with option '--json'.\n"
+E        +  where "Error: Option '--json' cannot be used together with option '--yaml'." = conflict_message()
+E        +  and   "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Option '--yaml' cannot be used together with option '--json'.\n" = &lt;Result SystemExit(2)&gt;.output
+
+/tests/test_feature.py:58: AssertionError</failure></testcase><testcase classname="" name="test_single_or_no_option_runs_normally[args0-json=False yaml=False]" time="0.001" /><testcase classname="" name="test_single_or_no_option_runs_normally[args1-json=True yaml=False]" time="0.001" /><testcase classname="" name="test_single_or_no_option_runs_normally[args2-json=False yaml=True]" time="0.001" /><testcase classname="" name="test_value_options_and_short_names_in_message" time="0.001" /><testcase classname="" name="test_secondary_flag_counts_as_explicit_regardless_of_value" time="0.001" /><testcase classname="" name="test_multiple_and_count_options_conflict_when_given" time="0.001" /><testcase classname="" name="test_environment_variable_counts_as_explicit" time="0.001" /><testcase classname="" name="test_auto_envvar_prefix_counts_as_explicit" time="0.001" /><testcase classname="" name="test_both_from_environment_conflict" time="0.001" /><testcase classname="" name="test_default_value_never_conflicts" time="0.000" /><testcase classname="" name="test_default_map_never_conflicts" time="0.001" /><testcase classname="" name="test_prompted_value_never_conflicts" time="0.001" /><testcase classname="" name="test_single_string_is_one_name" time="0.001" /><testcase classname="" name="test_conflicts_are_not_transitive" time="0.001" /><testcase classname="" name="test_first_conflicting_pair_in_declaration_order_is_reported" time="0.001"><failure message="assert &quot;Error: Option '--a' cannot be used together with option '--c'.&quot; in &quot;Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Option '--b' cannot be used together with option '--d'.\n&quot;&#10; +  where &quot;Error: Option '--a' cannot be used together with option '--c'.&quot; = conflict_message(&quot;'--a'&quot;, &quot;'--c'&quot;)&#10; +  and   &quot;Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Option '--b' cannot be used together with option '--d'.\n&quot; = &lt;Result SystemExit(2)&gt;.output">def test_first_conflicting_pair_in_declaration_order_is_reported():
+        @click.command()
+        @click.option("--a", is_flag=True)
+        @click.option("--b", is_flag=True, conflicts_with=["d"])
+        @click.option("--c", is_flag=True, conflicts_with=["a"])
+        @click.option("--d", is_flag=True)
+        def cli(a, b, c, d):
+            pass
+    
+        result = CliRunner().invoke(cli, ["--d", "--c", "--b", "--a"])
+        assert result.exit_code == 2
+&gt;       assert conflict_message("'--a'", "'--c'") in result.output
+E       assert "Error: Option '--a' cannot be used together with option '--c'." in "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Option '--b' cannot be used together with option '--d'.\n"
+E        +  where "Error: Option '--a' cannot be used together with option '--c'." = conflict_message("'--a'", "'--c'")
+E        +  and   "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Option '--b' cannot be used together with option '--d'.\n" = &lt;Result SystemExit(2)&gt;.output
+
+/tests/test_feature.py:218: AssertionError</failure></testcase><testcase classname="" name="test_callback_does_not_run_on_conflict" time="0.001" /><testcase classname="" name="test_invalid_conflict_name_raises_type_error[bad0]" time="0.001" /><testcase classname="" name="test_invalid_conflict_name_raises_type_error[bad1]" time="0.001" /><testcase classname="" name="test_invalid_conflict_name_raises_type_error[bad2]" time="0.001" /><testcase classname="" name="test_conflict_inside_group_subcommand" time="0.001" /><testcase classname="" name="test_help_still_works_with_conflicting_options" time="0.001" /><testcase classname="" name="test_resilient_parsing_skips_the_check" time="0.000" /><testcase classname="" name="test_make_context_raises_usage_error" time="0.000" /><testcase classname="" name="test_info_dict_lists_conflicts_only_when_declared" time="0.000" /></testsuite></testsuites>

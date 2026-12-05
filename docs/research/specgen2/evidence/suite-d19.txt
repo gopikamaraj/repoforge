@@ -1,0 +1,86 @@
+........................................................................ [  9%]
+........................................................................ [ 18%]
+........................................................................ [ 28%]
+........................................................................ [ 37%]
+..........................s............................................. [ 46%]
+........................................................................ [ 56%]
+........................................................................ [ 65%]
+........................................................................ [ 75%]
+........................................................................ [ 84%]
+..................F..................................................... [ 93%]
+..............................................                           [100%]
+================================== FAILURES ===================================
+_____________ test_posts_need_the_page_token_and_the_page_origin ______________
+
+server = ('http://127.0.0.1:50373', '0ms5-3S1_Hu284ke5J49CyklZjdzrgbx6bAyWG2W3Cs')
+
+    def test_posts_need_the_page_token_and_the_page_origin(server: tuple[str, str]) -> None:
+        base, token = server
+        html = urllib.request.urlopen(base + "/", timeout=10).read().decode()
+        assert f'content="{token}"' in html
+        url = base + "/api/debug/option"
+        ok = {"Content-Type": "application/json", "X-RepoForge-Token": token, "Origin": base}
+        assert _post(url, {}, {**ok, "X-RepoForge-Token": "nope"}) == 403
+        assert _post(url, {}, {**ok, "Origin": "http://evil.example"}) == 403
+        assert _post(url, {}, {k: v for k, v in ok.items() if k != "Origin"}) == 403
+>       assert _post(url, {}, {**ok, "Content-Type": "text/plain"}) == 415
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\test_stepper.py:296: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\unit\test_stepper.py:281: in _post
+    with urllib.request.urlopen(req, timeout=30) as r:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\urllib\request.py:215: in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\urllib\request.py:515: in open
+    response = self._open(req, data)
+               ^^^^^^^^^^^^^^^^^^^^^
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\urllib\request.py:532: in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\urllib\request.py:492: in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\urllib\request.py:1373: in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\urllib\request.py:1348: in do_open
+    r = h.getresponse()
+        ^^^^^^^^^^^^^^^
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\http\client.py:1428: in getresponse
+    response.begin()
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\http\client.py:331: in begin
+    version, status, reason = self._read_status()
+                              ^^^^^^^^^^^^^^^^^^^
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\http\client.py:292: in _read_status
+    line = str(self.fp.readline(_MAXLINE + 1), "iso-8859-1")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <socket.SocketIO object at 0x00000286236DD690>
+b = <memory at 0x000002862383E800>
+
+    def readinto(self, b):
+        """Read up to len(b) bytes into the writable buffer *b* and return
+        the number of bytes read.  If the socket is non-blocking and no bytes
+        are available, None is returned.
+    
+        If *b* is non-empty, a 0 return value indicates that the connection
+        was shutdown at the other end.
+        """
+        self._checkClosed()
+        self._checkReadable()
+        if self._timeout_occurred:
+            raise OSError("cannot read from timed out object")
+        while True:
+            try:
+>               return self._sock.recv_into(b)
+                       ^^^^^^^^^^^^^^^^^^^^^^^
+E               ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine
+
+..\..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\socket.py:720: ConnectionAbortedError
+=========================== short test summary info ===========================
+SKIPPED [1] tests\security\test_no_secrets.py:69: no local .env
+FAILED tests/unit/test_stepper.py::test_posts_need_the_page_token_and_the_page_origin
+1 failed, 764 passed, 1 skipped, 29 deselected in 609.65s (0:10:09)

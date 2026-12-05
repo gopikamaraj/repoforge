@@ -1,0 +1,52 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..4c3d2d5 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2999,8 +2999,11 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        example: str | None = None,
+         **attrs: t.Any,
+     ) -> None:
++        if help:
++            help = inspect.cleandoc(help)
+         super().__init__(
+             param_decls,
+             type=type,
+@@ -3009,6 +3012,7 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        self.example: str | None = example
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+@@ -3405,7 +3409,7 @@ class Option(Parameter):
+         extra_items = []
+         if "envvars" in extra:
+             extra_items.append(
+-                _("env var: {var}").format(var=", ".join(extra["envvars"]))
++                _("env var ({var})").format(var=", ".join(extra["envvars"]))
+             )
+         if "default" in extra:
+             extra_items.append(_("default: {default}").format(default=extra["default"]))
+@@ -3414,6 +3418,9 @@ class Option(Parameter):
+         if "required" in extra:
+             extra_items.append(_(extra["required"]))
+ 
++        if getattr(self, "example", None) is not None:
++            extra_items.append("e.g. {value}".format(value=self.example))
++
+         if extra_items:
+             extra_str = "; ".join(extra_items)
+             help = f"{help}  [{extra_str}]" if help else f"[{extra_str}]"
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..b8731b0 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1435,3 +1435,4 @@ class OptionHelpExtra(t.TypedDict, total=False):
+     default: str
+     range: str
+     required: str
++    example: str

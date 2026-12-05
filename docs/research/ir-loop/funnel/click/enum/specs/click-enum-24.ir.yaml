@@ -1,0 +1,51 @@
+# Research candidate click-enum-24 (enum); counted = false. Do not edit: regenerate from the decision log.
+schema_version: repoforge-ir/1
+id: min-chars-units-label
+kind: feature
+title: 'min_chars, units_label: new keywords for arguments'
+summary: 'New keyword(s) on click.Argument for a positional argument: a value shorter than min_chars (characters,
+  or items for a repeated parameter) is rejected; the help line shows units_label as an extra item.'
+provenance: deterministic
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}
+api:
+- {kind: new_parameter, owner: Argument, name: min_chars, value_type: int, signature: 'click.Argument(..., min_chars=None)',
+  doc: 'A value shorter than min_chars (characters, or items for a repeated parameter) is rejected.', binds: length.min}
+- {kind: new_parameter, owner: Argument, name: units_label, value_type: str, signature: 'click.Argument(..., units_label=None)',
+  doc: The help line shows units_label as an extra item.}
+command:
+  name: cli
+  params:
+  - name: label
+    kind: argument
+    type: str
+    attrs: {help: The label.}
+    api_args: {min_chars: 2, units_label: seconds}
+  - name: name
+    decls: [--name]
+ops:
+- {id: label_cli, op: read_source, param: label, source: cli}
+- {id: label_con, op: read_source, param: label, source: config}
+- {id: label_def, op: read_source, param: label, source: default}
+- id: label_src
+  op: resolve_precedence
+  param: label
+  order: [cli, config, default]
+  after: [label_cli, label_con, label_def]
+- id: label_length_min
+  op: validate
+  param: label
+  after: [label_src]
+  on_error: label_length_min_msg
+  predicate: {kind: length, min: 2, min_inclusive: true, applies_to: value, skip_when_default: false}
+- id: label_length_min_msg
+  op: format_error
+  error_class: bad_parameter
+  template: got {count} characters or items, but at least {limit} are required.
+  fields: {count: count, limit: limit}
+- {id: name_cli, op: read_source, param: name, source: cli}
+- {id: name_cfg, op: read_source, param: name, source: config}
+- {id: name_def, op: read_source, param: name, source: default}
+- {id: help_names, op: help_fragment, slot: names}
+- {id: help_text, op: help_fragment, slot: help}
+- {id: help_units_label, op: help_fragment, slot: extra, key: attr, attr: units_label, template: 'unit: {value}'}
+unexpressed: []

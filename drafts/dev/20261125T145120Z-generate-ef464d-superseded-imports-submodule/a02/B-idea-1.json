@@ -1,0 +1,81 @@
+{
+  "allowed_inputs": [
+    "anchors",
+    "api_facts",
+    "brief",
+    "error",
+    "example",
+    "existing_tasks"
+  ],
+  "attempt_id": "a02",
+  "backend": "ollama",
+  "candidate": 0,
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "anchors": "9fbba28e24c93511de75b75605f808d5830fb110085b80e2377c4d45ef7ed29b",
+    "api_facts": "a0d87880ce236d995dfd7ef97bcb383b8c3f41faddeec879a99aa6f6d6162c96",
+    "brief": "7e668111631135edf33601ced489714358dc98131c59c2a4181ad420dadde0d0",
+    "error": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "example": "7b6fb5f06152a0080ff4b4c80f93af2de6839c905bde2ad963e676e20ccf3b75",
+    "existing_tasks": "bded1d1721fc1c3df47c0080f4254d4cabff8e62f1c537e58b3715816d50acea"
+  },
+  "meta": {
+    "chunks": 2562,
+    "context": {
+      "estimated_prompt_tokens": 3860,
+      "num_ctx": 65536,
+      "output_tokens": 299,
+      "prompt_chars": 11578,
+      "prompt_tokens": 5798,
+      "used_fraction": 0.093
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 4830544000,
+    "failover_reason": "primary busy with ['bge-m3:latest', 'gemma4:31b', 'gpt-oss:20b', 'qwen3-vl:latest']",
+    "first_token_s": 43.765,
+    "load_duration_ns": 373163146,
+    "max_gap_between_chunks_s": 2.609,
+    "server": "secondary",
+    "thinking": "*   Task type: `feature` (new capability).\n    *   Area: `shell-completion`.\n    *   Rule kind: `parsing` (at least one rule must be parsing).\n    *   API surface: `new-function` (add exactly one new public function or method).\n    *   Location: Mainly in `src/click/shell_completion.py`.\n    *   Constraints: 2 rules, interaction between them, small size (<150 lines), no new dependencies.\n\n    *   Existing functions: `split_arg_string`, `add_completion_class`, `get_completion_class`, `shell_complete`.\n    *   Existing classes: `ShellComplete`, `BashComplete`, `ZshComplete`, `FishComplete`, `PowerShellComplete`, `CompletionItem`.\n    *   `split_arg_string` is a utility that handles incomplete quotes/escapes.\n\n    *   The current shell completion logic relies on environment variables (`COMP_WORDS`, `COMP_CWORD`) and the `split_arg_string` function to parse the command line into arguments.\n    *   Maybe we need a way to \"reconstruct\" or \"normalize\" these arguments? Or perhaps a utility to handle specific parsing needs for shell completion that isn't just splitting?\n    *   Wait, `split_arg_string` is already there. What else is needed in the context of shell completion parsing?\n    *   Looking at `BashComplete.get_completion_args`: it uses `split_arg_string(os.environ[\"COMP_WORDS\"])`.\n    *   What if we want to provide a way to parse a raw command line string into the format used by `ShellComplete` (args and incomplete word) without relying on environment variables? This would be useful for testing or custom completion drivers.\n\n    *   Proposed function: `click.shell_completion.parse_completion_line(line, cword)`\n    *   Behavior: It takes a raw string (the command line) and the current cursor position index (`cword`), then returns the list of arguments before the cursor and the incomplete word at the cursor.\n    *   Wait, `split_arg_string` already does the splitting. The logic in `BashComplete.get_completion_args` is:\n        ```python\n        cwords = split_arg_string(os.environ[\"COMP_WORDS\"])\n        cword = int(os.environ[\"COMP_CWORD\"])\n        args = cwords[1:cword]\n        try:\n            incomplete = cwords[cword]\n        except IndexError:\n            incomplete = \"\"\n        ```\n    *   If I create a function `parse_completion_line(line, cword)`, it would encapsulate this logic.\n\n    *   R1 (Parsing): The function must use `split_arg_string` to split the input line into tokens, ensuring that incomplete quotes or escapes are handled as per `split_arg_string`'s behavior.\n    *   R2: Given a specific `cword` index, it must return a tuple of (arguments before the cursor, current word), where arguments exclude the program name (index 0).\n\n    *   Interaction: The final result depends on both the parsing logic (splitting) and the indexing logic (`cword`).\n\n    *   Name: `parse_completion_line`\n    *   Title: \"Add a utility to parse shell completion lines\"\n    *   Behaviour: Provide a function that converts a raw command line string and a cursor index into a list of arguments and an incomplete word.\n    *   New names: `click.shell_completion.parse_completion_line(line, cword)`\n    *   Changed names: []\n    *   Anchors: `src/click/shell_completion.py::split_arg_string` (since it's used).\n\n    *   Wait, is this \"too small\"? The prompt says 30-120 minutes. This is very simple. Let me check if there's something more substantial.\n    *   What about handling the `COMP_WORDS` environment variable logic? Currently, `BashComplete` and `ZshComplete` duplicate the code for getting args.\n    *   If I add `parse_completion_line`, I can then use it in those classes. But the prompt says \"API surface 'new-function'\", meaning adding one new public function. It doesn't forbid changing existing ones, but the primary goal is the new function.\n\n    *   Let's refine the rules:\n        1.  `parse_completion_line(line, cword)` must split `line` using `split_arg_string`. (Parsing rule)\n        2.  It must return a tuple where the first element is the slice of tokens from index 1 to `cword`, and the second element is the token at index `cword` or an empty string if out of bounds.\n\n    *   Wait, does this fit \"feature\"? Yes, it's a new public utility function.\n    *   Does it fit \"shell-completion\" area? Yes.\n    *   Is it in `src/click/shell_completion.py`? Yes.\n    *   Are there 2 rules? Yes.\n    *   Interaction: The output depends on both the splitting (R1) and the indexing (R2).\n\n    *   Let's double check if this is \"new\". `split_arg_string` exists, but a high-level parser for completion lines doesn't.\n\n    *   Wait, looking at the anchors:\n        `BashComplete.get_completion_args` and `ZshComplete.get_completion_args` are identical.\n        ```python\n        cwords = split_arg_string(os.environ[\"COMP_WORDS\"])\n        cword = int(os.environ[\"COMP_CWORD\"])\n        args = cwords[1:cword]\n\n        try:\n            incomplete = cwords[cword]\n        except IndexError:\n            incomplete = \"\"\n\n        return args, incomplete\n        ```\n    *   Adding `parse_completion_line` allows these classes to be refactored. Even if I don't refactor them in the task (since it says \"add one new public function\"), providing this utility is a feature for users who want to simulate completion or implement their own shell logic.\n\n    *   Let's check constraints again:\n        - `task_type`: feature.\n        - `area`: shell-completion.\n        - `rule_kind`: parsing.\n        - `api_surface`: new-function.\n        - `rule_count`: 2.\n        - Interaction: \"at least one behaviour depends on two rules at once\". The return value of the function depends on both the splitting logic and the index slicing.\n\n    *   Is there a better idea? Maybe something about handling different shell quoting styles? No, that's too complex for 120 mins.\n    *   What about `click.shell_completion.get_completion_args(line: str, cword: int)`? That sounds like a good name.\n\n    *   Let's refine the rules to be very precise:\n        R1: The function must use `split_arg_string` to tokenize the input string.\n        R2: For a given `cword`, it returns a tuple where the first element is tokens from index 1 up to (but not including) `cword`, and the second element is the token at index `cword` or an empty string if the index is out of range.\n\n    *   Wait, I should check if this function already exists in some other form.\n        Looking at `api_facts`: `split_arg_string` is there. `shell_complete` is there. No `parse_completion_line`.\n\n    *   One detail: the program name (index 0) is always skipped in Click's shell completion logic because the shell usually passes the command itself as part of the words list, but Click only cares about the arguments passed to the command.\n\n    *   Let's check if I can make it slightly more interesting.\n        What if `cword` is optional? No, keep it simple.\n\n    *   Final check on JSON fields:\n        - name: `parse-completion-line`\n        - title: \"Add a utility to parse shell completion lines\"\n        - behaviour: \"The library will provide a function to split a raw command line string into arguments and an incomplete word based on a cursor index.\"\n        - new_names: [\"click.shell_completion.parse_completion_line(line=, cword=)\"] (Wait, the prompt says `click.mod.func(param=)`, so `click.shell_completion.parse_completion_line(line=, cword=)` is correct).\n        - changed_names: []\n        - anchors: [\"src/click/shell_completion.py::split_arg_string\"]\n        - rule_sketch: [ \"R1: The function must use split_arg_string to tokenize the input line.\", \"R2: It returns a tuple of (args, incomplete) where args is the slice from index 1 to cword and incomplete is the token at cword or an empty string.\" ]\n        - estimated_changed_lines: 15.\n        - tags: { ... }\n\n    *   Wait, I need to make sure it's a \"feature\" (new capability). Yes, this utility doesn't exist.\n    *   Is the rule kind \"parsing\"? Yes, R1 is about tokenization/parsing.\n    *   Interaction? The final tuple depends on both the tokens generated by `split_arg_string` and the index provided as `cword`.\n\n    *   One last check: Does it fit in 30-120 mins? Yes. Is it < 150 lines? Yes. No new dependencies? Yes.\n\n    *   Wait, I should make sure the function signature is clear.\n        `def parse_completion_line(line: str, cword: int) -> tuple[list[str], str]:`\n\n    *   Let's double check if `split_arg_string` is enough for \"parsing\". Yes, it handles quotes and escapes.\n\n    *   Wait, I just noticed that the prompt says \"at least one rule has kind 'parsing'\". R1 is definitely parsing.\n    *   \"The rules interact: at least one behaviour depends on two rules at once.\" The return value (the tuple) depends on both the result of `split_arg_string` and the logic for slicing based on `cword`.\n\n    *   Let's refine the rule sketch to be more \"precise and testable\":\n        1. `parse_completion_line(line, cword)` must return a tuple where the first element is a list of tokens from index 1 up to `cword` as parsed by `split_arg_string`.\n        2. The second element of the returned tuple must be the token at index `cword` if it exists, otherwise an empty string.\n\n    *   Actually, let's make R1 purely about parsing:\n        R1: The function must use `split_arg_string` to tokenize the input line, ensuring that incomplete quotes or escapes are preserved as partial tokens.\n        R2: For a given `cword`, it returns a tuple where the first element is the slice of tokens from index 1 up to `cword`, and the second element is the token at index `cword` (or empty string if out of bounds).\n\n    *   This looks solid.",
+    "thinking_chars": 9604,
+    "total_duration_ns": 48074914648
+  },
+  "model_digest": "6316f0629137b426c9d9b853ffc4c8209589f30ee39aebede6285096c0ff47e7",
+  "model_reported": "gemma4:31b",
+  "model_requested": "gemma4:31b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 5,
+    "stream": true,
+    "temperature": 0.0,
+    "think": true
+  },
+  "output_schema_sha256": "9eee17ce52a7160bbf67b4a4b94ffd91d68e90ce4e5ec6090806f7126328cb60",
+  "paid": false,
+  "prompt_file": "B-idea-1.prompt.txt",
+  "prompt_sha256": "2057a7cb278551663db3005c69b68e7f3c14925c1f341841c2c3aeb5f58a31f1",
+  "raw_response": "{\n \"name\": \"parse-completion-line\",\n \"title\": \"Add a utility to parse shell completion lines\",\n \"behaviour\": \"The library will provide a function that converts a raw command line string and a cursor index into a list of arguments (excluding the program name) and an incomplete word.\",\n \"new_names\": [\n  \"click.shell_completion.parse_completion_line(line=, cword=)\"\n ],\n \"changed_names\": [],\n \"anchors\": [\n  \"src/click/shell_completion.py::split_arg_string\"\n ],\n \"rule_sketch\": [\n  \"R1: The function must use split_arg_string to tokenize the input line, ensuring that incomplete quotes or escapes are handled as partial tokens.\",\n  \"R2: For a given cword index, it returns a tuple where the first element is the slice of tokens from index 1 up to cword and the second element is the token at index cword (or an empty string if out of bounds).\"\n ],\n \"estimated_changed_lines\": 15,\n \"tags\": {\n  \"task_type\": \"feature\",\n  \"area\": \"shell-completion\",\n  \"rule_kind\": \"parsing\",\n  \"api_surface\": \"new-function\",\n  \"rule_count\": 2\n }\n}",
+  "role": "B-idea",
+  "run_id": "20261125T145120Z-generate-ef464d",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 48.594,
+  "seed": 5,
+  "started_at": "2026-11-25T15:10:25.801791+00:00",
+  "status": "ok",
+  "temperature": 0.0,
+  "timeout_s": 600.0,
+  "tokens_in": 5798,
+  "tokens_out": 299,
+  "try": 1
+}

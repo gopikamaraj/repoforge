@@ -1,0 +1,54 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "public_api",
+    "required_cases"
+  ],
+  "attempt_id": "a04",
+  "backend": "gemini",
+  "chain": [
+    "gemini",
+    "ollama"
+  ],
+  "cost_basis": "estimated from tokens at $0.75/$3.75 per Mtok in/out (https://ai.google.dev/gemini-api/docs/pricing (redirects to aistudio.google.com/docs/pricing), read 2026-11-25: Standard paid tier, valid through 2026-12-31 (1.50/7.50 from 2027-01-01); output includes thinking tokens)",
+  "cost_usd": 0.023141,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "2ea3aa656e70489eb43521206ec05252b067d75f904eb388a9afedfda839b8ed",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "public_api": "508a67260426816e0fd4c797fd11085caf53bc1775526f49a9a2daae9f5eafcc",
+    "required_cases": "76915e1bc046c1d61998d9dea3d604386fcbc53ecad3cb2e4e485bc95204f85a"
+  },
+  "meta": {
+    "finish_reason": "STOP",
+    "thoughts_tokens": 3735
+  },
+  "model_digest": null,
+  "model_reported": "gemini-3.8-flash",
+  "model_requested": "gemini-3.8-flash",
+  "n": 1,
+  "options": {
+    "maxOutputTokens": 36000,
+    "responseMimeType": "application/json",
+    "seed": 2,
+    "temperature": 0
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": true,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "614653655e355e487a7bc3440fc6d4ec7838081a36a73b78eb2ea3bb17a6a886",
+  "raw_response": "{\"test_source\": \"import pytest\\nimport click\\nimport click.testing\\n\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n\\n    return tag\\n\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_guard_cli_runner_invoke_success():\\n    @click.command()\\n    def cmd():\\n        click.echo(\\\"all good\\\")\\n\\n    runner = click.testing.CliRunner()\\n    res = runner.invoke(cmd)\\n    assert res.exit_code == 0\\n    assert res.output == \\\"all good\\\\n\\\"\\n    assert res.exception is None\\n\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_guard_cli_runner_invoke_exception():\\n    @click.command()\\n    def cmd():\\n        raise ValueError(\\\"guard error\\\")\\n\\n    runner = click.testing.CliRunner()\\n    res = runner.invoke(cmd)\\n    assert res.exit_code == 1\\n    assert isinstance(res.exception, ValueError)\\n\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_format_result_no_exception_no_output():\\n    runner = click.testing.CliRunner()\\n    result = click.testing.Result(\\n        runner=runner,\\n        stdout_bytes=b\\\"\\\",\\n        stderr_bytes=b\\\"\\\",\\n        output_bytes=b\\\"\\\",\\n        return_value=None,\\n        exit_code=0,\\n        exception=None,\\n    )\\n    expected = \\\"Exit code: 0\\\\nException: None\\\\nOutput: (no output)\\\"\\n    assert click.testing.format_result(result) == expected\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_format_result_no_exception_with_output():\\n    runner = click.testing.CliRunner()\\n    result = click.testing.Result(\\n        runner=runner,\\n        stdout_bytes=b\\\"hello world\\\\n\\\",\\n        stderr_bytes=b\\\"\\\",\\n        output_bytes=b\\\"hello world\\\\n\\\",\\n        return_value=None,\\n        exit_code=0,\\n        exception=None,\\n    )\\n    expected = \\\"Exit code: 0\\\\nException: None\\\\nOutput:\\\\nhello world\\\\n\\\"\\n    assert click.testing.format_result(result) == expected\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_format_result_exception_with_message_no_output():\\n    runner = click.testing.CliRunner()\\n    exc = ValueError(\\\"bad input provided\\\")\\n    result = click.testing.Result(\\n        runner=runner,\\n        stdout_bytes=b\\\"\\\",\\n        stderr_bytes=b\\\"\\\",\\n        output_bytes=b\\\"\\\",\\n        return_value=None,\\n        exit_code=1,\\n        exception=exc,\\n    )\\n    expected = \\\"Exit code: 1\\\\nException: ValueError: bad input provided\\\\nOutput: (no output)\\\"\\n    assert click.testing.format_result(result) == expected\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_format_result_exception_with_message_and_output():\\n    runner = click.testing.CliRunner()\\n    exc = RuntimeError(\\\"task failed\\\")\\n    result = click.testing.Result(\\n        runner=runner,\\n        stdout_bytes=b\\\"step 1 complete\\\\n\\\",\\n        stderr_bytes=b\\\"\\\",\\n        output_bytes=b\\\"step 1 complete\\\\n\\\",\\n        return_value=None,\\n        exit_code=1,\\n        exception=exc,\\n    )\\n    expected = \\\"Exit code: 1\\\\nException: RuntimeError: task failed\\\\nOutput:\\\\nstep 1 complete\\\\n\\\"\\n    assert click.testing.format_result(result) == expected\\n\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_format_result_exception_empty_message_no_output():\\n    runner = click.testing.CliRunner()\\n    exc = RuntimeError()\\n    assert str(exc) == \\\"\\\"\\n    result = click.testing.Result(\\n        runner=runner,\\n        stdout_bytes=b\\\"\\\",\\n        stderr_bytes=b\\\"\\\",\\n        output_bytes=b\\\"\\\",\\n        return_value=None,\\n        exit_code=1,\\n        exception=exc,\\n    )\\n    expected = \\\"Exit code: 1\\\\nException: RuntimeError\\\\nOutput: (no output)\\\"\\n    assert click.testing.format_result(result) == expected\\n\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_format_result_exception_empty_message_with_output():\\n    runner = click.testing.CliRunner()\\n    exc = Exception()\\n    assert str(exc) == \\\"\\\"\\n    result = click.testing.Result(\\n        runner=runner,\\n        stdout_bytes=b\\\"processing\\\\n\\\",\\n        stderr_bytes=b\\\"\\\",\\n        output_bytes=b\\\"processing\\\\n\\\",\\n        return_value=None,\\n        exit_code=1,\\n        exception=exc,\\n    )\\n    expected = \\\"Exit code: 1\\\\nException: Exception\\\\nOutput:\\\\nprocessing\\\\n\\\"\\n    assert click.testing.format_result(result) == expected\\n\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_format_result_non_zero_exit_code_without_exception():\\n    runner = click.testing.CliRunner()\\n    result = click.testing.Result(\\n        runner=runner,\\n        stdout_bytes=b\\\"\\\",\\n        stderr_bytes=b\\\"\\\",\\n        output_bytes=b\\\"\\\",\\n        return_value=None,\\n        exit_code=127,\\n        exception=None,\\n    )\\n    expected = \\\"Exit code: 127\\\\nException: None\\\\nOutput: (no output)\\\"\\n    assert click.testing.format_result(result) == expected\\n\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_format_result_whitespace_only_output():\\n    runner = click.testing.CliRunner()\\n    result = click.testing.Result(\\n        runner=runner,\\n        stdout_bytes=b\\\"\\\\n\\\",\\n        stderr_bytes=b\\\"\\\",\\n        output_bytes=b\\\"\\\\n\\\",\\n        return_value=None,\\n        exit_code=0,\\n        exception=None,\\n    )\\n    expected = \\\"Exit code: 0\\\\nException: None\\\\nOutput:\\\\n\\\\n\\\"\\n    assert click.testing.format_result(result) == expected\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_format_result_invoked_command_success():\\n    @click.command()\\n    def cli():\\n        click.echo(\\\"hello from cli\\\")\\n\\n    runner = click.testing.CliRunner()\\n    result = runner.invoke(cli)\\n    expected = \\\"Exit code: 0\\\\nException: None\\\\nOutput:\\\\nhello from cli\\\\n\\\"\\n    assert click.testing.format_result(result) == expected\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_format_result_invoked_command_exception():\\n    @click.command()\\n    def cli():\\n        raise ValueError(\\\"boom\\\")\\n\\n    runner = click.testing.CliRunner()\\n    result = runner.invoke(cli)\\n    expected = \\\"Exit code: 1\\\\nException: ValueError: boom\\\\nOutput: (no output)\\\"\\n    assert click.testing.format_result(result) == expected\\n\"}",
+  "role": "tests",
+  "run_id": "20261125T021008Z-generate-f81179",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 44.594,
+  "seed": 2,
+  "started_at": "2026-11-25T03:01:52.879058+00:00",
+  "status": "ok",
+  "timeout_s": 300.0,
+  "tokens_in": 2690,
+  "tokens_out": 5633,
+  "try": 1
+}

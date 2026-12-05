@@ -1,0 +1,29 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..76a684c 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2999,6 +2999,7 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        env_presence: bool = False,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3009,6 +3010,7 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        self.env_presence: bool = env_presence
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+@@ -3594,6 +3596,8 @@ class Option(Parameter):
+         # Absent environment variable or an empty string is interpreted as unset.
+         if rv is None:
+             return None
++        if getattr(self, 'env_presence', None) and self.is_flag:
++            return self.flag_activation_value
+ 
+         # Non-boolean flags are more liberal in what they accept. But a flag being a
+         # flag, its envvar value still needs to be analyzed to determine if the flag is

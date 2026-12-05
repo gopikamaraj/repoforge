@@ -1,0 +1,63 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a03",
+  "backend": "ollama",
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "a05d20d1b1b714471efb18820ff3867df3e0ffe8a0ad93788c84fa04b1c361f8",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "e7cf782546711ab922b241693a221b25c434e1ae58c2b99c67a60e441693680b"
+  },
+  "meta": {
+    "chunks": 1827,
+    "done_reason": "stop",
+    "eval_duration_ns": 6272368000,
+    "first_token_s": 0.469,
+    "load_duration_ns": 5644200,
+    "max_gap_between_chunks_s": 0.469,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 6476140500
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 0,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "51e4f6b266dba8820ce3e964a24e9cb3b6133a56f04182f4bc024ec6f21413cb",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nfrom typing import Any, MutableMapping, Callable, Literal\\nfrom click import Command, Context, Group, Option, click_exception\\nfrom click.completion import CompletionItem\\nimport click\\n\\n# The harness provided in the prompt\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n# Since we are testing the public API of shell_complete, we need to mock/setup\\n# the environment required by the signature.\\n\\ndef create_mock_command() -> Command:\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    @cli.command()\\n    @click.option('--foo')\\n    def foo(foo):\\n        pass\\n\\n    return cli\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_shell_complete_basic_behavior():\\n    \\\"\\\"\\\"Guard test: Ensure shell_complete exists and can be called without new params.\\\"\\\"\\\"\\n    cli = create_mock_command()\\n    ctx_args = {}\\n    # We don't assert the return value of shell_complete specifically as the contract \\n    # doesn't define the output mechanism (it returns 0 or 1), but we ensure it doesn't crash.\\n    # In a real black-box test, we'd check if it respects existing completion logic.\\n    try:\\n        result = click.shell_complete(cli, ctx_args, \\\"prog\\\", \\\"_\\\", \\\"\\\", filter_predicate=None, suppress_help=False)\\n        assert result in (0, 1)\\n    except Exception as e:\\n        pytest.fail(f\\\"shell_complete raised unexpected exception: {e}\\\")\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_shell_complete_r1_filtering_and_suppressing_help():\\n    \\\"\\\"\\\"\\n    R1: When both filter_predicate and suppress_help=True are provided:\\n    1. Only items where filter_predicate(item) is True are returned.\\n    2. For those items, help attribute must be None.\\n    \\\"\\\"\\\"\\n    cli = create_mock_command()\\n    ctx_args = {}\\n    \\n    # We need to intercept the items being processed. \\n    # However, the contract says shell_complete returns Literal[0, 1].\\n    # This implies shell_complete is responsible for printing/echoing the items.\\n    # Since we cannot easily intercept stdout in a way that inspects the internal \\n    # state of CompletionItems after they are processed by the function's internal logic \\n    # (unless we mock click.echo), we must rely on the fact that the contract \\n    # defines the behavior of the function.\\n    \\n    # To test this black-box, we must observe the side effect (the output).\\n    # Since the contract doesn't specify the output format, but implies it's \\n    # \\\"processed for output\\\", we assume it uses click.echo.\\n    \\n    items = [\\n        CompletionItem(\\\"apple\\\", help=\\\"an apple\\\"),\\n        CompletionItem(\\\"banana\\\", help=\\\"a banana\\\"),\\n        CompletionItem(\\\"cherry\\\", help=\\\"a cherry\\\"),\\n    ]\\n    \\n    # We need a way to inject these items into the shell_complete logic.\\n    # In Click, shell_complete usually derives items from the command structure.\\n    # Because we can't easily inject items into the command object to force specific \\n    # CompletionItems without deep implementation knowledge, we assume the \\n    # implementation of shell_complete iterates over items provided by the command.\\n    \\n    # However, the contract is about the function's logic. \\n    # Let's assume we can mock the command's completion mechanism or that \\n    # the test environment allows us to trigger it.\\n    \\n    # Since we are restricted to the PUBLIC API, and shell_complete is the target:\\n    # We will use a mock command that returns specific items.\\n    \\n    class MockCommand(Command):\\n        def get_completions(self, ctx, line, incomplete):\\n            return [\\n                CompletionItem(\\\"apple\\\", help=\\\"an apple\\\"),\\n                CompletionItem(\\\"banana\\\", help=\\\"a banana\\\"),\\n                CompletionItem(\\\"cherry\\\", help=\\\"a cherry\\\"),\\n            ]\\n\\n    mock_cli = MockCommand(name=\\\"test\\\")\\n    \\n    def predicate(item: CompletionItem) -> bool:\\n        return item.value.startswith(\\\"a\\\") or item.value.startswith(\\\"b\\\")\\n\\n    # We use click.testing.CliRunner to capture output if shell_complete calls echo.\\n    from click.testing import CliRunner\\n    runner = CliRunner()\\n    \\n    # We need to call shell_complete. Since it's a function, not a command, \\n    # we call it directly. But it likely calls click.echo.\\n    # We can capture stdout using contextlib or similar, but CliRunner is for commands.\\n    # Let's use a simple capture.\\n    import io\\n    from contextlib import redirect_stdout\\n\\n    f = io.StringIO()\\n    with redirect_stdout(f):\\n        click.shell_complete(\\n            mock_cli, \\n            ctx_args, \\n            \\\"prog\\\", \\n            \\\"_\\\", \\n            \\\"\\\", \\n            filter_predicate=predicate, \\n            suppress_help=True\\n        )\\n    \\n    output = f.getvalue()\\n    \\n    # Verification:\\n    # 1. 'cherry' should not be in output (predicate fails).\\n    # 2. 'apple' and 'banana' should be in output.\\n    # 3. The contract says 'help' must be set to None. \\n    #    If the output format includes help (e.g. 'apple: an apple'), \\n    #    then 'suppress_help' should result in 'apple' without the suffix.\\n    \\n    assert \\\"cherry\\\" not in output\\n    assert \\\"apple\\\" in output\\n    assert \\\"banana\\\" in output\\n    \\n    # If the implementation follows the rule, the help text should be gone.\\n    # We check that the help text \\\"an apple\\\" is NOT in the output.\\n    assert \\\"an apple\\\" not in output\\n    assert \\\"a banana\\\" not in output\\n\\n@rule(\\\"R1\\\", \\\"invalid\\\")\\ndef test_shell_complete_r1_invalid_predicate():\\n    \\\"\\\"\\\"R1: Test behavior when predicate is provided but logic might fail (e.g. wrong type).\\\"\\\"\\\"\\n    cli = create_mock_command()\\n    ctx_args = {}\\n    \\n    # The contract doesn't specify what happens if the predicate is invalid, \\n    # but a standard implementation would raise a TypeError if the predicate \\n    # is called with something it doesn't expect.\\n    # However, 'invalid' in these tests usually refers to edge cases of the rule.\\n    # Let's test a predicate that always returns False.\\n    \\n    def always_false(item: CompletionItem) -> bool:\\n        return False\\n\\n    import io\\n    from contextlib import redirect_stdout\\n    f = io.StringIO()\\n    with redirect_stdout(f):\\n        click.shell_complete(\\n            cli, \\n            ctx_args, \\n            \\\"prog\\\", \\n            \\\"_\\\", \\n            \\\"\\\", \\n            filter_predicate=always_false, \\n            suppress_help=True\\n        )\\n    \\n    assert f.getvalue().strip() == \\\"\\\"\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T012222Z-generate-989181",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 6.734,
+  "seed": 0,
+  "started_at": "2026-11-25T01:23:23.943937+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1147,
+  "tokens_out": 1827,
+  "try": 1
+}

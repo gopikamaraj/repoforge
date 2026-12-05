@@ -1,0 +1,68 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..dc8e00f 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -63,6 +63,7 @@ from .types import INT as INT
+ from .types import IntRange as IntRange
+ from .types import ParamType as ParamType
+ from .types import Path as Path
++from .types import Ratio as Ratio
+ from .types import STRING as STRING
+ from .types import Tuple as Tuple
+ from .types import UNPROCESSED as UNPROCESSED
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..9caad10 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -11,6 +11,7 @@ import uuid
+ from datetime import datetime
+ from gettext import gettext as _
+ from gettext import ngettext
++import re
+ 
+ from ._compat import _get_argv_encoding
+ from ._compat import open_stream
+@@ -590,6 +591,43 @@ class DateTime(ParamType[datetime]):
+         return "DateTime"
+ 
+ 
++_RATIO_KEY = re.compile('[A-Za-z_][A-Za-z0-9_]*')
++
++
++class Ratio(ParamType[tuple[str, str]]):
++    """A parameter type that does the following: parse NAME=VALUE text into a pair.
++
++    .. versionadded:: 8.6
++    """
++
++    name = 'ratio'
++
++    def __init__(self) -> None:
++        pass
++
++    def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
++        return 'RATIO'
++
++    def convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> tuple[str, str]:
++        if isinstance(value, tuple) and len(value) == 2:
++            return value  # type: ignore[return-value]
++
++        if not isinstance(value, str):
++            self.fail(_('{value} is not a valid NAME=VALUE pair.').format(value=repr(value)), param, ctx)
++
++        text = value.strip()
++        key, sep, rest = text.partition('=')
++
++        if not sep or _RATIO_KEY.fullmatch(key) is None:
++            self.fail(_('{value} is not a valid NAME=VALUE pair.').format(value=repr(value)), param, ctx)
++
++        result = (key, rest)
++        return result
++
++    def __repr__(self) -> str:
++        return 'Ratio'
++
++
+ class _NumberParamTypeBase(
+     ParamType[_ValueT_co], t.Generic[_ValueT_contra, _ValueT_co]
+ ):

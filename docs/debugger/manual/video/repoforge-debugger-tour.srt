@@ -1,0 +1,199 @@
+1
+00:00:00,953 --> 00:00:06,969
+RepoForge's step debugger: open any step of any run, see everything it did, and re-run it alone.
+
+2
+00:00:06,969 --> 00:00:12,969
+This tour covers captured runs, Debug from here, the model gate, the pipeline options, and the command line.
+
+3
+00:00:15,469 --> 00:00:21,516
+Every repoforge command and every research script now runs as a captured session. Nothing to switch on.
+
+4
+00:00:21,516 --> 00:00:27,047
+The run column says what ran: 'cli' for a repoforge command, 'script' for a research script.
+
+5
+00:00:27,047 --> 00:00:32,578
+'Captured' counts what was recorded: commands, model calls, decisions and files read.
+
+6
+00:00:32,578 --> 00:00:39,094
+'Verify' shows whether every step was captured, re-runnable and reproducible. Tags protect a run from clean-up.
+
+7
+00:00:40,203 --> 00:00:45,719
+This is the research pipeline, scripts/research/pipeline.py, on the max-uses spec.
+
+8
+00:00:45,719 --> 00:00:51,797
+It ran eight steps: spec, reference, cases, tests, sanity, mutants, instruction and contract.
+
+9
+00:00:51,797 --> 00:00:58,813
+Pick a step to see everything it recorded. The cases step recorded a decision: every derived test case, and which are public.
+
+10
+00:00:58,813 --> 00:01:04,328
+Each step names the checkpoint it started from, and the command that re-runs it alone.
+
+11
+00:01:05,360 --> 00:01:12,063
+The sanity step ran the tests in Docker. Each command keeps its image, exit code, duration and output.
+
+12
+00:01:12,063 --> 00:01:18,578
+Here is that container's pytest output. Exit 1 is expected: on the unchanged pin the feature tests must fail.
+
+13
+00:01:18,578 --> 00:01:24,094
+Test results are parsed too: 55 feature tests fail on the pin, and the 3 guard tests pass.
+
+14
+00:01:25,031 --> 00:01:31,531
+The mutants step makes wrong solutions from the spec. Each mutant is a sub-step, with its compile and Docker run.
+
+15
+00:01:32,469 --> 00:01:39,485
+Before you debug, choose how model calls behave: pause at each one, auto-send live, or test mode from this run's recording.
+
+16
+00:01:39,485 --> 00:01:44,860
+Then click 'Debug from here' on the step.
+
+17
+00:01:44,860 --> 00:01:50,453
+A new debug session opens, just before the step. The original run is never touched.
+
+18
+00:01:50,453 --> 00:01:57,469
+Step runs one step. Run to breakpoint and Run to first failure run several. Re-run step runs the selected step again.
+
+19
+00:01:57,469 --> 00:02:03,547
+Fork here branches a new session from a checkpoint. Compare shows what changed between two sessions.
+
+20
+00:02:03,547 --> 00:02:13,656
+Letters show who produces each step's output: C code, S search, M model, H Harbor. Tick a box to set a breakpoint.
+
+21
+00:02:13,656 --> 00:02:20,235
+Step. The cases step ran again in test mode and passed: 18 cases, 3 guards, 2 public, as in the run.
+
+22
+00:02:20,235 --> 00:02:27,735
+Inputs come from the checkpoint before the step, outputs from the one after. Any input can be edited, and the flow re-runs from there.
+
+23
+00:02:28,750 --> 00:02:35,266
+This is factory generate with the local flow: one attempt on a fresh grid cell, calling a local model live.
+
+24
+00:02:35,266 --> 00:02:42,344
+The attempt's steps are nested inside the command: brief, context, ideas, API, rules, cases, and on to the verdict.
+
+25
+00:02:42,344 --> 00:02:49,906
+C3 failed: the model's test cases were not valid Python. Each call's prompt, response and the code's checks are kept.
+
+26
+00:02:49,906 --> 00:02:59,438
+Now Debug from here in pause mode, then Step.
+
+27
+00:02:59,438 --> 00:03:06,016
+The session stops before the call is sent. You see the role, the model, the parameters and both prompts.
+
+28
+00:03:06,016 --> 00:03:12,078
+Send live sends the call unchanged. Send edited sends your edited prompts and parameters.
+
+29
+00:03:12,078 --> 00:03:18,625
+Use recorded answers with a past run's response to the same prompt. Use pasted answers with your own text.
+
+30
+00:03:18,625 --> 00:03:25,188
+Cancel step stops without sending anything. We cancel here.
+
+31
+00:03:26,875 --> 00:03:32,938
+The Debug tab starts a session from scratch, three ways. These options apply to all three.
+
+32
+00:03:32,938 --> 00:03:38,969
+The model gate, and 'skip Harbor validation', which saves about fifteen minutes per validation step.
+
+33
+00:03:38,969 --> 00:03:46,000
+One: from a spec, for the research pipeline. Pick an accepted, excluded, dev, golden or replay-commit spec.
+
+34
+00:03:46,000 --> 00:03:52,110
+Tick --model to turn on Phase 3's model rung, for holes that bindings and search cannot fill.
+
+35
+00:03:52,110 --> 00:03:59,141
+Two: from a grid cell of the local flow. Pick task type, area, rule kind, API surface and rule count.
+
+36
+00:03:59,141 --> 00:04:06,688
+Tuning 'none' is Step 3b, 'cases' adds structured C3 cases, 'all' is the full Step 3c tuning. The seed fixes sampling.
+
+37
+00:04:06,688 --> 00:04:11,250
+Start this cell, or let the planner choose the next cell.
+
+38
+00:04:11,250 --> 00:04:18,766
+Three: from a past traced run, a local-flow attempt or a Phase 3 spec. Test mode replays its model answers in order.
+
+39
+00:04:19,672 --> 00:04:25,766
+Research scripts are captured too. Here replay.py replays upstream commit 4271fe28 against its spec.
+
+40
+00:04:25,766 --> 00:04:32,281
+Its target commit, the three replay sections with their Docker runs, and the verdict: encodable.
+
+41
+00:04:33,875 --> 00:04:40,891
+Phase 3: p3_repro.py asks the local model for the reference. Each round is recorded with the feedback sent back.
+
+42
+00:04:41,813 --> 00:04:48,828
+task validate: one sub-step per Harbor run, with a first attempt that hit an infrastructure error and was retried.
+
+43
+00:04:50,485 --> 00:04:55,016
+Everything is also on the command line, under 'repoforge sessions'.
+
+44
+00:04:55,016 --> 00:05:00,063
+'sessions list' shows the newest sessions: captured runs and debug sessions.
+
+45
+00:05:00,063 --> 00:05:06,110
+'sessions show' lists every step of a run, and the command that re-runs each one.
+
+46
+00:05:06,110 --> 00:05:12,156
+'sessions rerun' is Debug from here on the command line, in test mode by default.
+
+47
+00:05:12,156 --> 00:05:18,703
+'sessions verify' re-runs each step and checks it is captured, re-runnable and reproducible.
+
+48
+00:05:18,703 --> 00:05:24,719
+'sessions du' reports storage per run type. Content is stored once, compressed and redacted.
+
+49
+00:05:24,719 --> 00:05:30,735
+'sessions gc' removes old untagged sessions. It is a dry run unless you pass --apply.
+
+50
+00:05:31,578 --> 00:05:37,578
+Every step of every run: captured, re-runnable, verifiable. The full manual is in docs/debugger/manual.

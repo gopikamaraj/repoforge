@@ -1,0 +1,80 @@
+[system]
+You write black-box pytest tests for a feature contract in a Python repository. You see only the contract,
+not any implementation. Write ONE complete test module.
+
+Requirements:
+- Import only pytest, the standard library and the package under test, and use only its PUBLIC API.
+- Start the module with the harness given in <harness> exactly as written, then decorate EVERY test with
+  @rule("<rule id>", "<case kind>") (one or more), using the rule ids and kinds from <required_cases>.
+  Every required (rule, kind) pair must be covered by at least one test. Guard tests use @rule("*", "guard")
+  and check existing behaviour that must NOT change; they must pass before and after the change.
+- Each test asserts exact values or exact messages from the contract. No test may pass when the feature is
+  missing, except guard tests.
+- Prefer many small tests (10-25) with descriptive names. Plain functions only, no classes.
+- Deterministic: no network, no sleeping, no randomness, no files outside tmp_path.
+- If a CLI is involved, use the package's own test runner (for click: click.testing.CliRunner).
+
+[user]
+<contract>
+{
+ "title": "Add a stateful execution guard decorator",
+ "task_type": "feature",
+ "instruction": "# Add a stateful execution guard decorator\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the feature below in click's source code (`/app/src/click`).\n\n## Goal\n\nAdd a decorator that tracks whether a command has already been invoked and raises an error if a second invocation is attempted on the same context.\n\n## Public API\n\nclick.ensure_single_execution(f: Callable) -> Callable\n\n## Rules\n\n- **R1.** If a command decorated with `click.ensure_single_execution` is invoked a second time within the same `click.Context` (e.g., via `ctx.invoke` or `ctx.forward`), it must raise a `click.ClickException` with the exact message 'Command has already been executed in this context'.\n- **R2.** The execution guard state must be tied to the `click.Context`. If a command is decorated with `click.ensure_single_execution` and is called in two entirely different `click.Context` lifecycles (e.g., two separate `cli.main()` calls), the second call must succeed without raising an exception.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "state",
+   "text": "If a command decorated with `click.ensure_single_execution` is invoked a second time within the same `click.Context` (e.g., via `ctx.invoke` or `ctx.forward`), it must raise a `click.ClickException` with the exact message 'Command has already been executed in this context'."
+  },
+  {
+   "id": "R2",
+   "kind": "state",
+   "text": "The execution guard state must be tied to the `click.Context`. If a command is decorated with `click.ensure_single_execution` and is called in two entirely different `click.Context` lifecycles (e.g., two separate `cli.main()` calls), the second call must succeed without raising an exception."
+  }
+ ],
+ "api_sketch": "click.ensure_single_execution(f: Callable) -> Callable"
+}
+</contract>
+
+<required_cases>
+[
+ {
+  "rule": "R1",
+  "kind": "normal"
+ },
+ {
+  "rule": "R1",
+  "kind": "boundary"
+ },
+ {
+  "rule": "R2",
+  "kind": "normal"
+ },
+ {
+  "rule": "R2",
+  "kind": "boundary"
+ },
+ {
+  "rule": "R1",
+  "kind": "interaction"
+ },
+ {
+  "rule": "R2",
+  "kind": "interaction"
+ }
+]
+</required_cases>
+
+<harness>
+def rule(rule_id, kind):
+    """RepoForge coverage tag: the contract rule and case kind this test pins (checked statically)."""
+
+    def tag(fn):
+        fn.repoforge_rules = getattr(fn, "repoforge_rules", ()) + ((rule_id, kind),)
+        return fn
+
+    return tag
+
+</harness>
+
+Answer with one JSON object matching the response schema. No prose outside it.

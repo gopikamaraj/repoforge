@@ -1,0 +1,87 @@
+[system]
+You implement a small feature in an existing Python library. You see the API, the rules, public examples and the exact current source of the code to change.
+
+Return WHOLE replacement blocks, never a diff or a partial snippet:
+- replace_symbol: path, symbol (a bare name such as 'func', 'Class.method' or 'Class.attr'), new = the COMPLETE new source of that function, method, class or statement. Copy every unchanged line exactly.
+- insert_after_symbol: path, symbol, new = complete new function(s)/class(es) inserted after that symbol. New imports go at the top of `new`.
+- create_file: only for a new file.
+Paths are relative to the repository root (as in <anchor_source>).
+
+Implement every rule exactly, including exact messages. Keep all existing behaviour. Export new top-level names the way the package already does. <feedback>, when present, says exactly which example fails and how.
+
+[user]
+<api>
+[
+ {
+  "name": "click.format_help_with_context",
+  "kind": "function",
+  "signature": "def format_help_with_context(text: str, ctx: Context, width: int = 78) -> str",
+  "summary": "Wraps text and strips ANSI escape sequences if the context color is disabled."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "state",
+  "given": "a text string containing ANSI escape sequences '\u001b[31mred\u001b[0m' and a Context object where ctx.color is False",
+  "when": "calling click.format_help_with_context(text, ctx)",
+  "then": "the returned string is 'red'"
+ },
+ {
+  "id": "R2",
+  "kind": "state",
+  "given": "a text string 'a long line of text' and a Context object where ctx.color is True, with width set to 5",
+  "when": "calling click.format_help_with_context(text, ctx, width=5)",
+  "then": "the returned string is 'a\nlong\nline\nof\ntext'"
+ }
+]
+</rules>
+
+<public_cases>
+[
+ {
+  "id": "R1-normal-1",
+  "rule": "R1",
+  "kind": "normal",
+  "visibility": "public",
+  "origin": "C3",
+  "type": "call",
+  "setup": "import click\nfrom click.core import Context\nctx = Context(command=None)\nctx.color = False\ntext = '\\u001b[31mred\\u001b[0m'",
+  "expr": "click.format_help_with_context(text, ctx)",
+  "expect": {
+   "value": "'red'"
+  },
+  "why": "ANSI sequences are stripped when ctx.color is False"
+ },
+ {
+  "id": "R2-normal-1",
+  "rule": "R2",
+  "kind": "normal",
+  "visibility": "public",
+  "origin": "C3",
+  "type": "call",
+  "setup": "import click\nfrom click.core import Context\nctx = Context(command=click.Command('test'))\nctx.color = True\ntext = 'a long line of text'",
+  "expr": "click.format_help_with_context(text, ctx, width=5)",
+  "expect": {
+   "value": "'a\\nlong\\nline\\nof\\ntext'"
+  },
+  "why": "Standard wrapping with width 5"
+ }
+]
+</public_cases>
+
+<anchor_source>
+### src/click/formatting.py::wrap_text (lines of src/click/formatting.py)
+```python
+def wrap_text(
+    text: str,
+    width: int = 78,
+    initial_indent: str = "",
+    subsequent_indent: str = "",
+    preserve_paragraphs: bool = False,
+) -> str:
+    """A helper function that intelligently wraps tex
+…[trimmed for the fixture]

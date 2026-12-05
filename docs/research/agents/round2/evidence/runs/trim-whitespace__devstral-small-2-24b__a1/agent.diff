@@ -1,0 +1,52 @@
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..a292ef5 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -352,6 +352,8 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+ 
+     :param case_sensitive: Set to false to make choices case
+         insensitive. Defaults to true.
++    :param trim_whitespace: Set to true to strip whitespace from the value
++        before checking against choices. Defaults to false.
+ 
+     .. versionchanged:: 8.4.0
+         Now generic in the choice value type. Parameterize with the type of
+@@ -373,15 +375,17 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+     case_sensitive: bool
+ 
+     def __init__(
+-        self, choices: cabc.Iterable[_ValueT_co], case_sensitive: bool = True
++        self, choices: cabc.Iterable[_ValueT_co], case_sensitive: bool = True, trim_whitespace: bool = False
+     ) -> None:
+         self.choices = tuple(choices)
+         self.case_sensitive = case_sensitive
++        self.trim_whitespace = trim_whitespace
+ 
+     def to_info_dict(self) -> ChoiceInfoDict[_ValueT_co]:
+         return {
+             "choices": self.choices,
+             "case_sensitive": self.case_sensitive,
++            "trim_whitespace": self.trim_whitespace,
+             **super().to_info_dict(),
+         }
+ 
+@@ -459,6 +463,10 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+         matching normalized value in the list of choices. Then return the
+         matched "original" choice.
+         """
++        # Preserve original value for error messages
++        original_value = value
++        if self.trim_whitespace and isinstance(value, str):
++            value = value.strip()
+         normed_value = self.normalize_choice(choice=value, ctx=ctx)
+         normalized_mapping = self._normalized_mapping(ctx=ctx)
+ 
+@@ -470,7 +478,7 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+             )
+         except StopIteration:
+             self.fail(
+-                self.get_invalid_choice_message(value=value, ctx=ctx),
++                self.get_invalid_choice_message(value=original_value, ctx=ctx),
+                 param=param,
+                 ctx=ctx,
+             )

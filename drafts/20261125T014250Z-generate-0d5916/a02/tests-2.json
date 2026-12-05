@@ -1,0 +1,66 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "feedback",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a02",
+  "backend": "ollama",
+  "chain": [
+    "ollama",
+    "gemini"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "91adceb4c42588525c224b3579bf331651ed40ea0b0f0937f24a969a63a2fbb9",
+    "feedback": "4c620ac0439e7d008e3038427ccb09ae204cb3af850298cf416f4f9bc2a5bef2",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "9572d7c46b1c237a41dd2e663f04e6a4ff782edbaaa769d8516f0f197286c3ad"
+  },
+  "meta": {
+    "chunks": 1294,
+    "done_reason": "stop",
+    "eval_duration_ns": 4012921000,
+    "first_token_s": 0.609,
+    "load_duration_ns": 5405800,
+    "max_gap_between_chunks_s": 0.609,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 4228410100
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 2,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 1,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-2.prompt.txt",
+  "prompt_sha256": "0347c718b3d9f43d0941b6560575fd104aa98c882773d7fea39929f3a919c46b",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n\\n    return tag\\n\\n\\n@click.command()\\ndef hello():\\n    click.echo(\\\"hello\\\")\\n\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_invoke_with_only_input_string():\\n    runner = CliRunner()\\n    result = runner.invoke(hello, input=\\\"test\\\")\\n    assert result.exit_code == 0\\n    assert result.output == \\\"hello\\\\n\\\"\\n\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_invoke_with_only_input_bytes():\\n    runner = CliRunner()\\n    # This is a guard test. In the current version, input accepts bytes.\\n    # We check that passing bytes to 'input' still works as expected.\\n    result = runner.invoke(hello, input=b\\\"test\\\")\\n    assert result.exit_code == 0\\n    assert result.output == \\\"hello\\\\n\\\"\\n\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_invoke_with_input_none():\\n    runner = CliRunner()\\n    result = runner.invoke(hello, input=None)\\n    assert result.exit_code == 0\\n    assert result.output == \\\"hello\\\\n\\\"\\n\\n\\n@rule(\\\"R1\\\", \\\"invalid\\\")\\ndef test_invoke_raises_typeerror_when_both_provided():\\n    runner = CliRunner()\\n    with pytest.raises(TypeError, match=\\\"cannot provide both input and input_as_bytes\\\"):\\n        runner.invoke(hello, input=\\\"string\\\", input_as_bytes=b\\\"bytes\\\")\\n\\n\\n@rule(\\\"R1\\\", \\\"invalid\\\")\\ndef test_invoke_raises_typeerror_when_both_truthy_different_types():\\n    runner = CliRunner()\\n    with pytest.raises(TypeError, match=\\\"cannot provide both input and input_as_bytes\\\"):\\n        runner.invoke(hello, input=\\\"some string\\\", input_as_bytes=b\\\"some bytes\\\")\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_invoke_with_only_input_as_bytes():\\n    runner = CliRunner()\\n    # Testing the new parameter in isolation\\n    result = runner.invoke(hello, input_as_bytes=b\\\"test\\\")\\n    assert result.exit_code == 0\\n    assert result.output == \\\"hello\\\\n\\\"\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_invoke_with_only_input_as_bytes_empty():\\n    runner = CliRunner()\\n    result = runner.invoke(hello, input_as_bytes=b\\\"\\\")\\n    assert result.exit_code == 0\\n    assert result.output == \\\"hello\\\\n\\\"\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_invoke_with_input_none_and_input_as_bytes():\\n    runner = CliRunner()\\n    # R1 says if both are non-None. If input is None, it should be fine.\\n    result = runner.invoke(hello, input=None, input_as_bytes=b\\\"test\\\")\\n    assert result.exit_code == 0\\n    assert result.output == \\\"hello\\\\n\\\"\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_invoke_with_input_empty_string_and_input_as_bytes():\\n    runner = CliRunner()\\n    # The API sketch says if both are truthy. Empty string is falsy.\\n    # However, R1 says \\\"non-None\\\". Let's check the rule text vs sketch.\\n    # Rule R1: \\\"If both input and input_as_bytes being non-None...\\\"\\n    # Sketch: \\\"If both input and input_as_bytes are provided and are truthy...\\\"\\n    # Usually, the Rule text is the source of truth for the requirement.\\n    # If R1 says non-None, then empty string + bytes should raise TypeError.\\n    # But the sketch says truthy. Let's follow the Rule R1 text strictly.\\n    # Wait, if I follow R1 (non-None), then empty string + bytes raises error.\\n    # If I follow sketch (truthy), it doesn't. \\n    # Let's re-read: \\\"If both input and input_as_bytes being non-None, it must raise a TypeError\\\"\\n    # I will test the non-None condition as per R1.\\n    runner = CliRunner()\\n    with pytest.raises(TypeError, match=\\\"cannot provide both input and input_as_bytes\\\"):\\n        runner.invoke(hello, input=\\\"\\\", input_as_bytes=b\\\"test\\\")\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_invoke_with_input_bytes_empty_and_input_string():\\n    runner = CliRunner()\\n    with pytest.raises(TypeError, match=\\\"cannot provide both input and input_as_bytes\\\"):\\n        runner.invoke(hello, input=\\\"test\\\", input_as_bytes=b\\\"\\\")\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T014250Z-generate-0d5916",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 4.625,
+  "seed": 1,
+  "started_at": "2026-11-25T01:43:25.536493+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1840,
+  "tokens_out": 1294,
+  "try": 1
+}

@@ -1,0 +1,182 @@
+"""Feature tests for fold-case-min-chars, generated from its IR by RepoForge (Phase 0).
+
+Only click's public API is used. Expected outcomes come from the IR interpreter.
+"""
+
+import pytest
+
+import click
+from click.testing import CliRunner
+
+
+def rule(op_id, kind, case_id):
+    """RepoForge tag: the IR operation, the boundary kind and the case this test pins."""
+
+    def tag(fn):
+        fn.repoforge_rules = getattr(fn, "repoforge_rules", ()) + ((op_id, kind, case_id),)
+        return fn
+
+    return tag
+
+
+ENVVARS = ()
+
+
+def _default(defaults, name, fallback):
+    value = defaults.get(name, fallback)
+    return {} if value is None else {"default": value}
+
+
+def make_cli(defaults=None, plain=False):
+    defaults = defaults or {}
+
+    @click.command(name='cli')
+    @click.argument('label', type=click.Path(**({} if plain else {'fold_case': True, 'min_chars': 2})), **_default(defaults, 'label', None))
+    @click.option('--name', **_default(defaults, 'name', None))
+    def cli(label, name):
+        click.echo(f"label={label!r}")
+        click.echo(f"name={name!r}")
+
+    return cli
+
+
+def invoke(args, env=None, default_map=None, defaults=None, plain=False, input=None):
+    environ = {name: None for name in ENVVARS}
+    environ.update(env or {})
+    extra = {"default_map": default_map} if default_map else {}
+    if input is not None:
+        extra["input"] = input
+    return CliRunner().invoke(make_cli(defaults, plain), args, env=environ, **extra)
+
+
+def expect_ok(result, lines):
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines() == lines
+
+
+def expect_exit(result, kind, text):
+    assert result.exit_code == 0, result.output
+    if kind == "help":
+        assert result.output.startswith("Usage:"), result.output
+        assert text in result.output
+    else:
+        assert result.output.splitlines() == [text]
+
+
+def expect_error(result, line):
+    assert result.exit_code == 2, result.output
+    assert result.output.splitlines()[-1] == line
+    assert "Usage:" in result.output
+    assert not any(out.startswith(('label=', 'name=')) for out in result.output.splitlines())
+
+
+@rule('label_src', 'single-source', 'c001')
+def test_label_src_cli_only_c001():
+    result = invoke(['alpha'])
+    expect_ok(result, ["label='alpha'", 'name=None'])
+
+
+@rule('label_src', 'source-pair', 'c002')
+def test_label_src_cli_and_config_c002():
+    result = invoke(['alpha'], default_map={'label': 'beta'})
+    expect_ok(result, ["label='alpha'", 'name=None'])
+
+
+@rule('label_src', 'source-pair', 'c003')
+def test_label_src_cli_and_default_c003():
+    result = invoke(['alpha'], defaults={'label': 'gamma'})
+    expect_ok(result, ["label='alpha'", 'name=None'])
+
+
+@rule('label_lower', 'mixed-case', 'c004')
+def test_label_lower_mixed_case_c004():
+    result = invoke(['MiXeD'])
+    expect_ok(result, ["label='mixed'", 'name=None'])
+
+
+@rule('label_length_min', 'min-n-1', 'c005')
+def test_label_length_min_min_1_chars_c005():
+    result = invoke(['a'])
+    expect_error(result, "Error: Invalid value for 'LABEL': got 1 characters or items, but at least 2 are required.")
+
+
+@rule('label_length_min', 'min-n', 'c006')
+def test_label_length_min_min_2_chars_c006():
+    result = invoke(['ab'])
+    expect_ok(result, ["label='ab'", 'name=None'])
+
+
+@rule('label_length_min', 'min-n+1', 'c007')
+def test_label_length_min_min_3_chars_c007():
+    result = invoke(['abc'])
+    expect_ok(result, ["label='abc'", 'name=None'])
+
+
+@rule('label_length_min', 'guard', 'c008')
+def test_guard_label_length_min_without_keyword_min_1_chars_c008():
+    result = invoke(['a'], plain=True)
+    expect_ok(result, ["label='a'", 'name=None'])
+
+
+@rule('label_lower', 'guard', 'c009')
+def test_guard_label_lower_without_keyword_mixed_case_c009():
+    result = invoke(['MiXeD'], plain=True)
+    expect_ok(result, ["label='MiXeD'", 'name=None'])
+
+
+# Differential table: random invocations (fixed seed, capped) with the interpreter's outcome.
+# Each row: (args, env, default_map, defaults, expected) where expected is a list of output
+# lines on success or the last output line ('Error: ...') on failure.
+DIFFERENTIAL = [
+    (['beta', '--name', 'alpha'], {}, {'label': 'beta'}, {}, ["label='beta'", "name='alpha'"]),
+    (['delta'], {}, {'name': 'alpha'}, {'label': 'alpha'}, ["label='delta'", "name='alpha'"]),
+    (['--name', 'alpha', 'alpha'], {}, {}, {}, ["label='alpha'", "name='alpha'"]),
+    (['beta'], {}, {'label': 'gamma'}, {}, ["label='beta'", 'name=None']),
+    (['gamma'], {}, {}, {}, ["label='gamma'", 'name=None']),
+    (['delta'], {}, {}, {'name': 'alpha'}, ["label='delta'", "name='alpha'"]),
+    (['delta'], {}, {}, {}, ["label='delta'", 'name=None']),
+    (['beta'], {}, {'name': 'alpha'}, {}, ["label='beta'", "name='alpha'"]),
+    (['alpha'], {}, {'name': 'alpha'}, {}, ["label='alpha'", "name='alpha'"]),
+    (['beta'], {}, {}, {'name': 'alpha'}, ["label='beta'", "name='alpha'"]),
+    (['gamma'], {}, {'label': 'alpha'}, {'label': 'delta'}, ["label='gamma'", 'name=None']),
+    (['--name', 'alpha', 'gamma'], {}, {'name': 'alpha'}, {'name': 'alpha'}, ["label='gamma'", "name='alpha'"]),
+    (['alpha', '--name', 'alpha'], {}, {}, {}, ["label='alpha'", "name='alpha'"]),
+    (['beta'], {}, {'name': 'alpha'}, {'name': 'alpha'}, ["label='beta'", "name='alpha'"]),
+    (['delta'], {}, {'name': 'alpha', 'label': 'gamma'}, {'label': 'alpha'}, ["label='delta'", "name='alpha'"]),
+    (['beta', '--name', 'alpha'], {}, {'name': 'alpha'}, {'name': 'alpha'}, ["label='beta'", "name='alpha'"]),
+    (['alpha'], {}, {'name': 'alpha'}, {'name': 'alpha'}, ["label='alpha'", "name='alpha'"]),
+    (['alpha'], {}, {'label': 'alpha'}, {}, ["label='alpha'", 'name=None']),
+    (['--name', 'alpha', 'gamma'], {}, {'label': 'alpha'}, {}, ["label='gamma'", "name='alpha'"]),
+    (['beta'], {}, {'label': 'alpha'}, {}, ["label='beta'", 'name=None']),
+    (['beta'], {}, {}, {}, ["label='beta'", 'name=None']),
+    (['delta', '--name', 'alpha'], {}, {}, {'label': 'alpha', 'name': 'alpha'}, ["label='delta'", "name='alpha'"]),
+    (['delta', '--name', 'alpha'], {}, {}, {'label': 'beta'}, ["label='delta'", "name='alpha'"]),
+    (['alpha'], {}, {}, {'name': 'alpha'}, ["label='alpha'", "name='alpha'"]),
+    (['alpha', '--name', 'alpha'], {}, {'name': 'alpha'}, {'label': 'alpha'}, ["label='alpha'", "name='alpha'"]),
+    (['beta'], {}, {'name': 'alpha'}, {'label': 'gamma', 'name': 'alpha'}, ["label='beta'", "name='alpha'"]),
+    (['delta', '--name', 'alpha'], {}, {}, {}, ["label='delta'", "name='alpha'"]),
+    (['gamma'], {}, {'label': 'gamma'}, {'name': 'alpha'}, ["label='gamma'", "name='alpha'"]),
+    (['gamma'], {}, {'name': 'alpha'}, {}, ["label='gamma'", "name='alpha'"]),
+    (['--name', 'alpha', 'alpha'], {}, {'name': 'alpha'}, {'label': 'alpha'}, ["label='alpha'", "name='alpha'"]),
+    (['alpha'], {}, {}, {}, ["label='alpha'", 'name=None']),
+    (['gamma'], {}, {}, {'name': 'alpha'}, ["label='gamma'", "name='alpha'"]),
+    (['--name', 'alpha', 'alpha'], {}, {'name': 'alpha'}, {'label': 'gamma'}, ["label='alpha'", "name='alpha'"]),
+    (['--name', 'alpha', 'delta'], {}, {}, {'name': 'alpha'}, ["label='delta'", "name='alpha'"]),
+    (['gamma'], {}, {'name': 'alpha'}, {'name': 'alpha'}, ["label='gamma'", "name='alpha'"]),
+    (['--name', 'alpha', 'delta'], {}, {'name': 'alpha', 'label': 'alpha'}, {}, ["label='delta'", "name='alpha'"]),
+    (['--name', 'alpha', 'alpha'], {}, {'name': 'alpha'}, {}, ["label='alpha'", "name='alpha'"]),
+    (['alpha', '--name', 'alpha'], {}, {'label': 'alpha'}, {}, ["label='alpha'", "name='alpha'"]),
+    (['--name', 'alpha', 'delta'], {}, {'name': 'alpha'}, {}, ["label='delta'", "name='alpha'"]),
+    (['alpha', '--name', 'alpha'], {}, {}, {'name': 'alpha'}, ["label='alpha'", "name='alpha'"]),
+]
+
+
+@rule('*', 'differential', 'diff')
+@pytest.mark.parametrize("row", range(len(DIFFERENTIAL)))
+def test_differential_against_interpreter(row):
+    args, env, default_map, defaults, expected = DIFFERENTIAL[row]
+    result = invoke(args, env=env, default_map=default_map or None, defaults=defaults)
+    if isinstance(expected, list):
+        expect_ok(result, expected)
+    else:
+        expect_error(result, expected)

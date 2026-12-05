@@ -1,0 +1,48 @@
+[system]
+You write a plausible WRONG implementation, to check that tests catch a realistic mistake.
+
+Start from <reference_source> (the correct code). Change it so that it violates <rule> in ONE subtle, realistic way a careless engineer could make (an off-by-one, a wrong comparison, a missing case, a slightly different message), while still following every rule in <other_rules> and still running without crashing.
+
+Return whole replacement blocks (replace_symbol with the COMPLETE new source of the function or method you change) and one sentence naming the mistake.
+
+[user]
+<rule>
+R1 (state): given items=['a', 'b'], bullet='*', when click.format_help_list(items, bullet='*'), then returns '* a\n* b'
+</rule>
+
+<other_rules>
+[
+ "R2: given items=['a long item'], bullet='-', indent=2, width=10, when click.format_help_list(items, bullet='-', indent=2, width=10), then returns '- a long\\n-  item'"
+]
+</other_rules>
+
+<reference_source>
+### src/click/formatting.py
+```python
+# --- format_help_list ---
+def format_help_list(
+    items: list[str],
+    bullet: str = '-',
+    indent: int = 2,
+    width: int = 78,
+) -> str:
+    """Returns a string of wrapped, bulleted items."""
+    lines = []
+    for item in items:
+        # The first line of the item starts with the bullet and a space.
+        # Subsequent lines should be indented by 'indent' spaces relative to the bullet.
+        # The bullet itself is part of the width.
+        first_line_prefix = f"{bullet} "
+        subsequent_indent = f"{bullet}{" " * indent}"
+        wrapped = wrap_text(
+            item,
+            width=width,
+            initial_indent=first_line_prefix,
+            subsequent_indent=subsequent_indent,
+        )
+        lines.append(wrapped)
+    return "\n".join(lines)
+```
+</reference_source>
+
+Answer with one JSON object that matches the response schema. Nothing else.

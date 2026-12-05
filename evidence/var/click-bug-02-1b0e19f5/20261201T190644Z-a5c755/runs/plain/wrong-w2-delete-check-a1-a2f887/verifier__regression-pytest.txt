@@ -1,0 +1,993 @@
+.............................F............F............................. [  2%]
+........................F............................................... [  5%]
+................................................................F....F.. [  8%]
+................................x....................................... [ 11%]
+........................................................................ [ 14%]
+........................................................................ [ 17%]
+........................................................................ [ 20%]
+........................................................................ [ 23%]
+........................................................................ [ 26%]
+....FF.FFFFFFFFF........................................................ [ 29%]
+........................................................................ [ 32%]
+........................................................................ [ 35%]
+............................................F............FFFFFFFFF...... [ 38%]
+........................................................................ [ 40%]
+........................................................................ [ 43%]
+........................................................................ [ 46%]
+........................................................................ [ 49%]
+........................................................................ [ 52%]
+........................................................................ [ 55%]
+........................................................................ [ 58%]
+........................................................................ [ 61%]
+....................................sssssssssssssssssssss............... [ 64%]
+...ss................................................................... [ 67%]
+................................F....................................... [ 70%]
+........................................................................ [ 73%]
+.......s................................................................ [ 76%]
+........................................................................ [ 79%]
+........................................................................ [ 81%]
+........................................................................ [ 84%]
+........................................................................ [ 87%]
+........................................................................ [ 90%]
+........................................................................ [ 93%]
+........................................................................ [ 96%]
+........................................................................ [ 99%]
+...........                                                              [100%]
+=================================== FAILURES ===================================
+_______________________________ test_missing_arg _______________________________
+
+runner = <click.testing.CliRunner object at 0x769a81c00710>
+
+    def test_missing_arg(runner):
+        @click.command()
+        @click.argument("arg")
+        def cmd(arg):
+            click.echo(f"arg:{arg}")
+    
+        result = runner.invoke(cmd, [])
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_arguments.py:241: AssertionError
+_______________ test_required_argument[Sentinel.UNSET-True-None] _______________
+
+value = Sentinel.UNSET, expect_missing = True, processed_value = None
+
+    @pytest.mark.parametrize(
+        ("value", "expect_missing", "processed_value"),
+        [
+            # Unspecified type of the argument fallback to string, so everything is
+            # processed the click.STRING type.
+            ("", False, ""),
+            ("  ", False, "  "),
+            ("foo", False, "foo"),
+            ("12", False, "12"),
+            (12, False, "12"),
+            (12.1, False, "12.1"),
+            (list(), False, "[]"),
+            (tuple(), False, "()"),
+            (set(), False, "set()"),
+            (frozenset(), False, "frozenset()"),
+            (dict(), False, "{}"),
+            # None is a value that is allowed to be processed by a required argument
+            # because at this stage, the process_value method happens after the default is
+            # applied.
+            (None, False, None),
+            # An UNSET required argument will raise MissingParameter.
+            (UNSET, True, None),
+        ],
+    )
+    def test_required_argument(value, expect_missing, processed_value):
+        """Test how a required argument is processing the provided values."""
+        ctx = click.Context(click.Command(""))
+        argument = click.Argument(["a"], required=True)
+    
+        if expect_missing:
+>           with pytest.raises(click.MissingParameter) as excinfo:
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           Failed: DID NOT RAISE <class 'click.exceptions.MissingParameter'>
+
+tests/test_arguments.py:275: Failed
+_ test_bad_defaults_for_nargs[Sentinel.UNSET-Error: Missing argument 'A...'.] __
+
+runner = <click.testing.CliRunner object at 0x769a81ad0500>
+default = Sentinel.UNSET, message = "Error: Missing argument 'A...'."
+
+    @pytest.mark.parametrize(
+        ("default", "message"),
+        [
+            # Non-iterables defaults.
+            ["Yo", "Error: Invalid value for '[A]...': Value must be an iterable."],
+            ["", "Error: Invalid value for '[A]...': Value must be an iterable."],
+            [True, "Error: Invalid value for '[A]...': Value must be an iterable."],
+            [False, "Error: Invalid value for '[A]...': Value must be an iterable."],
+            [12, "Error: Invalid value for '[A]...': Value must be an iterable."],
+            [7.9, "Error: Invalid value for '[A]...': Value must be an iterable."],
+            # Generator default.
+            [(), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."],
+            # Unset default.
+            [UNSET, "Error: Missing argument 'A...'."],
+            # Tuples defaults with wrong length.
+            [
+                tuple(),
+                "Error: Invalid value for '[A]...': Takes 2 values but 0 were given.",
+            ],
+            [(1,), "Error: Invalid value for '[A]...': Takes 2 values but 1 was given."],
+            [
+                (1, 2, 3),
+                "Error: Invalid value for '[A]...': Takes 2 values but 3 were given.",
+            ],
+            # Lists defaults with wrong length.
+            [list(), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."],
+            [[1], "Error: Invalid value for '[A]...': Takes 2 values but 1 was given."],
+            [
+                [1, 2, 3],
+                "Error: Invalid value for '[A]...': Takes 2 values but 3 were given.",
+            ],
+            # Sets defaults with wrong length.
+            [set(), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."],
+            [
+                set([1]),
+                "Error: Invalid value for '[A]...': Takes 2 values but 1 was given.",
+            ],
+            [
+                set([1, 2, 3]),
+                "Error: Invalid value for '[A]...': Takes 2 values but 3 were given.",
+            ],
+            # Frozensets defaults with wrong length.
+            [
+                frozenset(),
+                "Error: Invalid value for '[A]...': Takes 2 values but 0 were given.",
+            ],
+            [
+                frozenset([1]),
+                "Error: Invalid value for '[A]...': Takes 2 values but 1 was given.",
+            ],
+            [
+                frozenset([1, 2, 3]),
+                "Error: Invalid value for '[A]...': Takes 2 values but 3 were given.",
+            ],
+            # Dictionaries defaults with wrong length.
+            [dict(), "Error: Invalid value for '[A]...': Takes 2 values but 0 were given."],
+            [
+                {1: "a"},
+                "Error: Invalid value for '[A]...': Takes 2 values but 1 was given.",
+            ],
+            [
+                {1: "a", 2: "b", 3: "c"},
+                "Error: Invalid value for '[A]...': Takes 2 values but 3 were given.",
+            ],
+        ],
+    )
+    def test_bad_defaults_for_nargs(runner, default, message):
+        """Some defaults are not valid when nargs is set."""
+    
+        @click.command()
+        @click.argument("a", nargs=2, type=int, default=default)
+        def cmd(a):
+            click.echo(repr(a))
+    
+        result = runner.invoke(cmd, [])
+>       assert message in result.stderr
+E       assert "Error: Missing argument 'A...'." in ''
+E        +  where '' = <Result okay>.stderr
+
+tests/test_arguments.py:700: AssertionError
+__________________________ test_choice_argument_none ___________________________
+
+runner = <click.testing.CliRunner object at 0x769a81666270>
+
+    def test_choice_argument_none(runner):
+        @click.command()
+        @click.argument(
+            "method", type=click.Choice(["not-none", None], case_sensitive=False)
+        )
+        def cli(method: str | None):
+            assert isinstance(method, str) or method is None
+            click.echo(repr(method), nl=False)
+    
+        result = runner.invoke(cli, ["not-none"])
+        assert not result.exception
+        assert result.output == repr("not-none")
+    
+        result = runner.invoke(cli, ["none"])
+        assert not result.exception
+        assert result.output == repr(None)
+    
+        result = runner.invoke(cli, [])
+>       assert result.exception
+E       assert None
+E        +  where None = <Result okay>.exception
+
+tests/test_basic.py:633: AssertionError
+_____________________________ test_required_option _____________________________
+
+runner = <click.testing.CliRunner object at 0x769a81667290>
+
+    def test_required_option(runner):
+        @click.command()
+        @click.option("--foo", required=True)
+        def cli(foo):
+            click.echo(foo)
+    
+        result = runner.invoke(cli, [])
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_basic.py:728: AssertionError
+_________________________ test_formatting_usage_error __________________________
+
+runner = <click.testing.CliRunner object at 0x769a815bb020>
+
+    def test_formatting_usage_error(runner):
+        @click.command()
+        @click.argument("arg")
+        def cmd(arg):
+            click.echo(f"arg:{arg}")
+    
+        result = runner.invoke(cmd, [])
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_formatting.py:155: AssertionError
+_______________ test_formatting_usage_error_metavar_missing_arg ________________
+
+runner = <click.testing.CliRunner object at 0x769a815ba420>
+
+    def test_formatting_usage_error_metavar_missing_arg(runner):
+        """
+        :author: @r-m-n
+        """
+    
+        @click.command()
+        @click.argument("arg", metavar="metavar")
+        def cmd(arg):
+            pass
+    
+        result = runner.invoke(cmd, [])
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_formatting.py:175: AssertionError
+______________________ test_formatting_usage_error_nested ______________________
+
+runner = <click.testing.CliRunner object at 0x769a815bb9b0>
+
+    def test_formatting_usage_error_nested(runner):
+        @click.group()
+        def cmd():
+            pass
+    
+        @cmd.command()
+        @click.argument("bar")
+        def foo(bar):
+            click.echo(f"foo:{bar}")
+    
+        result = runner.invoke(cmd, ["foo"])
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_formatting.py:211: AssertionError
+_____________________ test_formatting_usage_error_no_help ______________________
+
+runner = <click.testing.CliRunner object at 0x769a815b9ac0>
+
+    def test_formatting_usage_error_no_help(runner):
+        @click.command(add_help_option=False)
+        @click.argument("arg")
+        def cmd(arg):
+            click.echo(f"arg:{arg}")
+    
+        result = runner.invoke(cmd, [])
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_formatting.py:227: AssertionError
+______________________ test_formatting_usage_custom_help _______________________
+
+runner = <click.testing.CliRunner object at 0x769a8158e360>
+
+    def test_formatting_usage_custom_help(runner):
+        @click.command(context_settings=dict(help_option_names=["--man"]))
+        @click.argument("arg")
+        def cmd(arg):
+            click.echo(f"arg:{arg}")
+    
+        result = runner.invoke(cmd, [])
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_formatting.py:242: AssertionError
+_ test_formatting_usage_error_help_hint[help_names0-extra_options0-Try 'cli foo --help' for help.] _
+
+runner = <click.testing.CliRunner object at 0x769a8158f050>
+help_names = ['-h', '--help'], extra_options = []
+expected_hint = "Try 'cli foo --help' for help."
+
+    @pytest.mark.parametrize(
+        ("help_names", "extra_options", "expected_hint"),
+        [
+            # No shadowing, longest name is picked.
+            (["-h", "--help"], [], "Try 'cli foo --help' for help."),
+            # -h shadowed by a subcommand option, --help still available.
+            (
+                ["-h", "--help"],
+                [click.option("--host", "-h")],
+                "Try 'cli foo --help' for help.",
+            ),
+            # --help shadowed, -h still available.
+            (
+                ["-h", "--help"],
+                [click.option("--help-file", "--help")],
+                "Try 'cli foo -h' for help.",
+            ),
+            # Both names shadowed: no hint line at all.
+            (
+                ["-h", "--help"],
+                [click.option("--host", "-h"), click.option("--help-file", "--help")],
+                None,
+            ),
+            # Single custom help name, not shadowed.
+            (["--man"], [], "Try 'cli foo --man' for help."),
+            # Three help names, one shadowed, longest survivor picked.
+            (
+                ["-h", "--help", "--info"],
+                [click.option("--info-file", "--info")],
+                "Try 'cli foo --help' for help.",
+            ),
+        ],
+    )
+    def test_formatting_usage_error_help_hint(
+        runner, help_names, extra_options, expected_hint
+    ):
+        """The error hint should only show non-shadowed help option names, picking the
+        longest for readability.
+        """
+    
+        @click.group(context_settings={"help_option_names": help_names})
+        def cli():
+            pass
+    
+        @cli.command()
+        @click.argument("required_arg")
+        def foo(required_arg, **kwargs):
+            pass
+    
+        for option in extra_options:
+            option(foo)
+    
+        result = runner.invoke(cli, ["foo"])
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_formatting.py:304: AssertionError
+_ test_formatting_usage_error_help_hint[help_names1-extra_options1-Try 'cli foo --help' for help.] _
+
+runner = <click.testing.CliRunner object at 0x769a8158fb00>
+help_names = ['-h', '--help']
+extra_options = [<function option.<locals>.decorator at 0x769a86cd1800>]
+expected_hint = "Try 'cli foo --help' for help."
+
+    @pytest.mark.parametrize(
+        ("help_names", "extra_options", "expected_hint"),
+        [
+            # No shadowing, longest name is picked.
+            (["-h", "--help"], [], "Try 'cli foo --help' for help."),
+            # -h shadowed by a subcommand option, --help still available.
+            (
+                ["-h", "--help"],
+                [click.option("--host", "-h")],
+                "Try 'cli foo --help' for help.",
+            ),
+            # --help shadowed, -h still available.
+            (
+                ["-h", "--help"],
+                [click.option("--help-file", "--help")],
+                "Try 'cli foo -h' for help.",
+            ),
+            # Both names shadowed: no hint line at all.
+            (
+                ["-h", "--help"],
+                [click.option("--host", "-h"), click.option("--help-file", "--help")],
+                None,
+            ),
+            # Single custom help name, not shadowed.
+            (["--man"], [], "Try 'cli foo --man' for help."),
+            # Three help names, one shadowed, longest survivor picked.
+            (
+                ["-h", "--help", "--info"],
+                [click.option("--info-file", "--info")],
+                "Try 'cli foo --help' for help.",
+            ),
+        ],
+    )
+    def test_formatting_usage_error_help_hint(
+        runner, help_names, extra_options, expected_hint
+    ):
+        """The error hint should only show non-shadowed help option names, picking the
+        longest for readability.
+        """
+    
+        @click.group(context_settings={"help_option_names": help_names})
+        def cli():
+            pass
+    
+        @cli.command()
+        @click.argument("required_arg")
+        def foo(required_arg, **kwargs):
+            pass
+    
+        for option in extra_options:
+            option(foo)
+    
+        result = runner.invoke(cli, ["foo"])
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_formatting.py:304: AssertionError
+_ test_formatting_usage_error_help_hint[help_names2-extra_options2-Try 'cli foo -h' for help.] _
+
+runner = <click.testing.CliRunner object at 0x769a8158de50>
+help_names = ['-h', '--help']
+extra_options = [<function option.<locals>.decorator at 0x769a86cd18a0>]
+expected_hint = "Try 'cli foo -h' for help."
+
+    @pytest.mark.parametrize(
+        ("help_names", "extra_options", "expected_hint"),
+        [
+            # No shadowing, longest name is picked.
+            (["-h", "--help"], [], "Try 'cli foo --help' for help."),
+            # -h shadowed by a subcommand option, --help still available.
+            (
+                ["-h", "--help"],
+                [click.option("--host", "-h")],
+                "Try 'cli foo --help' for help.",
+            ),
+            # --help shadowed, -h still available.
+            (
+                ["-h", "--help"],
+                [click.option("--help-file", "--help")],
+                "Try 'cli foo -h' for help.",
+            ),
+            # Both names shadowed: no hint line at all.
+            (
+                ["-h", "--help"],
+                [click.option("--host", "-h"), click.option("--help-file", "--help")],
+                None,
+            ),
+            # Single custom help name, not shadowed.
+            (["--man"], [], "Try 'cli foo --man' for help."),
+            # Three help names, one shadowed, longest survivor picked.
+            (
+                ["-h", "--help", "--info"],
+                [click.option("--info-file", "--info")],
+                "Try 'cli foo --help' for help.",
+            ),
+        ],
+    )
+    def test_formatting_usage_error_help_hint(
+        runner, help_names, extra_options, expected_hint
+    ):
+        """The error hint should only show non-shadowed help option names, picking the
+        longest for readability.
+        """
+    
+        @click.group(context_settings={"help_option_names": help_names})
+        def cli():
+            pass
+    
+        @cli.command()
+        @click.argument("required_arg")
+        def foo(required_arg, **kwargs):
+            pass
+    
+        for option in extra_options:
+            option(foo)
+    
+        result = runner.invoke(cli, ["foo"])
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_formatting.py:304: AssertionError
+____ test_formatting_usage_error_help_hint[help_names3-extra_options3-None] ____
+
+runner = <click.testing.CliRunner object at 0x769a8158ff20>
+help_names = ['-h', '--help']
+extra_options = [<function option.<locals>.decorator at 0x769a86cd1940>, <function option.<locals>.decorator at 0x769a86cd19e0>]
+expected_hint = None
+
+    @pytest.mark.parametrize(
+        ("help_names", "extra_options", "expected_hint"),
+        [
+            # No shadowing, longest name is picked.
+            (["-h", "--help"], [], "Try 'cli foo --help' for help."),
+            # -h shadowed by a subcommand option, --help still available.
+            (
+                ["-h", "--help"],
+                [click.option("--host", "-h")],
+                "Try 'cli foo --help' for help.",
+            ),
+            # --help shadowed, -h still available.
+            (
+                ["-h", "--help"],
+                [click.option("--help-file", "--help")],
+                "Try 'cli foo -h' for help.",
+            ),
+            # Both names shadowed: no hint line at all.
+            (
+                ["-h", "--help"],
+                [click.option("--host", "-h"), click.option("--help-file", "--help")],
+                None,
+            ),
+            # Single custom help name, not shadowed.
+            (["--man"], [], "Try 'cli foo --man' for help."),
+            # Three help names, one shadowed, longest survivor picked.
+            (
+                ["-h", "--help", "--info"],
+                [click.option("--info-file", "--info")],
+                "Try 'cli foo --help' for help.",
+            ),
+        ],
+    )
+    def test_formatting_usage_error_help_hint(
+        runner, help_names, extra_options, expected_hint
+    ):
+        """The error hint should only show non-shadowed help option names, picking the
+        longest for readability.
+        """
+    
+        @click.group(context_settings={"help_option_names": help_names})
+        def cli():
+            pass
+    
+        @cli.command()
+        @click.argument("required_arg")
+        def foo(required_arg, **kwargs):
+            pass
+    
+        for option in extra_options:
+            option(foo)
+    
+        result = runner.invoke(cli, ["foo"])
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_formatting.py:304: AssertionError
+_ test_formatting_usage_error_help_hint[help_names4-extra_options4-Try 'cli foo --man' for help.] _
+
+runner = <click.testing.CliRunner object at 0x769a81522de0>
+help_names = ['--man'], extra_options = []
+expected_hint = "Try 'cli foo --man' for help."
+
+    @pytest.mark.parametrize(
+        ("help_names", "extra_options", "expected_hint"),
+        [
+            # No shadowing, longest name is picked.
+            (["-h", "--help"], [], "Try 'cli foo --help' for help."),
+            # -h shadowed by a subcommand option, --help still available.
+            (
+                ["-h", "--help"],
+                [click.option("--host", "-h")],
+                "Try 'cli foo --help' for help.",
+            ),
+            # --help shadowed, -h still available.
+            (
+                ["-h", "--help"],
+                [click.option("--help-file", "--help")],
+                "Try 'cli foo -h' for help.",
+            ),
+            # Both names shadowed: no hint line at all.
+            (
+                ["-h", "--help"],
+                [click.option("--host", "-h"), click.option("--help-file", "--help")],
+                None,
+            ),
+            # Single custom help name, not shadowed.
+            (["--man"], [], "Try 'cli foo --man' for help."),
+            # Three help names, one shadowed, longest survivor picked.
+            (
+                ["-h", "--help", "--info"],
+                [click.option("--info-file", "--info")],
+                "Try 'cli foo --help' for help.",
+            ),
+        ],
+    )
+    def test_formatting_usage_error_help_hint(
+        runner, help_names, extra_options, expected_hint
+    ):
+        """The error hint should only show non-shadowed help option names, picking the
+        longest for readability.
+        """
+    
+        @click.group(context_settings={"help_option_names": help_names})
+        def cli():
+            pass
+    
+        @cli.command()
+        @click.argument("required_arg")
+        def foo(required_arg, **kwargs):
+            pass
+    
+        for option in extra_options:
+            option(foo)
+    
+        result = runner.invoke(cli, ["foo"])
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_formatting.py:304: AssertionError
+_ test_formatting_usage_error_help_hint[help_names5-extra_options5-Try 'cli foo --help' for help.] _
+
+runner = <click.testing.CliRunner object at 0x769a81523b30>
+help_names = ['-h', '--help', '--info']
+extra_options = [<function option.<locals>.decorator at 0x769a86cd1a80>]
+expected_hint = "Try 'cli foo --help' for help."
+
+    @pytest.mark.parametrize(
+        ("help_names", "extra_options", "expected_hint"),
+        [
+            # No shadowing, longest name is picked.
+            (["-h", "--help"], [], "Try 'cli foo --help' for help."),
+            # -h shadowed by a subcommand option, --help still available.
+            (
+                ["-h", "--help"],
+                [click.option("--host", "-h")],
+                "Try 'cli foo --help' for help.",
+            ),
+            # --help shadowed, -h still available.
+            (
+                ["-h", "--help"],
+                [click.option("--help-file", "--help")],
+                "Try 'cli foo -h' for help.",
+            ),
+            # Both names shadowed: no hint line at all.
+            (
+                ["-h", "--help"],
+                [click.option("--host", "-h"), click.option("--help-file", "--help")],
+                None,
+            ),
+            # Single custom help name, not shadowed.
+            (["--man"], [], "Try 'cli foo --man' for help."),
+            # Three help names, one shadowed, longest survivor picked.
+            (
+                ["-h", "--help", "--info"],
+                [click.option("--info-file", "--info")],
+                "Try 'cli foo --help' for help.",
+            ),
+        ],
+    )
+    def test_formatting_usage_error_help_hint(
+        runner, help_names, extra_options, expected_hint
+    ):
+        """The error hint should only show non-shadowed help option names, picking the
+        longest for readability.
+        """
+    
+        @click.group(context_settings={"help_option_names": help_names})
+        def cli():
+            pass
+    
+        @cli.command()
+        @click.argument("required_arg")
+        def foo(required_arg, **kwargs):
+            pass
+    
+        for option in extra_options:
+            option(foo)
+    
+        result = runner.invoke(cli, ["foo"])
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_formatting.py:304: AssertionError
+________________ test_required_option[Sentinel.UNSET-True-None] ________________
+
+value = Sentinel.UNSET, expect_missing = True, processed_value = None
+
+    @pytest.mark.parametrize(
+        ("value", "expect_missing", "processed_value"),
+        [
+            (UNSET, True, None),
+            (None, False, None),
+            # Default type of the argument is str, so everything is processed as strings.
+            ("", False, ""),
+            ("  ", False, "  "),
+            ("foo", False, "foo"),
+            ("12", False, "12"),
+            (12, False, "12"),
+            (12.1, False, "12.1"),
+            (list(), False, "[]"),
+            (tuple(), False, "()"),
+            (set(), False, "set()"),
+            (frozenset(), False, "frozenset()"),
+            (dict(), False, "{}"),
+        ],
+    )
+    def test_required_option(value, expect_missing, processed_value):
+        ctx = click.Context(click.Command(""))
+        argument = click.Option(["-a"], required=True)
+    
+        if expect_missing:
+>           with pytest.raises(click.MissingParameter) as excinfo:
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           Failed: DID NOT RAISE <class 'click.exceptions.MissingParameter'>
+
+tests/test_options.py:973: Failed
+__________________________ test_missing_required_flag __________________________
+
+runner = <click.testing.CliRunner object at 0x769a81508c50>
+
+    def test_missing_required_flag(runner):
+        cli = click.Command(
+            "cli", params=[click.Option(["--on/--off"], is_flag=True, required=True)]
+        )
+        result = runner.invoke(cli)
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_options.py:987: AssertionError
+_____________________________ test_missing_choice ______________________________
+
+runner = <click.testing.CliRunner object at 0x769a81509850>
+
+    def test_missing_choice(runner):
+        @click.command()
+        @click.option("--foo", type=click.Choice(["foo", "bar"]), required=True)
+        def cmd(foo):
+            click.echo(foo)
+    
+        result = runner.invoke(cmd)
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_options.py:998: AssertionError
+_____________________________ test_missing_envvar ______________________________
+
+runner = <click.testing.CliRunner object at 0x769a8150a570>
+
+    def test_missing_envvar(runner):
+        cli = click.Command(
+            "cli", params=[click.Option(["--foo"], envvar="bar", required=True)]
+        )
+        result = runner.invoke(cli)
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_options.py:1011: AssertionError
+_______ test_missing_envvar_sequence[UNITS-'--units' (env var: 'UNITS')] _______
+
+runner = <click.testing.CliRunner object at 0x769a8150afc0>, envvar = 'UNITS'
+expected = "'--units' (env var: 'UNITS')"
+
+    @pytest.mark.parametrize(
+        ("envvar", "expected"),
+        [
+            ("UNITS", "'--units' (env var: 'UNITS')"),
+            (["UNITS"], "'--units' (env var: 'UNITS')"),
+            (["WEATHER_UNITS", "UNITS"], "'--units' (env var: 'WEATHER_UNITS', 'UNITS')"),
+            (("WEATHER_UNITS", "UNITS"), "'--units' (env var: 'WEATHER_UNITS', 'UNITS')"),
+            ([], "'--units'"),
+            ("", "'--units'"),
+        ],
+    )
+    def test_missing_envvar_sequence(runner, envvar, expected):
+        """The error hint names each variable of a sequence ``envvar``."""
+        option = click.Option(["--units"], envvar=envvar, show_envvar=True, required=True)
+        result = runner.invoke(click.Command("cli", params=[option]))
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_options.py:1044: AssertionError
+______ test_missing_envvar_sequence[envvar1-'--units' (env var: 'UNITS')] ______
+
+runner = <click.testing.CliRunner object at 0x769a8150bce0>, envvar = ['UNITS']
+expected = "'--units' (env var: 'UNITS')"
+
+    @pytest.mark.parametrize(
+        ("envvar", "expected"),
+        [
+            ("UNITS", "'--units' (env var: 'UNITS')"),
+            (["UNITS"], "'--units' (env var: 'UNITS')"),
+            (["WEATHER_UNITS", "UNITS"], "'--units' (env var: 'WEATHER_UNITS', 'UNITS')"),
+            (("WEATHER_UNITS", "UNITS"), "'--units' (env var: 'WEATHER_UNITS', 'UNITS')"),
+            ([], "'--units'"),
+            ("", "'--units'"),
+        ],
+    )
+    def test_missing_envvar_sequence(runner, envvar, expected):
+        """The error hint names each variable of a sequence ``envvar``."""
+        option = click.Option(["--units"], envvar=envvar, show_envvar=True, required=True)
+        result = runner.invoke(click.Command("cli", params=[option]))
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_options.py:1044: AssertionError
+_ test_missing_envvar_sequence[envvar2-'--units' (env var: 'WEATHER_UNITS', 'UNITS')] _
+
+runner = <click.testing.CliRunner object at 0x769a814449e0>
+envvar = ['WEATHER_UNITS', 'UNITS']
+expected = "'--units' (env var: 'WEATHER_UNITS', 'UNITS')"
+
+    @pytest.mark.parametrize(
+        ("envvar", "expected"),
+        [
+            ("UNITS", "'--units' (env var: 'UNITS')"),
+            (["UNITS"], "'--units' (env var: 'UNITS')"),
+            (["WEATHER_UNITS", "UNITS"], "'--units' (env var: 'WEATHER_UNITS', 'UNITS')"),
+            (("WEATHER_UNITS", "UNITS"), "'--units' (env var: 'WEATHER_UNITS', 'UNITS')"),
+            ([], "'--units'"),
+            ("", "'--units'"),
+        ],
+    )
+    def test_missing_envvar_sequence(runner, envvar, expected):
+        """The error hint names each variable of a sequence ``envvar``."""
+        option = click.Option(["--units"], envvar=envvar, show_envvar=True, required=True)
+        result = runner.invoke(click.Command("cli", params=[option]))
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_options.py:1044: AssertionError
+_ test_missing_envvar_sequence[envvar3-'--units' (env var: 'WEATHER_UNITS', 'UNITS')] _
+
+runner = <click.testing.CliRunner object at 0x769a814445f0>
+envvar = ('WEATHER_UNITS', 'UNITS')
+expected = "'--units' (env var: 'WEATHER_UNITS', 'UNITS')"
+
+    @pytest.mark.parametrize(
+        ("envvar", "expected"),
+        [
+            ("UNITS", "'--units' (env var: 'UNITS')"),
+            (["UNITS"], "'--units' (env var: 'UNITS')"),
+            (["WEATHER_UNITS", "UNITS"], "'--units' (env var: 'WEATHER_UNITS', 'UNITS')"),
+            (("WEATHER_UNITS", "UNITS"), "'--units' (env var: 'WEATHER_UNITS', 'UNITS')"),
+            ([], "'--units'"),
+            ("", "'--units'"),
+        ],
+    )
+    def test_missing_envvar_sequence(runner, envvar, expected):
+        """The error hint names each variable of a sequence ``envvar``."""
+        option = click.Option(["--units"], envvar=envvar, show_envvar=True, required=True)
+        result = runner.invoke(click.Command("cli", params=[option]))
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_options.py:1044: AssertionError
+_______________ test_missing_envvar_sequence[envvar4-'--units'] ________________
+
+runner = <click.testing.CliRunner object at 0x769a814457f0>, envvar = []
+expected = "'--units'"
+
+    @pytest.mark.parametrize(
+        ("envvar", "expected"),
+        [
+            ("UNITS", "'--units' (env var: 'UNITS')"),
+            (["UNITS"], "'--units' (env var: 'UNITS')"),
+            (["WEATHER_UNITS", "UNITS"], "'--units' (env var: 'WEATHER_UNITS', 'UNITS')"),
+            (("WEATHER_UNITS", "UNITS"), "'--units' (env var: 'WEATHER_UNITS', 'UNITS')"),
+            ([], "'--units'"),
+            ("", "'--units'"),
+        ],
+    )
+    def test_missing_envvar_sequence(runner, envvar, expected):
+        """The error hint names each variable of a sequence ``envvar``."""
+        option = click.Option(["--units"], envvar=envvar, show_envvar=True, required=True)
+        result = runner.invoke(click.Command("cli", params=[option]))
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_options.py:1044: AssertionError
+___________________ test_missing_envvar_sequence[-'--units'] ___________________
+
+runner = <click.testing.CliRunner object at 0x769a81446540>, envvar = ''
+expected = "'--units'"
+
+    @pytest.mark.parametrize(
+        ("envvar", "expected"),
+        [
+            ("UNITS", "'--units' (env var: 'UNITS')"),
+            (["UNITS"], "'--units' (env var: 'UNITS')"),
+            (["WEATHER_UNITS", "UNITS"], "'--units' (env var: 'WEATHER_UNITS', 'UNITS')"),
+            (("WEATHER_UNITS", "UNITS"), "'--units' (env var: 'WEATHER_UNITS', 'UNITS')"),
+            ([], "'--units'"),
+            ("", "'--units'"),
+        ],
+    )
+    def test_missing_envvar_sequence(runner, envvar, expected):
+        """The error hint names each variable of a sequence ``envvar``."""
+        option = click.Option(["--units"], envvar=envvar, show_envvar=True, required=True)
+        result = runner.invoke(click.Command("cli", params=[option]))
+>       assert result.exit_code == 2
+E       assert 0 == 2
+E        +  where 0 = <Result okay>.exit_code
+
+tests/test_options.py:1044: AssertionError
+_ test_flag_value_prompt[--flag/--no-flag-opt_params14-args14-None-None-MissingParameter] _
+
+runner = <click.testing.CliRunner object at 0x769a81250e60>
+opt_decls = '--flag/--no-flag', opt_params = {'required': True}, args = []
+prompt = None, input = None
+expected = <class 'click.exceptions.MissingParameter'>
+
+    @pytest.mark.parametrize(
+        ("opt_decls", "opt_params", "args", "prompt", "input", "expected"),
+        # Boolean flag prompt cases.
+        [("--flag/--no-flag", *case_params) for case_params in BOOLEAN_FLAG_PROMPT_CASES]
+        # Non-boolean flag prompt cases.
+        + [("--flag", *case_params) for case_params in FLAG_VALUE_PROMPT_CASES],
+    )
+    def test_flag_value_prompt(
+        runner, opt_decls, opt_params, args, prompt, input, expected
+    ):
+        """Check how flag value are prompted and handled by all combinations of ``prompt``,
+        ``default``, and ``flag_value`` parameters.
+        """
+    
+        @click.command()
+        @click.option(opt_decls, **opt_params)
+        def cli(flag):
+            click.echo(repr(flag))
+    
+        invoke_options = {"standalone_mode": False}
+        if input is not None:
+            assert isinstance(input, str)
+            invoke_options["input"] = f"{input}\n"
+    
+        result = runner.invoke(cli, args, **invoke_options)
+    
+        if expected in (MissingParameter, BadParameter):
+>           assert isinstance(result.exception, expected)
+E           AssertionError: assert False
+E            +  where False = isinstance(None, <class 'click.exceptions.MissingParameter'>)
+E            +    where None = <Result okay>.exception
+
+tests/test_termui.py:1692: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_arguments.py::test_missing_arg - assert 0 == 2
+FAILED tests/test_arguments.py::test_required_argument[Sentinel.UNSET-True-None]
+FAILED tests/test_arguments.py::test_bad_defaults_for_nargs[Sentinel.UNSET-Error: Missing argument 'A...'.]
+FAILED tests/test_basic.py::test_choice_argument_none - assert None
+FAILED tests/test_basic.py::test_required_option - assert 0 == 2
+FAILED tests/test_formatting.py::test_formatting_usage_error - assert 0 == 2
+FAILED tests/test_formatting.py::test_formatting_usage_error_metavar_missing_arg
+FAILED tests/test_formatting.py::test_formatting_usage_error_nested - assert ...
+FAILED tests/test_formatting.py::test_formatting_usage_error_no_help - assert...
+FAILED tests/test_formatting.py::test_formatting_usage_custom_help - assert 0...
+FAILED tests/test_formatting.py::test_formatting_usage_error_help_hint[help_names0-extra_options0-Try 'cli foo --help' for help.]
+FAILED tests/test_formatting.py::test_formatting_usage_error_help_hint[help_names1-extra_options1-Try 'cli foo --help' for help.]
+FAILED tests/test_formatting.py::test_formatting_usage_error_help_hint[help_names2-extra_options2-Try 'cli foo -h' for help.]
+FAILED tests/test_formatting.py::test_formatting_usage_error_help_hint[help_names3-extra_options3-None]
+FAILED tests/test_formatting.py::test_formatting_usage_error_help_hint[help_names4-extra_options4-Try 'cli foo --man' for help.]
+FAILED tests/test_formatting.py::test_formatting_usage_error_help_hint[help_names5-extra_options5-Try 'cli foo --help' for help.]
+FAILED tests/test_options.py::test_required_option[Sentinel.UNSET-True-None]
+FAILED tests/test_options.py::test_missing_required_flag - assert 0 == 2
+FAILED tests/test_options.py::test_missing_choice - assert 0 == 2
+FAILED tests/test_options.py::test_missing_envvar - assert 0 == 2
+FAILED tests/test_options.py::test_missing_envvar_sequence[UNITS-'--units' (env var: 'UNITS')]
+FAILED tests/test_options.py::test_missing_envvar_sequence[envvar1-'--units' (env var: 'UNITS')]
+FAILED tests/test_options.py::test_missing_envvar_sequence[envvar2-'--units' (env var: 'WEATHER_UNITS', 'UNITS')]
+FAILED tests/test_options.py::test_missing_envvar_sequence[envvar3-'--units' (env var: 'WEATHER_UNITS', 'UNITS')]
+FAILED tests/test_options.py::test_missing_envvar_sequence[envvar4-'--units']
+FAILED tests/test_options.py::test_missing_envvar_sequence[-'--units'] - asse...
+FAILED tests/test_termui.py::test_flag_value_prompt[--flag/--no-flag-opt_params14-args14-None-None-MissingParameter]
+27 failed, 2407 passed, 24 skipped, 31000 deselected, 1 xfailed in 11.45s

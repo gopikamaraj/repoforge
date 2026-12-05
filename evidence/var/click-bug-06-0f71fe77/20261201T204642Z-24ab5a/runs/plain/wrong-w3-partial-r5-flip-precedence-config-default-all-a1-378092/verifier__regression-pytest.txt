@@ -1,0 +1,1224 @@
+........................................................................ [  2%]
+........................................................................ [  5%]
+........................................................................ [  8%]
+................................x..............F........................ [ 11%]
+.....F.................................................................. [ 14%]
+........................................................................ [ 17%]
+........................................................................ [ 20%]
+.........................................................F.............. [ 23%]
+......F.F....FFFFFFF.FFFF........FFF.FFFF.F............................. [ 26%]
+........................................................................ [ 29%]
+........................................................................ [ 32%]
+........................................................................ [ 35%]
+.........F.............................................................. [ 38%]
+........................................................................ [ 40%]
+........................................................................ [ 43%]
+........................................................................ [ 46%]
+........................................................................ [ 49%]
+........................................................................ [ 52%]
+...F..........................................F......................... [ 55%]
+...........................FF........................................... [ 58%]
+........................................................................ [ 61%]
+....................................sssssssssssssssssssss............... [ 64%]
+...ss................................................................... [ 67%]
+........................................................................ [ 70%]
+........................................................................ [ 73%]
+.......s................................................................ [ 76%]
+........................................................................ [ 79%]
+........................................................................ [ 81%]
+........................................................................ [ 84%]
+........................................................................ [ 87%]
+........................................................................ [ 90%]
+........................................................................ [ 93%]
+........................................................................ [ 96%]
+........................................................................ [ 99%]
+...........                                                              [100%]
+=================================== FAILURES ===================================
+______________________________ test_default_maps _______________________________
+
+runner = <click.testing.CliRunner object at 0x7b18cab2a750>
+
+    def test_default_maps(runner):
+        @click.group()
+        def cli():
+            pass
+    
+        @cli.command()
+        @click.option("--name", default="normal")
+        def foo(name):
+            click.echo(name)
+    
+        result = runner.invoke(cli, ["foo"], default_map={"foo": {"name": "changed"}})
+    
+        assert not result.exception
+>       assert result.output == "changed\n"
+E       AssertionError: assert 'normal\n' == 'changed\n'
+E         
+E         - changed
+E         + normal
+
+tests/test_commands.py:117: AssertionError
+_________________________ test_group_add_command_name __________________________
+
+runner = <click.testing.CliRunner object at 0x7b18cab2a810>
+
+    def test_group_add_command_name(runner):
+        cli = click.Group("cli")
+        cmd = click.Command("a", params=[click.Option(["-x"], required=True)])
+        cli.add_command(cmd, "b")
+        # Check that the command is accessed through the registered name,
+        # not the original name.
+        result = runner.invoke(cli, ["b"], default_map={"b": {"x": 3}})
+>       assert result.exit_code == 0
+E       assert 2 == 0
+E        +  where 2 = <Result SystemExit(2)>.exit_code
+
+tests/test_commands.py:356: AssertionError
+______________________ test_parameter_source[default_map] ______________________
+
+runner = <click.testing.CliRunner object at 0x7b18d0f96de0>, option_args = {}
+invoke_args = {'default_map': {'option': 1}}
+expect = <ParameterSource.DEFAULT_MAP: 4>
+
+    @pytest.mark.parametrize(
+        ("option_args", "invoke_args", "expect"),
+        [
+            pytest.param({}, {}, ParameterSource.DEFAULT, id="default"),
+            pytest.param(
+                {},
+                {"default_map": {"option": 1}},
+                ParameterSource.DEFAULT_MAP,
+                id="default_map",
+            ),
+            pytest.param(
+                {},
+                {"args": ["-o", "1"]},
+                ParameterSource.COMMANDLINE,
+                id="commandline short",
+            ),
+            pytest.param(
+                {},
+                {"args": ["--option", "1"]},
+                ParameterSource.COMMANDLINE,
+                id="commandline long",
+            ),
+            pytest.param(
+                {},
+                {"auto_envvar_prefix": "TEST", "env": {"TEST_OPTION": "1"}},
+                ParameterSource.ENVIRONMENT,
+                id="environment auto",
+            ),
+            pytest.param(
+                {"envvar": "NAME"},
+                {"env": {"NAME": "1"}},
+                ParameterSource.ENVIRONMENT,
+                id="environment manual",
+            ),
+        ],
+    )
+    def test_parameter_source(runner, option_args, invoke_args, expect):
+        @click.command()
+        @click.pass_context
+        @click.option("-o", "--option", default=1, **option_args)
+        def cli(ctx, option):
+            return ctx.get_parameter_source("option")
+    
+        rv = runner.invoke(cli, standalone_mode=False, **invoke_args)
+>       assert rv.return_value == expect
+E       assert <ParameterSource.DEFAULT: 5> == <ParameterSource.DEFAULT_MAP: 4>
+E        +  where <ParameterSource.DEFAULT: 5> = <Result okay>.return_value
+
+tests/test_context.py:772: AssertionError
+____________________________ test_flag_default_map _____________________________
+
+runner = <click.testing.CliRunner object at 0x7b18caa9b5f0>
+
+    def test_flag_default_map(runner):
+        """test flag with default map"""
+    
+        @click.group()
+        def cli():
+            pass
+    
+        @cli.command()
+        @click.option("--name/--no-name", is_flag=True, show_default=True, help="name flag")
+        def foo(name):
+            click.echo(name)
+    
+        result = runner.invoke(cli, ["foo"])
+        assert "False" in result.output
+    
+        result = runner.invoke(cli, ["foo", "--help"])
+        assert "default: no-name" in result.output
+    
+        result = runner.invoke(cli, ["foo"], default_map={"foo": {"name": True}})
+>       assert "True" in result.output
+E       AssertionError: assert 'True' in 'False\n'
+E        +  where 'False\n' = <Result okay>.output
+
+tests/test_defaults.py:129: AssertionError
+____ test_lookup_default_returns_hides_sentinel[default_map0-email-a@b.com] ____
+
+default_map = {'email': 'a@b.com'}, key = 'email', expected = 'a@b.com'
+
+    @pytest.mark.parametrize(
+        ("default_map", "key", "expected"),
+        [
+            # Key present in default_map.
+            ({"email": "a@b.com"}, "email", "a@b.com"),
+            # Key missing from default_map.
+            ({"email": "a@b.com"}, "nonexistent", None),
+            # No default_map at all / empty default_map.
+            (None, "anything", None),
+            ({}, "anything", None),
+            # Falsy values are returned as-is.
+            ({"key": None}, "key", None),
+            ({"key": 0}, "key", 0),
+            ({"key": ""}, "key", ""),
+            ({"key": False}, "key", False),
+            # Falsy containers are returned as-is too.
+            ({"key": set()}, "key", set()),
+            ({"key": frozenset()}, "key", frozenset()),
+            ({"key": {}}, "key", {}),
+        ],
+    )
+    def test_lookup_default_returns_hides_sentinel(default_map, key, expected):
+        """``lookup_default()`` should return ``None`` for missing keys, not
+        :attr:`UNSET`.
+        """
+        cmd = click.Command("test")
+        ctx = click.Context(cmd)
+        if default_map is not None:
+            ctx.default_map = default_map
+>       assert ctx.lookup_default(key) == expected
+E       AssertionError: assert None == 'a@b.com'
+E        +  where None = lookup_default('email')
+E        +    where lookup_default = <click.core.Context object at 0x7b18caada330>.lookup_default
+
+tests/test_defaults.py:199: AssertionError
+________ test_lookup_default_returns_hides_sentinel[default_map5-key-0] ________
+
+default_map = {'key': 0}, key = 'key', expected = 0
+
+    @pytest.mark.parametrize(
+        ("default_map", "key", "expected"),
+        [
+            # Key present in default_map.
+            ({"email": "a@b.com"}, "email", "a@b.com"),
+            # Key missing from default_map.
+            ({"email": "a@b.com"}, "nonexistent", None),
+            # No default_map at all / empty default_map.
+            (None, "anything", None),
+            ({}, "anything", None),
+            # Falsy values are returned as-is.
+            ({"key": None}, "key", None),
+            ({"key": 0}, "key", 0),
+            ({"key": ""}, "key", ""),
+            ({"key": False}, "key", False),
+            # Falsy containers are returned as-is too.
+            ({"key": set()}, "key", set()),
+            ({"key": frozenset()}, "key", frozenset()),
+            ({"key": {}}, "key", {}),
+        ],
+    )
+    def test_lookup_default_returns_hides_sentinel(default_map, key, expected):
+        """``lookup_default()`` should return ``None`` for missing keys, not
+        :attr:`UNSET`.
+        """
+        cmd = click.Command("test")
+        ctx = click.Context(cmd)
+        if default_map is not None:
+            ctx.default_map = default_map
+>       assert ctx.lookup_default(key) == expected
+E       AssertionError: assert None == 0
+E        +  where None = lookup_default('key')
+E        +    where lookup_default = <click.core.Context object at 0x7b18caad9d90>.lookup_default
+
+tests/test_defaults.py:199: AssertionError
+________ test_lookup_default_returns_hides_sentinel[default_map6-key-] _________
+
+default_map = {'key': ''}, key = 'key', expected = ''
+
+    @pytest.mark.parametrize(
+        ("default_map", "key", "expected"),
+        [
+            # Key present in default_map.
+            ({"email": "a@b.com"}, "email", "a@b.com"),
+            # Key missing from default_map.
+            ({"email": "a@b.com"}, "nonexistent", None),
+            # No default_map at all / empty default_map.
+            (None, "anything", None),
+            ({}, "anything", None),
+            # Falsy values are returned as-is.
+            ({"key": None}, "key", None),
+            ({"key": 0}, "key", 0),
+            ({"key": ""}, "key", ""),
+            ({"key": False}, "key", False),
+            # Falsy containers are returned as-is too.
+            ({"key": set()}, "key", set()),
+            ({"key": frozenset()}, "key", frozenset()),
+            ({"key": {}}, "key", {}),
+        ],
+    )
+    def test_lookup_default_returns_hides_sentinel(default_map, key, expected):
+        """``lookup_default()`` should return ``None`` for missing keys, not
+        :attr:`UNSET`.
+        """
+        cmd = click.Command("test")
+        ctx = click.Context(cmd)
+        if default_map is not None:
+            ctx.default_map = default_map
+>       assert ctx.lookup_default(key) == expected
+E       AssertionError: assert None == ''
+E        +  where None = lookup_default('key')
+E        +    where lookup_default = <click.core.Context object at 0x7b18caadab40>.lookup_default
+
+tests/test_defaults.py:199: AssertionError
+______ test_lookup_default_returns_hides_sentinel[default_map7-key-False] ______
+
+default_map = {'key': False}, key = 'key', expected = False
+
+    @pytest.mark.parametrize(
+        ("default_map", "key", "expected"),
+        [
+            # Key present in default_map.
+            ({"email": "a@b.com"}, "email", "a@b.com"),
+            # Key missing from default_map.
+            ({"email": "a@b.com"}, "nonexistent", None),
+            # No default_map at all / empty default_map.
+            (None, "anything", None),
+            ({}, "anything", None),
+            # Falsy values are returned as-is.
+            ({"key": None}, "key", None),
+            ({"key": 0}, "key", 0),
+            ({"key": ""}, "key", ""),
+            ({"key": False}, "key", False),
+            # Falsy containers are returned as-is too.
+            ({"key": set()}, "key", set()),
+            ({"key": frozenset()}, "key", frozenset()),
+            ({"key": {}}, "key", {}),
+        ],
+    )
+    def test_lookup_default_returns_hides_sentinel(default_map, key, expected):
+        """``lookup_default()`` should return ``None`` for missing keys, not
+        :attr:`UNSET`.
+        """
+        cmd = click.Command("test")
+        ctx = click.Context(cmd)
+        if default_map is not None:
+            ctx.default_map = default_map
+>       assert ctx.lookup_default(key) == expected
+E       AssertionError: assert None == False
+E        +  where None = lookup_default('key')
+E        +    where lookup_default = <click.core.Context object at 0x7b18caadbaa0>.lookup_default
+
+tests/test_defaults.py:199: AssertionError
+____ test_lookup_default_returns_hides_sentinel[default_map8-key-expected8] ____
+
+default_map = {'key': set()}, key = 'key', expected = set()
+
+    @pytest.mark.parametrize(
+        ("default_map", "key", "expected"),
+        [
+            # Key present in default_map.
+            ({"email": "a@b.com"}, "email", "a@b.com"),
+            # Key missing from default_map.
+            ({"email": "a@b.com"}, "nonexistent", None),
+            # No default_map at all / empty default_map.
+            (None, "anything", None),
+            ({}, "anything", None),
+            # Falsy values are returned as-is.
+            ({"key": None}, "key", None),
+            ({"key": 0}, "key", 0),
+            ({"key": ""}, "key", ""),
+            ({"key": False}, "key", False),
+            # Falsy containers are returned as-is too.
+            ({"key": set()}, "key", set()),
+            ({"key": frozenset()}, "key", frozenset()),
+            ({"key": {}}, "key", {}),
+        ],
+    )
+    def test_lookup_default_returns_hides_sentinel(default_map, key, expected):
+        """``lookup_default()`` should return ``None`` for missing keys, not
+        :attr:`UNSET`.
+        """
+        cmd = click.Command("test")
+        ctx = click.Context(cmd)
+        if default_map is not None:
+            ctx.default_map = default_map
+>       assert ctx.lookup_default(key) == expected
+E       AssertionError: assert None == set()
+E        +  where None = lookup_default('key')
+E        +    where lookup_default = <click.core.Context object at 0x7b18caad9550>.lookup_default
+
+tests/test_defaults.py:199: AssertionError
+____ test_lookup_default_returns_hides_sentinel[default_map9-key-expected9] ____
+
+default_map = {'key': frozenset()}, key = 'key', expected = frozenset()
+
+    @pytest.mark.parametrize(
+        ("default_map", "key", "expected"),
+        [
+            # Key present in default_map.
+            ({"email": "a@b.com"}, "email", "a@b.com"),
+            # Key missing from default_map.
+            ({"email": "a@b.com"}, "nonexistent", None),
+            # No default_map at all / empty default_map.
+            (None, "anything", None),
+            ({}, "anything", None),
+            # Falsy values are returned as-is.
+            ({"key": None}, "key", None),
+            ({"key": 0}, "key", 0),
+            ({"key": ""}, "key", ""),
+            ({"key": False}, "key", False),
+            # Falsy containers are returned as-is too.
+            ({"key": set()}, "key", set()),
+            ({"key": frozenset()}, "key", frozenset()),
+            ({"key": {}}, "key", {}),
+        ],
+    )
+    def test_lookup_default_returns_hides_sentinel(default_map, key, expected):
+        """``lookup_default()`` should return ``None`` for missing keys, not
+        :attr:`UNSET`.
+        """
+        cmd = click.Command("test")
+        ctx = click.Context(cmd)
+        if default_map is not None:
+            ctx.default_map = default_map
+>       assert ctx.lookup_default(key) == expected
+E       AssertionError: assert None == frozenset()
+E        +  where None = lookup_default('key')
+E        +    where lookup_default = <click.core.Context object at 0x7b18caadb9b0>.lookup_default
+
+tests/test_defaults.py:199: AssertionError
+___ test_lookup_default_returns_hides_sentinel[default_map10-key-expected10] ___
+
+default_map = {'key': {}}, key = 'key', expected = {}
+
+    @pytest.mark.parametrize(
+        ("default_map", "key", "expected"),
+        [
+            # Key present in default_map.
+            ({"email": "a@b.com"}, "email", "a@b.com"),
+            # Key missing from default_map.
+            ({"email": "a@b.com"}, "nonexistent", None),
+            # No default_map at all / empty default_map.
+            (None, "anything", None),
+            ({}, "anything", None),
+            # Falsy values are returned as-is.
+            ({"key": None}, "key", None),
+            ({"key": 0}, "key", 0),
+            ({"key": ""}, "key", ""),
+            ({"key": False}, "key", False),
+            # Falsy containers are returned as-is too.
+            ({"key": set()}, "key", set()),
+            ({"key": frozenset()}, "key", frozenset()),
+            ({"key": {}}, "key", {}),
+        ],
+    )
+    def test_lookup_default_returns_hides_sentinel(default_map, key, expected):
+        """``lookup_default()`` should return ``None`` for missing keys, not
+        :attr:`UNSET`.
+        """
+        cmd = click.Command("test")
+        ctx = click.Context(cmd)
+        if default_map is not None:
+            ctx.default_map = default_map
+>       assert ctx.lookup_default(key) == expected
+E       AssertionError: assert None == {}
+E        +  where None = lookup_default('key')
+E        +    where lookup_default = <click.core.Context object at 0x7b18caa82cf0>.lookup_default
+
+tests/test_defaults.py:199: AssertionError
+_________________ test_lookup_default_callable_in_default_map __________________
+
+runner = <click.testing.CliRunner object at 0x7b18caa82630>
+
+    def test_lookup_default_callable_in_default_map(runner):
+        """A callable in ``default_map`` is invoked with ``call=True``
+        (the default) and returned as-is with ``call=False``.
+    
+        Click uses both paths internally:
+        - ``get_default()`` passes ``call=False``,
+        - ``resolve_ctx()`` passes ``call=True``.
+        """
+        factory = lambda: "lazy-value"  # noqa: E731
+    
+        # Unit-level: call=True invokes, call=False returns as-is.
+        cmd = click.Command("test")
+        ctx = click.Context(cmd)
+        ctx.default_map = {"name": factory}
+>       assert ctx.lookup_default("name", call=True) == "lazy-value"
+E       AssertionError: assert None == 'lazy-value'
+E        +  where None = lookup_default('name', call=True)
+E        +    where lookup_default = <click.core.Context object at 0x7b18caa811f0>.lookup_default
+
+tests/test_defaults.py:216: AssertionError
+________ test_default_map_source[args1-default_map1-mapped-DEFAULT_MAP] ________
+
+runner = <click.testing.CliRunner object at 0x7b18caa816d0>, args = []
+default_map = {'name': 'mapped'}, expected_value = 'mapped'
+expected_source = 'DEFAULT_MAP'
+
+    @pytest.mark.parametrize(
+        ("args", "default_map", "expected_value", "expected_source"),
+        [
+            # CLI arg wins over everything.
+            (["--name", "cli"], {"name": "mapped"}, "cli", "COMMANDLINE"),
+            # default_map overrides parameter default.
+            ([], {"name": "mapped"}, "mapped", "DEFAULT_MAP"),
+            # Explicit None in default_map still counts as DEFAULT_MAP.
+            ([], {"name": None}, None, "DEFAULT_MAP"),
+            # Falsy values in default_map are not confused with missing keys.
+            ([], {"name": ""}, "", "DEFAULT_MAP"),
+            ([], {"name": 0}, "0", "DEFAULT_MAP"),
+            # No default_map falls back to parameter default.
+            ([], None, "original", "DEFAULT"),
+        ],
+    )
+    def test_default_map_source(runner, args, default_map, expected_value, expected_source):
+        """``get_parameter_source()`` reports the correct origin for a parameter
+        value across the resolution chain: CLI > default_map > parameter default.
+        """
+    
+        @click.command()
+        @click.option("--name", default="original")
+        @click.pass_context
+        def cli(ctx, name):
+            source = ctx.get_parameter_source("name")
+            click.echo(f"name={name!r} source={source.name}")
+    
+        kwargs = {}
+        if default_map is not None:
+            kwargs["default_map"] = default_map
+        result = runner.invoke(cli, args, **kwargs)
+        assert not result.exception
+>       assert f"name={expected_value!r}" in result.output
+E       assert "name='mapped'" in "name='original' source=DEFAULT\n"
+E        +  where "name='original' source=DEFAULT\n" = <Result okay>.output
+
+tests/test_defaults.py:270: AssertionError
+_________ test_default_map_source[args2-default_map2-None-DEFAULT_MAP] _________
+
+runner = <click.testing.CliRunner object at 0x7b18caad83e0>, args = []
+default_map = {'name': None}, expected_value = None
+expected_source = 'DEFAULT_MAP'
+
+    @pytest.mark.parametrize(
+        ("args", "default_map", "expected_value", "expected_source"),
+        [
+            # CLI arg wins over everything.
+            (["--name", "cli"], {"name": "mapped"}, "cli", "COMMANDLINE"),
+            # default_map overrides parameter default.
+            ([], {"name": "mapped"}, "mapped", "DEFAULT_MAP"),
+            # Explicit None in default_map still counts as DEFAULT_MAP.
+            ([], {"name": None}, None, "DEFAULT_MAP"),
+            # Falsy values in default_map are not confused with missing keys.
+            ([], {"name": ""}, "", "DEFAULT_MAP"),
+            ([], {"name": 0}, "0", "DEFAULT_MAP"),
+            # No default_map falls back to parameter default.
+            ([], None, "original", "DEFAULT"),
+        ],
+    )
+    def test_default_map_source(runner, args, default_map, expected_value, expected_source):
+        """``get_parameter_source()`` reports the correct origin for a parameter
+        value across the resolution chain: CLI > default_map > parameter default.
+        """
+    
+        @click.command()
+        @click.option("--name", default="original")
+        @click.pass_context
+        def cli(ctx, name):
+            source = ctx.get_parameter_source("name")
+            click.echo(f"name={name!r} source={source.name}")
+    
+        kwargs = {}
+        if default_map is not None:
+            kwargs["default_map"] = default_map
+        result = runner.invoke(cli, args, **kwargs)
+        assert not result.exception
+>       assert f"name={expected_value!r}" in result.output
+E       assert 'name=None' in "name='original' source=DEFAULT\n"
+E        +  where "name='original' source=DEFAULT\n" = <Result okay>.output
+
+tests/test_defaults.py:270: AssertionError
+___________ test_default_map_source[args3-default_map3--DEFAULT_MAP] ___________
+
+runner = <click.testing.CliRunner object at 0x7b18caad8920>, args = []
+default_map = {'name': ''}, expected_value = '', expected_source = 'DEFAULT_MAP'
+
+    @pytest.mark.parametrize(
+        ("args", "default_map", "expected_value", "expected_source"),
+        [
+            # CLI arg wins over everything.
+            (["--name", "cli"], {"name": "mapped"}, "cli", "COMMANDLINE"),
+            # default_map overrides parameter default.
+            ([], {"name": "mapped"}, "mapped", "DEFAULT_MAP"),
+            # Explicit None in default_map still counts as DEFAULT_MAP.
+            ([], {"name": None}, None, "DEFAULT_MAP"),
+            # Falsy values in default_map are not confused with missing keys.
+            ([], {"name": ""}, "", "DEFAULT_MAP"),
+            ([], {"name": 0}, "0", "DEFAULT_MAP"),
+            # No default_map falls back to parameter default.
+            ([], None, "original", "DEFAULT"),
+        ],
+    )
+    def test_default_map_source(runner, args, default_map, expected_value, expected_source):
+        """``get_parameter_source()`` reports the correct origin for a parameter
+        value across the resolution chain: CLI > default_map > parameter default.
+        """
+    
+        @click.command()
+        @click.option("--name", default="original")
+        @click.pass_context
+        def cli(ctx, name):
+            source = ctx.get_parameter_source("name")
+            click.echo(f"name={name!r} source={source.name}")
+    
+        kwargs = {}
+        if default_map is not None:
+            kwargs["default_map"] = default_map
+        result = runner.invoke(cli, args, **kwargs)
+        assert not result.exception
+>       assert f"name={expected_value!r}" in result.output
+E       assert "name=''" in "name='original' source=DEFAULT\n"
+E        +  where "name='original' source=DEFAULT\n" = <Result okay>.output
+
+tests/test_defaults.py:270: AssertionError
+__________ test_default_map_source[args4-default_map4-0-DEFAULT_MAP] ___________
+
+runner = <click.testing.CliRunner object at 0x7b18caadbe90>, args = []
+default_map = {'name': 0}, expected_value = '0', expected_source = 'DEFAULT_MAP'
+
+    @pytest.mark.parametrize(
+        ("args", "default_map", "expected_value", "expected_source"),
+        [
+            # CLI arg wins over everything.
+            (["--name", "cli"], {"name": "mapped"}, "cli", "COMMANDLINE"),
+            # default_map overrides parameter default.
+            ([], {"name": "mapped"}, "mapped", "DEFAULT_MAP"),
+            # Explicit None in default_map still counts as DEFAULT_MAP.
+            ([], {"name": None}, None, "DEFAULT_MAP"),
+            # Falsy values in default_map are not confused with missing keys.
+            ([], {"name": ""}, "", "DEFAULT_MAP"),
+            ([], {"name": 0}, "0", "DEFAULT_MAP"),
+            # No default_map falls back to parameter default.
+            ([], None, "original", "DEFAULT"),
+        ],
+    )
+    def test_default_map_source(runner, args, default_map, expected_value, expected_source):
+        """``get_parameter_source()`` reports the correct origin for a parameter
+        value across the resolution chain: CLI > default_map > parameter default.
+        """
+    
+        @click.command()
+        @click.option("--name", default="original")
+        @click.pass_context
+        def cli(ctx, name):
+            source = ctx.get_parameter_source("name")
+            click.echo(f"name={name!r} source={source.name}")
+    
+        kwargs = {}
+        if default_map is not None:
+            kwargs["default_map"] = default_map
+        result = runner.invoke(cli, args, **kwargs)
+        assert not result.exception
+>       assert f"name={expected_value!r}" in result.output
+E       assert "name='0'" in "name='original' source=DEFAULT\n"
+E        +  where "name='original' source=DEFAULT\n" = <Result okay>.output
+
+tests/test_defaults.py:270: AssertionError
+____ test_default_map_with_callable_flag_value[default_map2-args2-from-map] ____
+
+runner = <click.testing.CliRunner object at 0x7b18caa81f10>
+default_map = {'value': 'from-map'}, args = [], expected = 'from-map'
+
+    @pytest.mark.parametrize(
+        ("default_map", "args", "expected"),
+        [
+            # No default_map: auto-aligned default returns the class, not an instance.
+            (None, [], _Marker),
+            # CLI flag always returns the class.
+            (None, ["--opt"], _Marker),
+            # Static value in default_map overrides the auto-aligned flag_value.
+            ({"value": "from-map"}, [], "from-map"),
+            # Callable in default_map is still invoked, unlike the auto-aligned flag_value.
+            ({"value": lambda: "lazy-map"}, [], "lazy-map"),
+            # None in default_map overrides the flag_value.
+            ({"value": None}, [], None),
+            # CLI arg wins over default_map.
+            ({"value": "from-map"}, ["--opt"], _Marker),
+        ],
+    )
+    def test_default_map_with_callable_flag_value(runner, default_map, args, expected):
+        """``default_map`` entries should override the auto-aligned callable ``flag_value``,
+        and callable entries in ``default_map`` should still be invoked.
+        """
+    
+        @click.command()
+        @click.option("--opt", "value", flag_value=_Marker, type=UNPROCESSED, default=True)
+        def cli(value):
+            click.echo(repr(value), nl=False)
+    
+        kwargs = {}
+        if default_map is not None:
+            kwargs["default_map"] = default_map
+        result = runner.invoke(cli, args, **kwargs)
+        assert result.exit_code == 0
+>       assert result.output == repr(expected)
+E       assert "<class 'test...lts._Marker'>" == "'from-map'"
+E         
+E         - 'from-map'
+E         + <class 'test_defaults._Marker'>
+
+tests/test_defaults.py:496: AssertionError
+____ test_default_map_with_callable_flag_value[default_map3-args3-lazy-map] ____
+
+runner = <click.testing.CliRunner object at 0x7b18caa9ad80>
+default_map = {'value': <function <lambda> at 0x7b18d01b0cc0>}, args = []
+expected = 'lazy-map'
+
+    @pytest.mark.parametrize(
+        ("default_map", "args", "expected"),
+        [
+            # No default_map: auto-aligned default returns the class, not an instance.
+            (None, [], _Marker),
+            # CLI flag always returns the class.
+            (None, ["--opt"], _Marker),
+            # Static value in default_map overrides the auto-aligned flag_value.
+            ({"value": "from-map"}, [], "from-map"),
+            # Callable in default_map is still invoked, unlike the auto-aligned flag_value.
+            ({"value": lambda: "lazy-map"}, [], "lazy-map"),
+            # None in default_map overrides the flag_value.
+            ({"value": None}, [], None),
+            # CLI arg wins over default_map.
+            ({"value": "from-map"}, ["--opt"], _Marker),
+        ],
+    )
+    def test_default_map_with_callable_flag_value(runner, default_map, args, expected):
+        """``default_map`` entries should override the auto-aligned callable ``flag_value``,
+        and callable entries in ``default_map`` should still be invoked.
+        """
+    
+        @click.command()
+        @click.option("--opt", "value", flag_value=_Marker, type=UNPROCESSED, default=True)
+        def cli(value):
+            click.echo(repr(value), nl=False)
+    
+        kwargs = {}
+        if default_map is not None:
+            kwargs["default_map"] = default_map
+        result = runner.invoke(cli, args, **kwargs)
+        assert result.exit_code == 0
+>       assert result.output == repr(expected)
+E       assert "<class 'test...lts._Marker'>" == "'lazy-map'"
+E         
+E         - 'lazy-map'
+E         + <class 'test_defaults._Marker'>
+
+tests/test_defaults.py:496: AssertionError
+______ test_default_map_with_callable_flag_value[default_map4-args4-None] ______
+
+runner = <click.testing.CliRunner object at 0x7b18caa833b0>
+default_map = {'value': None}, args = [], expected = None
+
+    @pytest.mark.parametrize(
+        ("default_map", "args", "expected"),
+        [
+            # No default_map: auto-aligned default returns the class, not an instance.
+            (None, [], _Marker),
+            # CLI flag always returns the class.
+            (None, ["--opt"], _Marker),
+            # Static value in default_map overrides the auto-aligned flag_value.
+            ({"value": "from-map"}, [], "from-map"),
+            # Callable in default_map is still invoked, unlike the auto-aligned flag_value.
+            ({"value": lambda: "lazy-map"}, [], "lazy-map"),
+            # None in default_map overrides the flag_value.
+            ({"value": None}, [], None),
+            # CLI arg wins over default_map.
+            ({"value": "from-map"}, ["--opt"], _Marker),
+        ],
+    )
+    def test_default_map_with_callable_flag_value(runner, default_map, args, expected):
+        """``default_map`` entries should override the auto-aligned callable ``flag_value``,
+        and callable entries in ``default_map`` should still be invoked.
+        """
+    
+        @click.command()
+        @click.option("--opt", "value", flag_value=_Marker, type=UNPROCESSED, default=True)
+        def cli(value):
+            click.echo(repr(value), nl=False)
+    
+        kwargs = {}
+        if default_map is not None:
+            kwargs["default_map"] = default_map
+        result = runner.invoke(cli, args, **kwargs)
+        assert result.exit_code == 0
+>       assert result.output == repr(expected)
+E       assert "<class 'test...lts._Marker'>" == 'None'
+E         
+E         - None
+E         + <class 'test_defaults._Marker'>
+
+tests/test_defaults.py:496: AssertionError
+___ test_default_map_nargs[default_map0-option_kwargs0-cli_args0-expected0] ____
+
+runner = <click.testing.CliRunner object at 0x7b18cab6af30>
+default_map = {'point': '3 4'}
+option_kwargs = {'nargs': 2, 'type': <class 'int'>}, cli_args = []
+expected = (3, 4)
+
+    @pytest.mark.parametrize(
+        ("default_map", "option_kwargs", "cli_args", "expected"),
+        [
+            # String is split for nargs=2 option.
+            ({"point": "3 4"}, {"nargs": 2, "type": int}, [], (3, 4)),
+            # String is split for explicit Tuple type.
+            ({"point": "hello world"}, {"type": (str, str)}, [], ("hello", "world")),
+            # Already-structured tuple passes through unchanged.
+            ({"point": ("a", "b")}, {"nargs": 2}, [], ("a", "b")),
+            # Already-structured list passes through unchanged.
+            ({"point": [5, 6]}, {"nargs": 2, "type": int}, [], (5, 6)),
+            # CLI args override default_map for nargs > 1.
+            (
+                {"point": "3 4"},
+                {"nargs": 2, "type": int},
+                ["--point", "10", "20"],
+                (10, 20),
+            ),
+        ],
+    )
+    def test_default_map_nargs(runner, default_map, option_kwargs, cli_args, expected):
+        """A string in ``default_map`` for an option with ``nargs > 1`` should be split the
+        same way an environment variable string is split.
+        """
+    
+        @click.command()
+        @click.option("--point", **option_kwargs)
+        def cli(point):
+            click.echo(repr(point))
+    
+        result = runner.invoke(cli, cli_args, default_map=default_map)
+        assert result.exit_code == 0
+>       assert result.output.strip() == repr(expected)
+E       AssertionError: assert 'None' == '(3, 4)'
+E         
+E         - (3, 4)
+E         + None
+
+tests/test_defaults.py:531: AssertionError
+___ test_default_map_nargs[default_map1-option_kwargs1-cli_args1-expected1] ____
+
+runner = <click.testing.CliRunner object at 0x7b18cab6b740>
+default_map = {'point': 'hello world'}
+option_kwargs = {'type': (<class 'str'>, <class 'str'>)}, cli_args = []
+expected = ('hello', 'world')
+
+    @pytest.mark.parametrize(
+        ("default_map", "option_kwargs", "cli_args", "expected"),
+        [
+            # String is split for nargs=2 option.
+            ({"point": "3 4"}, {"nargs": 2, "type": int}, [], (3, 4)),
+            # String is split for explicit Tuple type.
+            ({"point": "hello world"}, {"type": (str, str)}, [], ("hello", "world")),
+            # Already-structured tuple passes through unchanged.
+            ({"point": ("a", "b")}, {"nargs": 2}, [], ("a", "b")),
+            # Already-structured list passes through unchanged.
+            ({"point": [5, 6]}, {"nargs": 2, "type": int}, [], (5, 6)),
+            # CLI args override default_map for nargs > 1.
+            (
+                {"point": "3 4"},
+                {"nargs": 2, "type": int},
+                ["--point", "10", "20"],
+                (10, 20),
+            ),
+        ],
+    )
+    def test_default_map_nargs(runner, default_map, option_kwargs, cli_args, expected):
+        """A string in ``default_map`` for an option with ``nargs > 1`` should be split the
+        same way an environment variable string is split.
+        """
+    
+        @click.command()
+        @click.option("--point", **option_kwargs)
+        def cli(point):
+            click.echo(repr(point))
+    
+        result = runner.invoke(cli, cli_args, default_map=default_map)
+        assert result.exit_code == 0
+>       assert result.output.strip() == repr(expected)
+E       assert 'None' == "('hello', 'world')"
+E         
+E         - ('hello', 'world')
+E         + None
+
+tests/test_defaults.py:531: AssertionError
+___ test_default_map_nargs[default_map2-option_kwargs2-cli_args2-expected2] ____
+
+runner = <click.testing.CliRunner object at 0x7b18cab6a4b0>
+default_map = {'point': ('a', 'b')}, option_kwargs = {'nargs': 2}, cli_args = []
+expected = ('a', 'b')
+
+    @pytest.mark.parametrize(
+        ("default_map", "option_kwargs", "cli_args", "expected"),
+        [
+            # String is split for nargs=2 option.
+            ({"point": "3 4"}, {"nargs": 2, "type": int}, [], (3, 4)),
+            # String is split for explicit Tuple type.
+            ({"point": "hello world"}, {"type": (str, str)}, [], ("hello", "world")),
+            # Already-structured tuple passes through unchanged.
+            ({"point": ("a", "b")}, {"nargs": 2}, [], ("a", "b")),
+            # Already-structured list passes through unchanged.
+            ({"point": [5, 6]}, {"nargs": 2, "type": int}, [], (5, 6)),
+            # CLI args override default_map for nargs > 1.
+            (
+                {"point": "3 4"},
+                {"nargs": 2, "type": int},
+                ["--point", "10", "20"],
+                (10, 20),
+            ),
+        ],
+    )
+    def test_default_map_nargs(runner, default_map, option_kwargs, cli_args, expected):
+        """A string in ``default_map`` for an option with ``nargs > 1`` should be split the
+        same way an environment variable string is split.
+        """
+    
+        @click.command()
+        @click.option("--point", **option_kwargs)
+        def cli(point):
+            click.echo(repr(point))
+    
+        result = runner.invoke(cli, cli_args, default_map=default_map)
+        assert result.exit_code == 0
+>       assert result.output.strip() == repr(expected)
+E       assert 'None' == "('a', 'b')"
+E         
+E         - ('a', 'b')
+E         + None
+
+tests/test_defaults.py:531: AssertionError
+___ test_default_map_nargs[default_map3-option_kwargs3-cli_args3-expected3] ____
+
+runner = <click.testing.CliRunner object at 0x7b18ca6282f0>
+default_map = {'point': [5, 6]}
+option_kwargs = {'nargs': 2, 'type': <class 'int'>}, cli_args = []
+expected = (5, 6)
+
+    @pytest.mark.parametrize(
+        ("default_map", "option_kwargs", "cli_args", "expected"),
+        [
+            # String is split for nargs=2 option.
+            ({"point": "3 4"}, {"nargs": 2, "type": int}, [], (3, 4)),
+            # String is split for explicit Tuple type.
+            ({"point": "hello world"}, {"type": (str, str)}, [], ("hello", "world")),
+            # Already-structured tuple passes through unchanged.
+            ({"point": ("a", "b")}, {"nargs": 2}, [], ("a", "b")),
+            # Already-structured list passes through unchanged.
+            ({"point": [5, 6]}, {"nargs": 2, "type": int}, [], (5, 6)),
+            # CLI args override default_map for nargs > 1.
+            (
+                {"point": "3 4"},
+                {"nargs": 2, "type": int},
+                ["--point", "10", "20"],
+                (10, 20),
+            ),
+        ],
+    )
+    def test_default_map_nargs(runner, default_map, option_kwargs, cli_args, expected):
+        """A string in ``default_map`` for an option with ``nargs > 1`` should be split the
+        same way an environment variable string is split.
+        """
+    
+        @click.command()
+        @click.option("--point", **option_kwargs)
+        def cli(point):
+            click.echo(repr(point))
+    
+        result = runner.invoke(cli, cli_args, default_map=default_map)
+        assert result.exit_code == 0
+>       assert result.output.strip() == repr(expected)
+E       AssertionError: assert 'None' == '(5, 6)'
+E         
+E         - (5, 6)
+E         + None
+
+tests/test_defaults.py:531: AssertionError
+__________________________ test_unset_in_default_map ___________________________
+
+runner = <click.testing.CliRunner object at 0x7b18ca628f80>
+
+    def test_unset_in_default_map(runner):
+        """An ``UNSET`` value in ``default_map`` should be treated as if the key is absent,
+        and so fallback to the parameter's own default.
+        """
+    
+        @click.command(
+            context_settings={"default_map": {"port": UNSET}},
+        )
+        @click.option("--port", default=8000)
+        def cli(port):
+            click.echo(f"port={port}")
+    
+        result = runner.invoke(cli, [])
+        assert result.exit_code == 0
+>       assert result.output.strip() == "port=8000"
+E       AssertionError: assert 'port=None' == 'port=8000'
+E         
+E         - port=8000
+E         + port=None
+
+tests/test_defaults.py:548: AssertionError
+________________________ test_show_default_default_map _________________________
+
+runner = <click.testing.CliRunner object at 0x7b18ca81ac60>
+
+    def test_show_default_default_map(runner):
+        @click.command()
+        @click.option("--arg", default="a", show_default=True)
+        def cmd(arg):
+            click.echo(arg)
+    
+        result = runner.invoke(cmd, ["--help"], default_map={"arg": "b"})
+    
+        assert not result.exception
+>       assert "[default: b]" in result.output
+E       AssertionError: assert '[default: b]' in 'Usage: cmd [OPTIONS]\n\nOptions:\n  --arg TEXT  [default: a]\n  --help      Show this message and exit.\n'
+E        +  where 'Usage: cmd [OPTIONS]\n\nOptions:\n  --arg TEXT  [default: a]\n  --help      Show this message and exit.\n' = <Result okay>.output
+
+tests/test_options.py:631: AssertionError
+_____________________ test_callable_flag_value_default_map _____________________
+
+runner = <click.testing.CliRunner object at 0x7b18ca796f00>
+
+    def test_callable_flag_value_default_map(runner):
+        """A ``default_map`` entry should override the auto-aligned callable ``flag_value``.
+    
+        When ``default=True`` and ``flag_value=SomeClass``, the default is aligned to
+        ``SomeClass``. If ``default_map`` provides a different value (including a
+        callable), it should take precedence and callables from ``default_map`` should
+        still be invoked.
+        """
+    
+        @click.command()
+        @click.option("--opt", "value", flag_value=Class1, type=UNPROCESSED, default=True)
+        def cli(value):
+            click.echo(repr(value), nl=False)
+    
+        # Static value in default_map overrides the flag_value default.
+        result = runner.invoke(cli, [], default_map={"value": "from-map"})
+>       assert result.output == repr("from-map")
+E       assert "<class 'test...ions.Class1'>" == "'from-map'"
+E         
+E         - 'from-map'
+E         + <class 'test_options.Class1'>
+
+tests/test_options.py:2492: AssertionError
+_ test_bool_flag_group_competition_with_default_map[default_map1-args1-False] __
+
+runner = <click.testing.CliRunner object at 0x7b18ca6fb980>
+default_map = {'enable_xyz': False}, args = [], expected = False
+
+    @pytest.mark.parametrize(
+        ("default_map", "args", "expected"),
+        [
+            # ``default_map`` provides DEFAULT_MAP source, beating either default.
+            ({"enable_xyz": True}, [], True),
+            ({"enable_xyz": False}, [], False),
+            # Command-line still beats default_map.
+            ({"enable_xyz": False}, ["--with-xyz"], True),
+            ({"enable_xyz": True}, ["--without-xyz"], False),
+        ],
+    )
+    def test_bool_flag_group_competition_with_default_map(
+        runner, default_map, args, expected
+    ):
+        @click.command()
+        @click.option("--without-xyz", "enable_xyz", flag_value=False)
+        @click.option("--with-xyz", "enable_xyz", flag_value=True, default=True)
+        def cli(enable_xyz):
+            click.echo(repr(enable_xyz), nl=False)
+    
+        result = runner.invoke(cli, args, default_map=default_map)
+        assert result.exit_code == 0, result.output
+>       assert result.output == repr(expected)
+E       AssertionError: assert 'True' == 'False'
+E         
+E         - False
+E         + True
+
+tests/test_options.py:3004: AssertionError
+_ test_flag_group_competition_envvar_prefix_and_unset_default_map[unset-default-map-falls-through-to-explicit-default] _
+
+runner = <click.testing.CliRunner object at 0x7b18ca70aed0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7b18ca70af60>
+env = {}, default_map = {'enable_xyz': Sentinel.UNSET}, args = []
+expected = True
+
+    @pytest.mark.parametrize(
+        ("env", "default_map", "args", "expected"),
+        [
+            # ``auto_envvar_prefix`` produces an ``ENVIRONMENT`` source through a
+            # different code path than an explicit ``envvar=`` keyword. It still
+            # must beat any sibling default and be beaten by command-line input.
+            pytest.param(
+                {"AUTO_ENABLE_XYZ": "1"},
+                None,
+                [],
+                True,
+                id="auto-envvar-prefix-beats-default",
+            ),
+            pytest.param(
+                {"AUTO_ENABLE_XYZ": "1"},
+                None,
+                ["--without-xyz"],
+                False,
+                id="auto-envvar-prefix-loses-to-cmdline",
+            ),
+            # ``Sentinel.UNSET`` in ``default_map`` must be skipped: the lookup falls
+            # through to the parameter default. Inside a feature switch group, the explicit
+            # ``default=True`` on ``--with-xyz`` then wins over the sibling's
+            # auto-``False``.
+            pytest.param(
+                {},
+                {"enable_xyz": UNSET},
+                [],
+                True,
+                id="unset-default-map-falls-through-to-explicit-default",
+            ),
+            pytest.param(
+                {},
+                {"enable_xyz": False},
+                [],
+                False,
+                id="real-default-map-beats-explicit-default",
+            ),
+        ],
+    )
+    def test_flag_group_competition_envvar_prefix_and_unset_default_map(
+        runner, monkeypatch, env, default_map, args, expected
+    ):
+        for name, value in env.items():
+            monkeypatch.setenv(name, value)
+    
+        @click.command()
+        @click.option("--without-xyz", "enable_xyz", flag_value=False)
+        @click.option("--with-xyz", "enable_xyz", flag_value=True, default=True)
+        def cli(enable_xyz):
+            click.echo(repr(enable_xyz), nl=False)
+    
+        invoke_kwargs = {"auto_envvar_prefix": "AUTO"}
+        if default_map is not None:
+            invoke_kwargs["default_map"] = default_map
+    
+        result = runner.invoke(cli, args, **invoke_kwargs)
+        assert result.exit_code == 0, result.output
+>       assert result.output == repr(expected)
+E       AssertionError: assert 'False' == 'True'
+E         
+E         - True
+E         + False
+
+tests/test_options.py:3599: AssertionError
+_ test_flag_group_competition_envvar_prefix_and_unset_default_map[real-default-map-beats-explicit-default] _
+
+runner = <click.testing.CliRunner object at 0x7b18d029ee10>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7b18d029edb0>
+env = {}, default_map = {'enable_xyz': False}, args = [], expected = False
+
+    @pytest.mark.parametrize(
+        ("env", "default_map", "args", "expected"),
+        [
+            # ``auto_envvar_prefix`` produces an ``ENVIRONMENT`` source through a
+            # different code path than an explicit ``envvar=`` keyword. It still
+            # must beat any sibling default and be beaten by command-line input.
+            pytest.param(
+                {"AUTO_ENABLE_XYZ": "1"},
+                None,
+                [],
+                True,
+                id="auto-envvar-prefix-beats-default",
+            ),
+            pytest.param(
+                {"AUTO_ENABLE_XYZ": "1"},
+                None,
+                ["--without-xyz"],
+                False,
+                id="auto-envvar-prefix-loses-to-cmdline",
+            ),
+            # ``Sentinel.UNSET`` in ``default_map`` must be skipped: the lookup falls
+            # through to the parameter default. Inside a feature switch group, the explicit
+            # ``default=True`` on ``--with-xyz`` then wins over the sibling's
+            # auto-``False``.
+            pytest.param(
+                {},
+                {"enable_xyz": UNSET},
+                [],
+                True,
+                id="unset-default-map-falls-through-to-explicit-default",
+            ),
+            pytest.param(
+                {},
+                {"enable_xyz": False},
+                [],
+                False,
+                id="real-default-map-beats-explicit-default",
+            ),
+        ],
+    )
+    def test_flag_group_competition_envvar_prefix_and_unset_default_map(
+        runner, monkeypatch, env, default_map, args, expected
+    ):
+        for name, value in env.items():
+            monkeypatch.setenv(name, value)
+    
+        @click.command()
+        @click.option("--without-xyz", "enable_xyz", flag_value=False)
+        @click.option("--with-xyz", "enable_xyz", flag_value=True, default=True)
+        def cli(enable_xyz):
+            click.echo(repr(enable_xyz), nl=False)
+    
+        invoke_kwargs = {"auto_envvar_prefix": "AUTO"}
+        if default_map is not None:
+            invoke_kwargs["default_map"] = default_map
+    
+        result = runner.invoke(cli, args, **invoke_kwargs)
+        assert result.exit_code == 0, result.output
+>       assert result.output == repr(expected)
+E       AssertionError: assert 'True' == 'False'
+E         
+E         - False
+E         + True
+
+tests/test_options.py:3599: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_commands.py::test_default_maps - AssertionError: assert 'no...
+FAILED tests/test_commands.py::test_group_add_command_name - assert 2 == 0
+FAILED tests/test_context.py::test_parameter_source[default_map] - assert <Pa...
+FAILED tests/test_defaults.py::test_flag_default_map - AssertionError: assert...
+FAILED tests/test_defaults.py::test_lookup_default_returns_hides_sentinel[default_map0-email-a@b.com]
+FAILED tests/test_defaults.py::test_lookup_default_returns_hides_sentinel[default_map5-key-0]
+FAILED tests/test_defaults.py::test_lookup_default_returns_hides_sentinel[default_map6-key-]
+FAILED tests/test_defaults.py::test_lookup_default_returns_hides_sentinel[default_map7-key-False]
+FAILED tests/test_defaults.py::test_lookup_default_returns_hides_sentinel[default_map8-key-expected8]
+FAILED tests/test_defaults.py::test_lookup_default_returns_hides_sentinel[default_map9-key-expected9]
+FAILED tests/test_defaults.py::test_lookup_default_returns_hides_sentinel[default_map10-key-expected10]
+FAILED tests/test_defaults.py::test_lookup_default_callable_in_default_map - ...
+FAILED tests/test_defaults.py::test_default_map_source[args1-default_map1-mapped-DEFAULT_MAP]
+FAILED tests/test_defaults.py::test_default_map_source[args2-default_map2-None-DEFAULT_MAP]
+FAILED tests/test_defaults.py::test_default_map_source[args3-default_map3--DEFAULT_MAP]
+FAILED tests/test_defaults.py::test_default_map_source[args4-default_map4-0-DEFAULT_MAP]
+FAILED tests/test_defaults.py::test_default_map_with_callable_flag_value[default_map2-args2-from-map]
+FAILED tests/test_defaults.py::test_default_map_with_callable_flag_value[default_map3-args3-lazy-map]
+FAILED tests/test_defaults.py::test_default_map_with_callable_flag_value[default_map4-args4-None]
+FAILED tests/test_defaults.py::test_default_map_nargs[default_map0-option_kwargs0-cli_args0-expected0]
+FAILED tests/test_defaults.py::test_default_map_nargs[default_map1-option_kwargs1-cli_args1-expected1]
+FAILED tests/test_defaults.py::test_default_map_nargs[default_map2-option_kwargs2-cli_args2-expected2]
+FAILED tests/test_defaults.py::test_default_map_nargs[default_map3-option_kwargs3-cli_args3-expected3]
+FAILED tests/test_defaults.py::test_unset_in_default_map - AssertionError: as...
+FAILED tests/test_options.py::test_show_default_default_map - AssertionError:...
+FAILED tests/test_options.py::test_callable_flag_value_default_map - assert "...
+FAILED tests/test_options.py::test_bool_flag_group_competition_with_default_map[default_map1-args1-False]
+FAILED tests/test_options.py::test_flag_group_competition_envvar_prefix_and_unset_default_map[unset-default-map-falls-through-to-explicit-default]
+FAILED tests/test_options.py::test_flag_group_competition_envvar_prefix_and_unset_default_map[real-default-map-beats-explicit-default]
+29 failed, 2405 passed, 24 skipped, 31000 deselected, 1 xfailed in 11.70s

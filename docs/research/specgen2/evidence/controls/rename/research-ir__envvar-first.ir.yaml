@@ -1,0 +1,102 @@
+schema_version: repoforge-ir/1
+id: envvar-first-rename
+kind: feature
+title: An option can prefer its environment variable over the command line
+summary: Option gains zq0_e=. With zq0_e=True a non-empty environment variable wins
+  over the command line (then the default map, then the default). Declaring zq0_e=True
+  on an option without an envvar raises TypeError.
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+provenance: human-authored
+api:
+- kind: new_parameter
+  owner: Option
+  name: zq0_e
+  value_type: bool
+  signature: click.Option(..., zq0_e=False)
+  doc: When True, the option's environment variable takes precedence over the command
+    line.
+command:
+  name: cli
+  params:
+  - name: zq1_r
+    decls:
+    - --zq1_r
+    envvar: APP_REGION
+    api_args:
+      zq0_e: true
+  - name: zq2_z
+    decls:
+    - --zq2_z
+    envvar: APP_ZONE
+ops:
+- id: region_cli
+  op: read_source
+  param: zq1_r
+  source: cli
+- id: region_env
+  op: read_source
+  param: zq1_r
+  source: env
+- id: region_con
+  op: read_source
+  param: zq1_r
+  source: config
+- id: region_def
+  op: read_source
+  param: zq1_r
+  source: default
+- id: region_src
+  op: resolve_precedence
+  param: zq1_r
+  order:
+  - env
+  - cli
+  - config
+  - default
+  after:
+  - region_cli
+  - region_env
+  - region_con
+  - region_def
+- id: zone_cli
+  op: read_source
+  param: zq2_z
+  source: cli
+- id: zone_env
+  op: read_source
+  param: zq2_z
+  source: env
+- id: zone_con
+  op: read_source
+  param: zq2_z
+  source: config
+- id: zone_def
+  op: read_source
+  param: zq2_z
+  source: default
+- id: zone_src
+  op: resolve_precedence
+  param: zq2_z
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - zone_cli
+  - zone_env
+  - zone_con
+  - zone_def
+- id: first_needs_envvar
+  op: declare_check
+  when:
+  - attr: zq0_e
+    is: true
+  - attr: envvar
+    is: null
+  error_class: TypeError
+  template: '''zq0_e'' requires ''envvar'' to be set.'
+unexpressed: []

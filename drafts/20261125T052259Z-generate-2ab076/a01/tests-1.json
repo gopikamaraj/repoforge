@@ -1,0 +1,78 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "public_api",
+    "required_cases",
+    "style_examples"
+  ],
+  "attempt_id": "a01",
+  "backend": "ollama",
+  "candidate": 0,
+  "chain": [
+    "ollama",
+    "claude-cli"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "5f7f2bdd3ad5282ff798742258a2df980f751eee4b0fb193b9c4d7778b14716d",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "public_api": "caa1636146d80bfa752d1a6ed47283c754154c8eb396966a2af7e20b367e512d",
+    "required_cases": "959b29b6b430bd39fd860124fb7df3d6df773162e0d823dc533338aae5a9ee9b",
+    "style_examples": "ddd5e14d42858862010537713fd92245551b74dc3fa43c3f8e03327e67fe7ba3"
+  },
+  "meta": {
+    "chunks": 3130,
+    "context": {
+      "estimated_prompt_tokens": 5268,
+      "num_ctx": 65536,
+      "output_tokens": 3130,
+      "prompt_chars": 15803,
+      "prompt_tokens": 4366,
+      "used_fraction": 0.1144
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 9651083000,
+    "first_token_s": 1.985,
+    "load_duration_ns": 7920900,
+    "max_gap_between_chunks_s": 1.985,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 10384763900
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 3,
+    "stream": true,
+    "temperature": 0.0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "63d59c5d99c56e89fb21289cfaa665dcbd44ef5c90c0cea873e1ff2ff5db2ec8",
+  "raw_response": "{\"test_source\": \"import click\\nimport pytest\\nfrom click.shell_completion import BashComplete\\n\\ndef rule(rule_id, kind):\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_omit_deprecated_default_is_false():\\n    # Ensure existing behavior: omit_deprecated defaults to False\\n    @click.group()\\n    @click.command(deprecated=True)\\n    def old_cmd():\\n        pass\\n\\n    @click.command()\\n    def new_cmd():\\n        pass\\n\\n    cli = click.Group(name=\\\"cli\\\", commands=[old_cmd, new_cmd])\\n    comp = BashComplete(cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", omit_deprecated=False)\\n    \\n    completions = [i.value for i in comp.get_completions([], \\\"\\\")]\\n    assert \\\"old_cmd\\\" in completions\\n    assert \\\"new_cmd\\\" in completions\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_omit_deprecated_top_level_commands():\\n    # R1(a): top-level group filtering\\n    @click.group()\\n    @click.command()\\n    def new():\\n        pass\\n\\n    @click.command(deprecated=True)\\n    def old():\\n        pass\\n\\n    @click.command(deprecated=\\\"use new\\\")\\n    def legacy():\\n        pass\\n\\n    @legacy.command()\\n    def run():\\n        pass\\n\\n    cli = click.Group(name=\\\"cli\\\", commands=[new, old, legacy])\\n    comp = click.shell_completion.BashComplete(cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", omit_deprecated=True)\\n    \\n    # Top level: only 'new' should appear\\n    completions = [i.value for i in comp.get_completions([], \\\"\\\")]\\n    assert completions == [\\\"new\\\"]\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_omit_deprecated_nested_groups():\\n    # R1(b): nested groups - deprecated group stays resolvable, its non-deprecated subcommands offered\\n    @click.group(deprecated=\\\"use new\\\")\\n    @click.command()\\n    def run():\\n        pass\\n\\n    @click.group()\\n    @click.command()\\n    def new():\\n        pass\\n\\n    cli = click.Group(name=\\\"cli\\\", commands=[run, new])\\n    comp = click.shell_completion.BashComplete(cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", omit_deprecated=True)\\n    \\n    # Top level: 'run' is hidden, but if we are 'inside' run, 'run' is the context\\n    # The rule says: get_completions([\\\"legacy\\\"], \\\"\\\") returns ['run']\\n    # Note: in the example 'legacy' is the command name. \\n    # Let's match the example exactly.\\n    \\n    @click.group()\\n    @click.command()\\n    def new_cmd():\\n        pass\\n\\n    @click.group(deprecated=\\\"use new\\\")\\n    @click.command()\\n    def run_cmd():\\n        pass\\n\\n    cli = click.Group(name=\\\"cli\\\", commands=[new_cmd, run_cmd])\\n    comp = click.shell_completion.BashComplete(cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", omit_deprecated=True)\\n    \\n    # Top level should not see run_cmd\\n    assert [i.value for i in comp.get_completions([], \\\"\\\")] == [\\\"new_cmd\\\"]\\n    # But if we provide the command name, we can complete its subcommands\\n    # (Even if the command itself was deprecated, once typed, it's the context)\\n    # However, the rule says: get_completions([\\\"legacy\\\"], \\\"\\\") returns ['run']\\n    # This implies 'legacy' is the command name in the args list.\\n    \\n    @click.group()\\n    @click.command()\\n    def a(): pass\\n\\n    @click.group(deprecated=True)\\n    @click.command()\\n    def b(): pass\\n\\n    @b.command()\\n    def c(): pass\\n\\n    cli = click.Group(name=\\\"cli\\\", commands=[a, b])\\n    comp = click.shell_completion.BashComplete(cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", omit_deprecated=True)\\n    \\n    # If user typed 'b', they are completing subcommands of 'b'\\n    completions = [i.value for i in comp.get_completions([\\\"b\\\"], \\\"\\\")]\\n    assert completions == [\\\"c\\\"]\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_omit_deprecated_chaining():\\n    # R1(c): sibling command names in a chain=True group\\n    @click.group(chain=True)\\n    @click.command()\\n    def a(): pass\\n\\n    @click.command()\\n    def b(): pass\\n\\n    @click.command(deprecated=True)\\n    def c(): pass\\n\\n    cli = click.Group(name=\\\"cli\\\", commands=[a, b, c], chain=True)\\n    comp = click.shell_completion.BashComplete(cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", omit_deprecated=True)\\n    \\n    # After 'a', should see 'b' but not 'c'\\n    completions = [i.value for i in comp.get_completions([\\\"a\\\"], \\\"\\\")]\\n    assert completions == [\\\"b\\\"]\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_omit_deprecated_empty_string_deprecation():\\n    # A command is deprecated if its deprecated attribute is truthy (True or non-empty string)\\n    @click.group()\\n    @click.command(deprecated=\\\"\\\")\\n    def empty_str():\\n        pass\\n\\n    @click.command(deprecated=\\\"\\\")\\n    def also_empty():\\n        pass\\n\\n    cli = click.Group(name=\\\"cli\\\", commands=[empty_str, also_empty])\\n    comp = click.shell_completion.BashComplete(cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", omit_deprecated=True)\\n    \\n    # Empty string is falsy in Python, so it should NOT be omitted\\n    completions = [i.value for i in comp.get_completions([], \\\"\\\")]\\n    assert \\\"empty_str\\\" in completions\\n    assert \\\"also_empty\\\" in completions\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_omit_deprecated_options():\\n    # R2: when option names are being completed, drop deprecated options\\n    @click.command()\\n    @click.option(\\\"--fast\\\")\\n    @click.option(\\\"--old-mode\\\", deprecated=True)\\n    @click.option(\\\"--help\\\")\\n    def c(fast, old_mode):\\n        pass\\n\\n    cli = click.Group(name=\\\"cli\\\", commands=[c])\\n    comp = click.shell_completion.BashComplete(cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", omit_deprecated=True)\\n    \\n    # Completing options for 'c'\\n    completions = [i.value for i in comp.get_completions([\\\"c\\\"], \\\"--\\\")]\\n    # Should contain --fast and --help, but not --old-mode\\n    assert \\\"--fast\\\" in completions\\n    assert \\\"--help\\\" in completions\\n    assert \\\"--old-mode\\\" not in completions\\n\\n@rule(\\\"R2\\\", \\\"invalid\\\")\\ndef test_omit_deprecated_option_values_not_filtered():\\n    # R2: Completing the value of a deprecated option is not filtered\\n    @click.command()\\n    @click.option(\\\"--old-mode\\\", type=click.Choice([\\\"x\\\", \\\"y\\\"]), deprecated=True)\\n    def c(old_mode):\\n        pass\\n\\n    cli = click.Group(name=\\\"cli\\\", commands=[c])\\n    comp = click.shell_completion.BashComplete(cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", omit_deprecated=True)\\n    \\n    # Completing value of --old-mode\\n    completions = [i.value for i in comp.get_completions([\\\"c\\\", \\\"--old-mode\\\"], \\\"\\\")]\\n    assert completions == [\\\"x\\\", \\\"y\\\"]\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_omit_deprecated_boolean_flag():\\n    # A deprecated boolean flag --loud/--quiet loses both\\n    @click.command()\\n    @click.option(\\\"--loud\\\", is_flag=True, deprecated=True)\\n    @click.option(\\\"--quiet\\\", is_flag=True, deprecated=True)\\n    @click.option(\\\"--other\\\", is_flag=True)\\n    def c(loud, quiet, other):\\n        pass\\n\\n    cli = click.Group(name=\\\"cli\\\", commands=[c])\\n    comp = click.shell_completion.BashComplete(cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", omit_deprecated=True)\\n    \\n    completions = [i.value for i in comp.get_completions([\\\"c\\\"], \\\"--\\\")]\\n    assert \\\"--other\\\" in completions\\n    assert \\\"--loud\\\" not in completions\\n    assert \\\"--quiet\\\" not in completions\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_omit_deprecated_interaction_with_non_deprecated_subcommand():\\n    # Ensure that even if a command is deprecated, its non-deprecated subcommands are still offered\\n    # if the user has already typed the command name.\\n    @click.group(deprecated=True)\\n    @click.command()\\n    def sub():\\n        pass\\n\\n    cli = click.Group(name=\\\"cli\\\", commands=[sub])\\n    comp = click.shell_completion.BashComplete(cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", omit_deprecated=True)\\n    \\n    # Top level: 'sub' is hidden\\n    assert [i.value for i in comp.get_completions([], \\\"\\\")] == []\\n    # But if user types 'sub', they can complete 'sub'\\n    # (Note: ShellComplete logic usually handles the context of the current args)\\n    # If args=['sub'], we are looking for subcommands of 'sub'\\n    # Since 'sub' has no subcommands, it's empty.\\n    # Let's add a subcommand to 'sub'\\n    \\n    @click.group(deprecated=True)\\n    @click.command()\\n    def sub_cmd():\\n        pass\\n\\n    @sub_cmd.command()\\n    def inner():\\n        pass\\n\\n    cli = click.Group(name=\\\"cli\\\", commands=[sub_cmd])\\n    comp = click.shell_completion.BashComplete(cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", omit_deprecated=True)\\n    \\n    # Top level: sub_cmd is hidden\\n    assert [i.value for i in comp.get_completions([], \\\"\\\")] == []\\n    # If user types 'sub_cmd', they can see 'inner'\\n    assert [i.value for i in comp.get_completions([\\\"sub_cmd\\\"], \\\"\\\")] == [\\\"inner\\\"]\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_omit_deprecated_interaction_with_option_values():\\n    # R2: Completing option names is filtered, but values are not.\\n    # If an option is deprecated, its name is hidden when completing names, \\n    # but its values are still shown when completing values.\\n    @click.command()\\n    @click.option(\\\"--deprecated-opt\\\", type=click.Choice([\\\"val1\\\", \\\"val2\\\"]), deprecated=True)\\n    @click.option(\\\"--normal-opt\\\", type=click.Choice([\\\"val3\\\", \\\"val4\\\"]))\\n    def cmd(deprecated_opt, normal_opt):\\n        pass\\n\\n    cli = click.Group(name=\\\"cli\\\", commands=[cmd])\\n    comp = click.shell_completion.BashComplete(cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", omit_deprecated=True)\\n    \\n    # 1. Completing option names\\n    opt_names = [i.value for i in comp.get_completions([\\\"cmd\\\"], \\\"--\\\")]\\n    assert \\\"--normal-opt\\\" in opt_names\\n    assert \\\"--deprecated-opt\\\" not in opt_names\\n\\n    # 2. Completing values of the deprecated option\\n    opt_values = [i.value for i in comp.get_completions([\\\"cmd\\\", \\\"--deprecated-opt\\\"], \\\"\\\")]\\n    assert opt_values == [\\\"val1\\\", \\\"val2\\\"]\\n\"}",
+  "role": "tests",
+  "run_id": "20261125T052259Z-generate-2ab076",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 11.625,
+  "seed": 3,
+  "started_at": "2026-11-25T05:24:20.587850+00:00",
+  "status": "ok",
+  "temperature": 0.0,
+  "timeout_s": 600.0,
+  "tokens_in": 4366,
+  "tokens_out": 3130,
+  "try": 1
+}

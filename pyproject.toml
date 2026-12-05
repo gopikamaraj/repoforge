@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "repoforge"
+version = "0.1.0"
+description = "Evidence-driven coding-task factory: repository snapshots, independent verification, task packages."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.6,<3",
+    "pydantic-settings>=2.4,<3",
+    "typer>=0.12",
+    # imported by src/ (were installed by hand before the release; versions are the ones the evidence ran on)
+    "pyyaml>=6.0",          # IR specs (repoforge.ir, specgen)
+    "libcst>=1.9",          # the advisor's code edits (repoforge.advisor)
+    "hypothesis>=6.170",    # interpreter laws and the differential rows (repoforge.synth)
+    "python-dotenv>=1.2",   # drafting settings loader (.env is read, never shipped)
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+# scripts/debugger/ screenshot and video helpers only
+screenshots = ["playwright>=1.40", "pillow>=10"]
+
+[project.scripts]
+repoforge = "repoforge.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"repoforge.packaging" = ["assets/*"]
+"repoforge" = ["prompts/local/*.md"]
+"repoforge.ui" = ["static/*", "content/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+pythonpath = ["."]
+markers = [
+    "docker: test runs real containers; skipped when Docker or the test image is unavailable",
+    "network: test needs network access to clone a public repository",
+]

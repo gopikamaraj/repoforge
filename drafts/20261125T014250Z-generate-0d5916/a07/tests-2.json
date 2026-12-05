@@ -1,0 +1,66 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "feedback",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a07",
+  "backend": "ollama",
+  "chain": [
+    "ollama",
+    "gemini"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "b7d87e3deacb3233f61b4c30efe7a88a6b7c7adc92a5e1bea5954dd513d107bb",
+    "feedback": "a9e58bc456107d6ca7107edec15eb20930c2922e0020d805efe56dd2c71c315e",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "6db5156e28a560146c5f70219d30d1671d6a11a4c9ac0e4269614f05962f4c55"
+  },
+  "meta": {
+    "chunks": 1226,
+    "done_reason": "stop",
+    "eval_duration_ns": 3816825000,
+    "first_token_s": 0.656,
+    "load_duration_ns": 4742000,
+    "max_gap_between_chunks_s": 0.656,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 4119315900
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 2,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 1,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-2.prompt.txt",
+  "prompt_sha256": "17e49ba6a21c82ad59f1850194f19c86005cf1346cfa81cef90933454e69ed98",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_password_type_prompts_hidden_input():\\n    \\\"\\\"\\\"Verify that Password type triggers a prompt when missing from CLI.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"\\\"\\\"password\\\"\\\"\\\", type=click.Password())\\n    def cmd(password):\\n        click.echo(f\\\"pwd:{password}\\\")\\n\\n    runner = CliRunner()\\n    # We use input to simulate the user typing the password in the prompt\\n    result = runner.invoke(cmd, input=\\\"secret\\\\n\\\")\\n    \\n    assert result.exit_code == 0\\n    assert \\\"pwd:secret\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"invalid\\\")\\ndef test_password_type_raises_error_on_visible_input():\\n    \\\"\\\"\\\"Verify that UsageError is raised if hide_input=False is used with Password type.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"\\\"\\\"password\\\"\\\"\\\", type=click.Password(), prompt_short=\\\"pwd\\\", hide_input=False)\\n    def cmd(password):\\n        click.echo(password)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    \\n    assert result.exit_code == 2\\n    assert \\\"Password type cannot be used with visible input\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_password_type_returns_raw_string():\\n    \\\"\\\"\\\"Verify that Password type returns the exact string entered.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"\\\"\\\"password\\\"\\\"\\\", type=click.Password())\\n    def cmd(password):\\n        click.echo(password)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd, input=\\\"my_password_123\\\\n\\\")\\n    \\n    assert result.exit_code == 0\\n    assert result.output.strip() == \\\"my_password_123\\\"\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_password_type_handles_empty_string():\\n    \\\"\\\"\\\"Verify that Password type handles an empty string input.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"\\\"\\\"password\\\"\\\"\\\", type=click.Password())\\n    def cmd(password):\\n        click.echo(f\\\"len:{len(password)}\\\")\\n\\n    runner = CliRunner()\\n    # Simulate pressing enter immediately\\n    result = runner.invoke(cmd, input=\\\"\\\\n\\\")\\n    \\n    assert result.exit_code == 0\\n    assert \\\"len:0\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_password_type_provided_via_cli_does_not_prompt():\\n    \\\"\\\"\\\"Verify that if password is provided via CLI, no prompt is triggered.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"\\\"\\\"password\\\"\\\"\\\", type=click.Password())\\n    def cmd(password):\\n        click.echo(password)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd, args=[\\\"cli_secret\\\"])\\n    \\n    assert result.exit_code == 0\\n    assert result.output.strip() == \\\"cli_secret\\\"\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_password_type_with_special_characters():\\n    \\\"\\\"\\\"Verify that Password type handles special characters without modification.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"\\\"\\\"password\\\"\\\"\\\", type=click.Password())\\n    def cmd(password):\\n        click.echo(password)\\n\\n    runner = CliRunner()\\n    special_pwd = \\\"!@#$%^&*()_+-=[]{}|;':\\\",\\\"\\n    result = runner.invoke(cmd, input=f\\\"{special_pwd}\\\\n\\\")\\n    \\n    assert result.exit_code == 0\\n    assert result.output.strip() == special_pwd\\n\\n@rule(\\\"R1\\\", \\\"guard\\\")\\ndef test_existing_param_types_still_work():\\n    \\\"\\\"\\\"Guard: Ensure String type still works as expected.\\\"\\\"\\\"\\n    @click.command()\\n    @click.option(\\\"\\\"\\\"name\\\"\\\"\\\", type=click.STRING())\\n    def cmd(name):\\n        click.echo(name)\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd, args=[\\\"test_name\\\"])\\n    \\n    assert result.exit_code == 0\\n    assert result.output.strip() == \\\"test_name\\\"\"\n}",
+  "role": "tests",
+  "run_id": "20261125T014250Z-generate-0d5916",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 4.469,
+  "seed": 1,
+  "started_at": "2026-11-25T01:47:00.402568+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1737,
+  "tokens_out": 1226,
+  "try": 1
+}

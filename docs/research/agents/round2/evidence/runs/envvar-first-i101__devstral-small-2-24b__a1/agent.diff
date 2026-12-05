@@ -1,0 +1,53 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..f1f87fd 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2316,6 +2316,7 @@ class Parameter(ABC):
+     expose_value: bool
+     default: t.Any | t.Callable[[], t.Any] | None
+     _default_explicit: bool
++    envvar_first: bool
+     is_eager: bool
+     metavar: str | None
+     envvar: str | cabc.Sequence[str] | None
+@@ -2353,6 +2354,7 @@ class Parameter(ABC):
+         deprecated: bool | str = False,
+         help: str | None = None,
+     ) -> None:
++        envvar_first: bool = False,
+         self.name, self.opts, self.secondary_opts = self._parse_decls(
+             param_decls or (), expose_value
+         )
+@@ -2418,6 +2420,7 @@ class Parameter(ABC):
+         """Gather information that could be useful for a tool generating
+         user-facing documentation.
+ 
++        self.envvar_first = envvar_first
+         Use :meth:`click.Context.to_info_dict` to traverse the entire
+         CLI structure.
+ 
+@@ -3009,6 +3012,7 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        envvar_first: bool = False,
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+@@ -3066,6 +3070,7 @@ class Option(Parameter):
+         """
+         return self.is_flag and isinstance(self.type, types.BoolParamType)
+ 
++        self.envvar_first = envvar_first
+     @property
+     def flag_activation_value(self) -> t.Any:
+         """Value the function receives when this flag is activated on the command line.
+@@ -3196,6 +3201,8 @@ class Option(Parameter):
+                 raise TypeError("'count' is not valid with 'multiple'.")
+             if self.is_flag:
+                 raise TypeError("'count' is not valid with 'is_flag'.")
++        if self.envvar_first and not self.envvar:
++            raise TypeError("'envvar_first' requires 'envvar' to be set.")
+ 
+     def to_info_dict(self) -> dict[str, t.Any]:
+         """

@@ -1,0 +1,41 @@
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..f659740 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -18,6 +18,7 @@ from .exceptions import BadParameter
+ from .utils import _LazyFile
+ from .utils import _safecall
+ from .utils import format_filename
++import re
+ 
+ if t.TYPE_CHECKING:
+     import typing_extensions as te
+@@ -1115,7 +1116,13 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         allow_dash: bool = False,
+         path_type: type[_PathT_co] | None = None,
+         executable: bool = False,
++        min_size: int | None = None,
++        trim_value: bool = False,
++        value_regex: str | None = None,
+     ) -> None:
++        self.min_size = min_size
++        self.trim_value = trim_value
++        self.value_regex = value_regex
+         self.exists = exists
+         self.file_okay = file_okay
+         self.dir_okay = dir_okay
+@@ -1164,8 +1171,14 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         param: Parameter | None,
+         ctx: Context | None,
+     ) -> _PathT_co:
++        if self.trim_value and isinstance(value, str):
++            value = value.strip()
+         rv = value
+ 
++        if self.value_regex is not None and value is not None and re.fullmatch(self.value_regex, str(value)) is None:
++            self.fail('{value} does not match the required pattern.'.format(value=repr(value)), param, ctx)
++        if self.min_size is not None and value is not None and len(value) < self.min_size:
++            self.fail('got {count} characters or items, but at least {limit} are required.'.format(count=self.min_size, limit=self.min_size), param, ctx)
+         dash = b"-" if isinstance(rv, bytes) else "-"
+         is_dash = self.file_okay and self.allow_dash and rv == dash
+ 

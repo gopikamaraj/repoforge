@@ -1,0 +1,149 @@
+schema_version: repoforge-ir/1
+id: duration-message
+kind: feature
+title: Add a click.Duration parameter type (1h30m -> timedelta)
+summary: A parameter type that reads a compact duration such as 1h30m and gives the
+  command a datetime.timedelta, with optional inclusive bounds.
+provenance: human-authored
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+api:
+- kind: new_type
+  owner: click
+  name: Duration
+  signature: click.Duration(min=None, max=None)
+  metavar: DURATION
+  value_type: duration
+  info_dict: true
+  ctor:
+  - name: min
+    binds: range.min
+    doc: Smallest accepted duration, inclusive (a datetime.timedelta).
+  - name: max
+    binds: range.max
+    doc: Largest accepted duration, inclusive (a datetime.timedelta).
+  doc: A click.ParamType named "duration" that converts a string such as 1h30m into
+    a datetime.timedelta.
+command:
+  name: cli
+  params:
+  - name: timeout
+    decls:
+    - --timeout
+    kind: option
+    type: Duration
+    envvar: APP_TIMEOUT
+ops:
+- id: t_cli
+  op: read_source
+  param: timeout
+  source: cli
+- id: t_env
+  op: read_source
+  param: timeout
+  source: env
+- id: t_cfg
+  op: read_source
+  param: timeout
+  source: config
+  note: 'added after calibration run 1: click reads default_map for every option (evidence/03-golden-calibration.md,
+    M1)'
+- id: t_def
+  op: read_source
+  param: timeout
+  source: default
+- id: t_src
+  op: resolve_precedence
+  param: timeout
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - t_cli
+  - t_env
+  - t_cfg
+  - t_def
+- id: t_parse
+  op: parse
+  param: timeout
+  after:
+  - t_src
+  on_error: invalid_msg
+  grammar:
+    kind: number_with_units
+    units:
+    - - d
+      - 86400
+    - - h
+      - 3600
+    - - m
+      - 60
+    - - s
+      - 1
+    descending: true
+    each_once: true
+    bare_number_unit: s
+    case_sensitive: true
+    strip: true
+    ascii_digits_only: true
+    max_total: 86399999999999
+    result: timedelta
+- id: t_min
+  op: validate
+  param: timeout
+  after:
+  - t_parse
+  on_error: short_msg
+  predicate:
+    kind: range
+    min: 30
+    min_inclusive: true
+- id: t_max
+  op: validate
+  param: timeout
+  after:
+  - t_min
+  on_error: long_msg
+  predicate:
+    kind: range
+    max: 3600
+    max_inclusive: true
+- id: invalid_msg
+  op: format_error
+  error_class: bad_parameter
+  template: '{value} was not a valid duration.'
+  fields:
+    value: raw.repr
+- id: short_msg
+  op: format_error
+  error_class: bad_parameter
+  template: '{value} was shorter than the minimum {min}.'
+  fields:
+    value: value.compact
+    min: bound.compact
+- id: long_msg
+  op: format_error
+  error_class: bad_parameter
+  template: '{value} was longer than the maximum {max}.'
+  fields:
+    value: value.compact
+    max: bound.compact
+unexpressed:
+- rule: A datetime.timedelta value (e.g. a default) is accepted as given if non-negative
+    and whole-second; any other non-string value is invalid
+  why: Invocation values in the IR are text; there is no operation or source for typed
+    (non-text) inputs.
+- rule: The constructor raises ValueError for negative, fractional, non-timedelta
+    bounds and for min > max
+  why: Declaration-time validation of the type's own arguments is not invocation behaviour.
+- rule: Help shows the metavar DURATION; to_info_dict() reports min/max in compact
+    form
+  why: Help and introspection are API metadata (api[].metavar, api[].info_dict), not
+    operations.
+- rule: multiple=True gives a tuple of timedeltas
+  why: Expressible only with a second fixture parameter; the golden fixture has one
+    (not a catalogue gap).

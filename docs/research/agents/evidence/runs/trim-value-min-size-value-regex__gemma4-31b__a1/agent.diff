@@ -1,0 +1,70 @@
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..ff7de8d 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1,4 +1,5 @@
+ from __future__ import annotations
++import re
+ 
+ import abc
+ import collections.abc as cabc
+@@ -265,10 +266,9 @@ class FuncParamType(ParamType[_ValueT_co], t.Generic[_ValueT_contra, _ValueT_co]
+     name: str
+     func: t.Callable[[_ValueT_contra], _ValueT_co]
+ 
+-    def __init__(self, func: t.Callable[[_ValueT_contra], _ValueT_co]) -> None:
+-        self.name = func.__name__
++    def __init__(self, func: t.Callable[[_ValueT_contra], _ValueT_co], name: str | None = None) -> None:
+         self.func = func
+-
++        self.name = name or func.__name__
+     def to_info_dict(self) -> FuncParamTypeInfoDict[_ValueT_contra, _ValueT_co]:
+         return {"func": self.func, **super().to_info_dict()}
+ 
+@@ -1115,6 +1115,9 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         allow_dash: bool = False,
+         path_type: type[_PathT_co] | None = None,
+         executable: bool = False,
++        trim_value: bool = False,
++        min_size: int | None = None,
++        value_regex: str | None = None,
+     ) -> None:
+         self.exists = exists
+         self.file_okay = file_okay
+@@ -1125,6 +1128,9 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         self.resolve_path = resolve_path
+         self.allow_dash = allow_dash
+         self.type: type[_PathT_co] | None = path_type
++        self.trim_value = trim_value
++        self.min_size = min_size
++        self.value_regex = value_regex
+ 
+         if self.file_okay and not self.dir_okay:
+             self.name = _("file")
+@@ -1165,6 +1171,26 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         ctx: Context | None,
+     ) -> _PathT_co:
+         rv = value
++        if self.trim_value and isinstance(rv, str):
++            rv = rv.strip()
++
++        if self.min_size is not None:
++            count = len(rv) if rv is not None else 0
++            if count < self.min_size:
++                self.fail(
++                    f"got {count} characters or items, but at least {self.min_size} are required.",
++                    param,
++                    ctx,
++                )
++
++        if self.value_regex is not None and isinstance(rv, str):
++            import re as _re
++            if not _re.fullmatch(self.value_regex, rv):
++                self.fail(
++                    "the value does not match the required pattern.",
++                    param,
++                    ctx,
++                )
+ 
+         dash = b"-" if isinstance(rv, bytes) else "-"
+         is_dash = self.file_okay and self.allow_dash and rv == dash

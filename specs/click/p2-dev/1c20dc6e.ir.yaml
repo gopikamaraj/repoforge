@@ -1,0 +1,163 @@
+# Phase 1 Stage 8 held-out replay spec for click 1c20dc6e, written only from the commit message and its
+# CHANGES entry (evidence/08/read/1c20dc6e.txt). Provenance: human-authored (this session).
+# migrated by scripts/research/p2_migrate.py (native); target era 8.3; explicit deltas left: none
+schema_version: repoforge-ir/1
+id: h-1c20dc6e
+kind: bugfix
+title: Shared-parameter flags keep the first explicit default, in any order
+summary: When two flags point at the same parameter and only one has a default, that default is the parameter's value when
+  neither is given, whichever flag is declared first.
+repo:
+  adapter: click
+  commit: 1c20dc6e724cd5625faaa17b715ba928d44c08bf
+  tag: ''
+provenance: human-authored
+command:
+  name: cli
+  params:
+  - name: a_first
+    dest: mode
+    decls:
+    - --fast
+    kind: flag
+    flag_value: fast
+  - name: a_second
+    dest: mode
+    decls:
+    - --slow
+    kind: flag
+    flag_value: slow
+    default: slow
+  - name: b_first
+    dest: level
+    decls:
+    - --high
+    kind: flag
+    flag_value: high
+    default: high
+  - name: b_second
+    dest: level
+    decls:
+    - --low
+    kind: flag
+    flag_value: low
+ops:
+- id: a_first_cli
+  op: read_source
+  param: a_first
+  source: cli
+- id: a_first_con
+  op: read_source
+  param: a_first
+  source: config
+- id: a_first_def
+  op: read_source
+  param: a_first
+  source: default
+- id: a_first_src
+  op: resolve_precedence
+  param: a_first
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - a_first_cli
+  - a_first_con
+  - a_first_def
+- id: a_second_cli
+  op: read_source
+  param: a_second
+  source: cli
+- id: a_second_con
+  op: read_source
+  param: a_second
+  source: config
+- id: a_second_def
+  op: read_source
+  param: a_second
+  source: default
+- id: a_second_src
+  op: resolve_precedence
+  param: a_second
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - a_second_cli
+  - a_second_con
+  - a_second_def
+- id: b_first_cli
+  op: read_source
+  param: b_first
+  source: cli
+- id: b_first_con
+  op: read_source
+  param: b_first
+  source: config
+- id: b_first_def
+  op: read_source
+  param: b_first
+  source: default
+- id: b_first_src
+  op: resolve_precedence
+  param: b_first
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - b_first_cli
+  - b_first_con
+  - b_first_def
+- id: b_second_cli
+  op: read_source
+  param: b_second
+  source: cli
+- id: b_second_con
+  op: read_source
+  param: b_second
+  source: config
+- id: b_second_def
+  op: read_source
+  param: b_second
+  source: default
+- id: b_second_src
+  op: resolve_precedence
+  param: b_second
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - b_second_cli
+  - b_second_con
+  - b_second_def
+- id: mode_slot
+  op: merge
+  dest: mode
+  params:
+  - a_first
+  - a_second
+  policy: explicit-over-default
+  after:
+  - a_first_src
+  - a_second_src
+- id: level_slot
+  op: merge
+  dest: level
+  params:
+  - b_first
+  - b_second
+  policy: explicit-over-default
+  after:
+  - b_first_src
+  - b_second_src
+unexpressed:
+- rule: '''first non-UNSET default'' when both flags declare a default'
+  why: 'Encoded with the closest policy (explicit-over-default; its ties are last-wins, the message says first): the message
+    only describes the one-default case.'
+target:
+  repo: click
+  version: 8.3.1

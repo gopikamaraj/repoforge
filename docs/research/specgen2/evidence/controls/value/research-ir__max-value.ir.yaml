@@ -1,0 +1,115 @@
+schema_version: repoforge-ir/1
+id: max-value-value
+kind: feature
+title: Integer options can declare a maximum value, shown in help
+summary: click.Option gains max_value=. For an integer option with max_value=N, a
+  value above N from any source (command line, envvar, default map or default) is
+  an error, and the option's help record shows "max N".
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+provenance: human-authored
+api:
+- kind: new_parameter
+  owner: Option
+  name: max_value
+  value_type: int
+  signature: click.Option(..., max_value=None)
+  doc: 'For an integer option: the largest value allowed. None means no limit. Shown
+    in help as ''max N''.'
+command:
+  name: cli
+  params:
+  - name: workers
+    decls:
+    - -w
+    - --workers
+    type: int
+    default: 6
+    envvar: APP_WORKERS
+    attrs:
+      help: Worker count.
+    api_args:
+      max_value: 10
+  - name: retries
+    decls:
+    - --retries
+    type: int
+    default: 3
+    attrs:
+      help: Retries.
+ops:
+- id: w_cli
+  op: read_source
+  param: workers
+  source: cli
+- id: w_env
+  op: read_source
+  param: workers
+  source: env
+- id: w_cfg
+  op: read_source
+  param: workers
+  source: config
+- id: w_def
+  op: read_source
+  param: workers
+  source: default
+- id: w_src
+  op: resolve_precedence
+  param: workers
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - w_cli
+  - w_env
+  - w_cfg
+  - w_def
+- id: w_max
+  op: validate
+  param: workers
+  after:
+  - w_src
+  on_error: too_big_msg
+  predicate:
+    kind: range
+    max: 10
+    max_inclusive: true
+- id: too_big_msg
+  op: format_error
+  error_class: bad_parameter
+  template: '{value} is above the maximum of {bound}.'
+  fields:
+    value: value.str
+    bound: bound
+- id: r_cli
+  op: read_source
+  param: retries
+  source: cli
+- id: r_cfg
+  op: read_source
+  param: retries
+  source: config
+- id: r_def
+  op: read_source
+  param: retries
+  source: default
+- id: help_names
+  op: help_fragment
+  slot: names
+- id: help_text
+  op: help_fragment
+  slot: help
+- id: help_max
+  op: help_fragment
+  slot: extra
+  key: attr
+  attr: max_value
+  template: max {value}
+  params:
+  - workers
+unexpressed: []

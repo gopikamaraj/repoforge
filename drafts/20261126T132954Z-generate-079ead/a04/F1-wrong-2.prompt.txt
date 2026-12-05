@@ -1,0 +1,52 @@
+[system]
+You write a plausible WRONG implementation, to check that tests catch a realistic mistake.
+
+Start from <reference_source> (the correct code). Change it so that it violates <rule> in ONE subtle, realistic way a careless engineer could make (an off-by-one, a wrong comparison, a missing case, a slightly different message), while still following every rule in <other_rules> and still running without crashing.
+
+Return whole replacement blocks (replace_symbol with the COMPLETE new source of the function or method you change) and one sentence naming the mistake.
+
+[user]
+<rule>
+R2 (state): given items=['short', 'medium length'], width=78, bullet='*', when click.formatting.format_help_list(items, width, bullet), then it returns '* short\n* medium length'
+</rule>
+
+<other_rules>
+[
+ "R1: given items=['a very long string that exceeds the width'], width=10, bullet='-', when click.formatting.format_help_list(items, width, bullet), then it returns '- a very\n  long\n  string\n  that\n  exceeds\n  the\n  width'"
+]
+</other_rules>
+
+<reference_source>
+### src/click/formatting.py
+```python
+# --- format_help_list ---
+def format_help_list(items: list[str], width: int = 78, bullet: str = '-') -> str:
+    """Formats a list of strings into a wrapped, bulleted list suitable for help pages.
+
+    Rules:
+    - R1: given items=['a very long string that exceeds the width'], width=10, bullet='-', when click.formatting.format_help_list(items, width, bullet), then it returns '- a very
+      long
+      string
+      that
+      exceeds
+      the
+      width'
+    - R2: given items=['short', 'medium length'], width=78, bullet='*', when click.formatting.format_help_list(items, width, bullet), then it returns '* short\n* medium length'
+
+    Examples:
+    - `click.formatting.format_help_list(['a very long string that exceeds the width'], width=10, bullet='-')` returns `'- a very\n  long\n  string\n  that\n  exceeds\n  the\n  width'`.
+    - `click.formatting.format_help_list(items=['short', 'medium length'], width=78, bullet='*')` returns `'* short\n* medium length'`.
+    """
+    lines = []
+    for item in items:
+        lines.append(wrap_text(
+            item,
+            width=width,
+            initial_indent=f"{bullet} ",
+            subsequent_indent="  ",
+        ))
+    return "\n".join(lines)
+```
+</reference_source>
+
+Answer with one JSON object that matches the response schema. Nothing else.

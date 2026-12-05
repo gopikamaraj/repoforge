@@ -1,0 +1,51 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..42afe84 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2999,6 +2999,8 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        max_size: int | None = None,
++        size_floor: int | None = None,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3009,6 +3011,8 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        self.size_floor: int | None = size_floor
++        self.max_size: int | None = max_size
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+@@ -3217,6 +3221,10 @@ class Option(Parameter):
+             count=self.count,
+             hidden=self.hidden,
+         )
++        if self.max_size is not None:
++            info_dict['max_size'] = self.max_size
++        if self.size_floor is not None:
++            info_dict['size_floor'] = self.size_floor
+         return info_dict
+ 
+     def get_default(
+@@ -3681,6 +3689,17 @@ class Option(Parameter):
+         return value, source
+ 
+     def process_value(self, ctx: Context, value: t.Any) -> t.Any:
++        if self.max_size is not None and value is not UNSET and ctx.get_parameter_source(self.name) in (ParameterSource.COMMANDLINE, ParameterSource.ENVIRONMENT,):
++            count = len(value)
++
++            if count > self.max_size:
++                raise UsageError(_('got {count} characters or items, but at most {limit} are allowed.').format(count=count, limit=self.max_size), ctx=ctx)
++
++        if self.size_floor is not None:
++            count = 0 if value is UNSET else len(value)
++
++            if count < self.size_floor:
++                raise BadParameter(_('got {count} characters or items, but at least {limit} are required.').format(count=self.size_floor, limit=self.size_floor), ctx=ctx, param=self)
+         # process_value has to be overridden on Options in order to capture
+         # `value == UNSET` cases before `type_cast_value()` gets called.
+         if self.is_flag and not self.required and self.is_bool_flag and value is UNSET:

@@ -1,0 +1,1258 @@
+[
+ {
+  "cell": "other x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:restrict-string-to-alphanumeric-characters",
+   "gap_ids": [
+    "scn:restrict-string-to-alphanumeric-characters:27af3e00"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "User123",
+      "output": "User123"
+     },
+     {
+      "input": "User_123",
+      "output": "Error: Not alphanumeric"
+     },
+     {
+      "input": "User 123",
+      "output": "Error: Not alphanumeric"
+     }
+    ],
+    "inputs": "SOURCED/VALUE",
+    "name": "validate_alphanumeric",
+    "outputs": "VALUE",
+    "purpose": "Validates that a string contains only [a-zA-Z0-9]."
+   },
+   "scenario": "A developer needs to ensure a username input contains only letters and numbers, without allowing special characters or spaces. This prevents injection attacks and ensures compatibility with legacy systems.",
+   "target_cell": {
+    "family": "other",
+    "interacting_rules": "1"
+   },
+   "title": "Restrict string to alphanumeric characters",
+   "why_not_variant": "Existing specs use Regex for general patterns; a dedicated alphanumeric validator is a common peer library primitive that avoids complex regex maintenance."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r1-01",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:enforce-base64-padding-requirement",
+   "gap_ids": [
+    "scn:enforce-base64-padding-requirement:4831b6cb"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "SGVsbG8=",
+      "output": "SGVsbG8="
+     },
+     {
+      "input": "SGVsbG8",
+      "output": "Error: Missing padding"
+     },
+     {
+      "input": "SGVsbG8==",
+      "output": "SGVsbG8=="
+     }
+    ],
+    "inputs": "SOURCED/VALUE",
+    "name": "validate_base64_padding",
+    "outputs": "VALUE",
+    "purpose": "Ensures the input string follows Base64 padding rules (length multiple of 4)."
+   },
+   "scenario": "A developer is integrating with a strict decoding library that fails if the Base64 string is not properly padded with '='. They need Zod to validate this specific structural requirement.",
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "1"
+   },
+   "title": "Enforce base64 padding requirement",
+   "why_not_variant": "Base64 format validation exists, but padding enforcement is a distinct structural check often separated in peer libraries like Joi."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r1-02",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:required-value-enforcement",
+   "gap_ids": [
+    "scn:required-value-enforcement:64b76755"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "10",
+      "output": "10"
+     },
+     {
+      "input": "undefined",
+      "output": "Error: Value is required"
+     },
+     {
+      "input": "null",
+      "output": "Error: Value is required"
+     }
+    ],
+    "inputs": "SOURCED/VALUE",
+    "name": "validate_non_null",
+    "outputs": "VALUE",
+    "purpose": "Fails validation if the input value is undefined or null, regardless of whether the key exists."
+   },
+   "scenario": "A developer wants to ensure that a numeric field is not just present, but specifically not undefined or null, forcing the user to provide an actual number.",
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "1"
+   },
+   "title": "Required value enforcement for basic types",
+   "why_not_variant": "Standard 'Required' often checks for key existence; this enforces that the value itself is not a null-like sentinel."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r1-03",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "error-reporting x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:return-error-type-for-validation-results",
+   "gap_ids": [
+    "scn:return-error-type-for-validation-results:885624e9"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "ValidData",
+      "output": "{ success: true, data: ValidData }"
+     },
+     {
+      "input": "InvalidData",
+      "output": "{ success: false, error: ValidationError }"
+     },
+     {
+      "input": "Null",
+      "output": "{ success: false, error: RequiredError }"
+     }
+    ],
+    "inputs": "SOURCED/VALUE",
+    "name": "safe_parse",
+    "outputs": "RESULT_OBJECT",
+    "purpose": "Performs validation but returns an object { success: boolean, data?: T, error?: ZodError } instead of throwing."
+   },
+   "scenario": "A developer wants to avoid try-catch blocks and instead receive a Result object containing either the validated data or a structured Error type.",
+   "target_cell": {
+    "family": "error-reporting",
+    "interacting_rules": "1"
+   },
+   "title": "Return error type for validation results",
+   "why_not_variant": "Current operations raise errors (exceptions); this changes the return type of the validation pipeline to a union."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r1-04",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "collection x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:custom-input-type-for-json-schema",
+   "gap_ids": [
+    "scn:custom-input-type-for-json-schema:c4c39f15"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "{ type: 'Date', inputType: 'string' }",
+      "output": "JSON Schema: { type: 'string' }"
+     },
+     {
+      "input": "{ type: 'Number', inputType: 'integer' }",
+      "output": "JSON Schema: { type: 'integer' }"
+     },
+     {
+      "input": "{ type: 'Boolean', inputType: 'string' }",
+      "output": "JSON Schema: { type: 'string' }"
+     }
+    ],
+    "inputs": "SCHEMA_DEFINITION",
+    "name": "set_schema_input_type",
+    "outputs": "SCHEMA_DEFINITION",
+    "purpose": "Overrides the type reported in the generated JSON schema without changing the internal validator logic."
+   },
+   "scenario": "A developer needs the internal TypeScript type to be a Date object, but wants the generated JSON schema to explicitly state that the input must be an ISO-8601 string.",
+   "target_cell": {
+    "family": "collection",
+    "interacting_rules": "1"
+   },
+   "title": "Custom input type for JSON schema documentation",
+   "why_not_variant": "This is a metadata operation for schema generation, not a runtime validation check."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r1-05",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "structure x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:json-parsing-and-serialisation:interpolate-variables-into-json-values",
+   "gap_ids": [
+    "scn:interpolate-variables-into-json-values:806468da"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "{ 'url': '${HOST}/api' }, { HOST: 'localhost' }",
+      "output": "{ 'url': 'localhost/api' }"
+     },
+     {
+      "input": "{ 'port': ${PORT} }, { PORT: 8080 }",
+      "output": "{ 'port': 8080 }"
+     },
+     {
+      "input": "{ 'user': '${USER}' }, { USER: 'admin' }",
+      "output": "{ 'user': 'admin' }"
+     }
+    ],
+    "inputs": "JSON_STRING, CONTEXT_MAP",
+    "name": "interpolate_json",
+    "outputs": "JSON_VALUE",
+    "purpose": "Replaces placeholders in a JSON string with values from a provided context map."
+   },
+   "scenario": "A developer wants to construct a configuration object where some values are dynamically injected from environment variables using a template syntax.",
+   "target_cell": {
+    "family": "structure",
+    "interacting_rules": "1"
+   },
+   "title": "Interpolate variables into JSON values",
+   "why_not_variant": "This is a construction/serialization feature, whereas existing specs focus on validation of already-existing data."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r1-06",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "coercion x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:json-parsing-and-serialisation:detecting-json-parsing-errors",
+   "gap_ids": [
+    "scn:detecting-json-parsing-errors:5cb694c2"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "SyntaxError: Unexpected token } in JSON at position 12",
+      "output": "，12"
+     },
+     {
+      "input": "SyntaxError: Unexpected token [ in JSON at position 0",
+      "output": "，0"
+     },
+     {
+      "input": "SyntaxError: Unexpected end of JSON at position 50",
+      "output": "，50"
+     }
+    ],
+    "inputs": "PARSE_ERROR",
+    "name": "get_parse_error_offset",
+    "outputs": "INTEGER",
+    "purpose": "Extracts the character index where a JSON parse operation failed."
+   },
+   "scenario": "A developer needs to provide a visual pointer in their UI showing exactly where a JSON syntax error occurred (e.g., 'Error at character 42').",
+   "target_cell": {
+    "family": "coercion",
+    "interacting_rules": "1"
+   },
+   "title": "Detect specific JSON parsing error offsets",
+   "why_not_variant": "Current error reporting provides the value; this requires the byte/character offset of the failure."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r1-07",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "pattern x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:extend-type-validation-logic",
+   "gap_ids": [
+    "scn:extend-type-validation-logic:c5f7f299"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "'isLuhn', (val) => checkLuhn(val)",
+      "output": "Success: 'isLuhn' registered"
+     },
+     {
+      "input": "'isEmail', (val) => val.includes('@')",
+      "output": "Success: 'isEmail' registered"
+     },
+     {
+      "input": "'isPositive', (val) => val > 0",
+      "output": "Success: 'isPositive' registered"
+     }
+    ],
+    "inputs": "VALIDATOR_NAME, FUNCTION",
+    "name": "register_custom_validator",
+    "outputs": "REGISTRY_STATE",
+    "purpose": "Adds a named custom validation function to the library's registry for later use in schemas."
+   },
+   "scenario": "A developer wants to create a 'CreditCard' type that uses a specific Luhn algorithm check, extending the base string validator.",
+   "target_cell": {
+    "family": "pattern",
+    "interacting_rules": "1"
+   },
+   "title": "Extend type validation logic with custom checkers",
+   "why_not_variant": "Existing 'validate' ops use fixed predicates; this allows injecting a custom function as the predicate."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r1-08",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "pattern x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:bypassing-transformations-in-strict-mode",
+   "gap_ids": [],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "true",
+      "output": "Strict mode enabled: transforms bypassed"
+     },
+     {
+      "input": "false",
+      "output": "Strict mode disabled: transforms active"
+     },
+     {
+      "input": "true",
+      "output": "Strict mode enabled: transforms bypassed"
+     }
+    ],
+    "inputs": "BOOLEAN",
+    "name": "set_strict_mode",
+    "outputs": "GLOBAL_STATE",
+    "purpose": "Toggles whether transformation operations should be skipped during the validation pipeline."
+   },
+   "scenario": "A developer wants to allow data coercion (e.g., string '1' to number 1) during normal operation, but disable all such transforms when a 'strict' flag is passed.",
+   "target_cell": {
+    "family": "pattern",
+    "interacting_rules": "1"
+   },
+   "title": "Bypass transformations in strict mode",
+   "why_not_variant": "Existing transforms are unconditional; this introduces a conditional execution path based on global state."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r1-09",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "structure x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:immutability-through-schema-cloning",
+   "gap_ids": [],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "SchemaA",
+      "output": "SchemaA_Copy (Independent)"
+     },
+     {
+      "input": "ComplexSchemaB",
+      "output": "ComplexSchemaB_Copy (Independent)"
+     },
+     {
+      "input": "SimpleSchemaC",
+      "output": "SimpleSchemaC_Copy (Independent)"
+     }
+    ],
+    "inputs": "SCHEMA_OBJECT",
+    "name": "clone_schema",
+    "outputs": "SCHEMA_OBJECT",
+    "purpose": "Creates a deep, independent copy of a schema object."
+   },
+   "scenario": "A developer wants to create a base 'UserSchema' and then derive a 'AdminUserSchema' by adding fields, without mutating the original base schema.",
+   "target_cell": {
+    "family": "structure",
+    "interacting_rules": "1"
+   },
+   "title": "Immutability through schema cloning",
+   "why_not_variant": "Current schema composition is additive; this specifically addresses the creation of a deep copy to prevent side effects."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r1-10",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "other x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:restrict-string-to-alphanumeric-characters",
+   "gap_ids": [
+    "scn:restrict-string-to-alphanumeric-characters:27af3e00"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "User123",
+      "output": "User123"
+     },
+     {
+      "input": "User_123",
+      "output": "Error: Not alphanumeric"
+     },
+     {
+      "input": "User 123",
+      "output": "Error: Not alphanumeric"
+     }
+    ],
+    "inputs": "SOURCED/VALUE",
+    "name": "validate_alphanumeric",
+    "outputs": "VALUE",
+    "purpose": "Validates that a string contains only [a-zA-Z0-9]."
+   },
+   "scenario": "A developer needs to ensure a username input contains only letters and numbers, preventing special characters or spaces from being submitted.",
+   "target_cell": {
+    "family": "other",
+    "interacting_rules": "1"
+   },
+   "title": "Restrict string to alphanumeric characters",
+   "why_not_variant": "Existing specs use Regex for general patterns; a dedicated alphanumeric validator is a common peer library primitive that avoids complex regex maintenance."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r2-01",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:enforce-base64-padding-requirement",
+   "gap_ids": [
+    "scn:enforce-base64-padding-requirement:4831b6cb"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "SGVsbG8=",
+      "output": "SGVsbG8="
+     },
+     {
+      "input": "SGVsbG8",
+      "output": "Error: Missing padding"
+     },
+     {
+      "input": "SGVsbG8==",
+      "output": "Error: Incorrect padding"
+     }
+    ],
+    "inputs": "SOURCED/VALUE",
+    "name": "validate_base64_padding",
+    "outputs": "VALUE",
+    "purpose": "Ensures a base64 string has correct '=' padding based on its length modulo 4."
+   },
+   "scenario": "A system requires strict Base64 decoding where the input must be correctly padded with '=' characters to avoid decoding errors in legacy systems.",
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "1"
+   },
+   "title": "Enforce base64 padding requirement",
+   "why_not_variant": "This is a specific structural check on the end of a string, distinct from general format validation or length checks."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r2-02",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:required-value-enforcement",
+   "gap_ids": [
+    "scn:required-value-enforcement:64b76755"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "10",
+      "output": "10"
+     },
+     {
+      "input": "null",
+      "output": "Error: Value is required"
+     },
+     {
+      "input": "undefined",
+      "output": "Error: Value is required"
+     }
+    ],
+    "inputs": "SOURCED/VALUE",
+    "name": "validate_non_null",
+    "outputs": "VALUE",
+    "purpose": "Fails validation if the input value is null or undefined, regardless of key presence."
+   },
+   "scenario": "A developer wants to ensure that a numeric field is not just present in the object, but specifically not 'undefined' or 'null', forcing an explicit value.",
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "1"
+   },
+   "title": "Required value enforcement for basic types",
+   "why_not_variant": "Standard 'Required' often checks for key existence; this enforces that the value itself is not a null-like sentinel."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r2-03",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "coercion x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:json-parsing-and-serialisation:detecting-json-parsing-errors",
+   "gap_ids": [
+    "scn:detecting-json-parsing-errors:5cb694c2"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "{ \"key\": ",
+      "output": ">'; // offset of missing value"
+     },
+     {
+      "input": "{ \"key\": \"val\" }",
+      "output": "-1"
+     },
+     {
+      "input": "[ 1, 2, ]",
+      "output": "8"
+     }
+    ],
+    "inputs": "RAW",
+    "name": "get_parse_error_offset",
+    "outputs": "INTEGER",
+    "purpose": "Extracts the character position where a JSON parsing error occurred."
+   },
+   "scenario": "When a large JSON configuration file fails to parse, the developer needs the exact character offset of the syntax error to provide helpful feedback.",
+   "target_cell": {
+    "family": "coercion",
+    "interacting_rules": "1"
+   },
+   "title": "Detect JSON parsing error offset",
+   "why_not_variant": "Current parse operations return a binary success/fail; this requires returning metadata about the failure location."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r2-04",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "pattern x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:validate-data-type",
+   "gap_ids": [
+    "scn:validate-data-type:30ce4d4f"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "('Email', is_email_fn)",
+      "output": "Success"
+     },
+     {
+      "input": "('Phone', is_phone_fn)",
+      "output": "Success"
+     },
+     {
+      "input": "('', is_email_fn)",
+      "output": "Error: Invalid type name"
+     }
+    ],
+    "inputs": "STRING (type), FUNCTION (predicate)",
+    "name": "register_custom_validator",
+    "outputs": "VOID",
+    "purpose": "Maps a custom type name to a validation function."
+   },
+   "scenario": "A developer wants to define a custom 'Email' type that uses a specific internal test function rather than writing a regex every time.",
+   "target_cell": {
+    "family": "pattern",
+    "interacting_rules": "1"
+   },
+   "title": "Custom type mapping for validation",
+   "why_not_variant": "This introduces a mapping of type identifiers to logic, rather than applying a static predicate."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r2-05",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "structure x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:json-parsing-and-serialisation:interpolate-variables-into-json-values",
+   "gap_ids": [
+    "scn:interpolate-variables-into-json-values:806468da"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "('{ \"user\": \"${name}\" }', { name: 'Alice' })",
+      "output": "{ \"user\": \"Alice\" }"
+     },
+     {
+      "input": "('{ \"id\": ${id} }', { id: 123 })",
+      "output": "{ \"id\": 123 }"
+     },
+     {
+      "input": "('{ \"u\": \"${x}\" }', {})",
+      "output": "{ \"u\": \"${x}\" }"
+     }
+    ],
+    "inputs": "STRING (template), OBJECT (context)",
+    "name": "interpolate_json",
+    "outputs": "STRING (JSON)",
+    "purpose": "Replaces placeholders in a JSON string with values from a provided context."
+   },
+   "scenario": "A developer needs to construct a JSON payload where some values are dynamically injected from environment variables during the construction phase.",
+   "target_cell": {
+    "family": "structure",
+    "interacting_rules": "1"
+   },
+   "title": "Interpolate variables into JSON values",
+   "why_not_variant": "This is a construction operation (interpolation) rather than a validation or transformation of an existing value."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r2-06",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "collection x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:custom-input-type-for-json-schema",
+   "gap_ids": [
+    "scn:custom-input-type-for-json-schema:c4c39f15"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "('age', 'integer')",
+      "output": "Success"
+     },
+     {
+      "input": "('tags', 'array')",
+      "output": "Success"
+     },
+     {
+      "input": "('name', '')",
+      "output": "Error: Type cannot be empty"
+     }
+    ],
+    "inputs": "STRING (param), STRING (type)",
+    "name": "set_schema_input_type",
+    "outputs": "VOID",
+    "purpose": "Overrides the reported input type in the generated JSON schema for a field."
+   },
+   "scenario": "An API documentation generator needs to show that a field accepts 'string | number', but internally the validator coerces everything to a string.",
+   "target_cell": {
+    "family": "collection",
+    "interacting_rules": "1"
+   },
+   "title": "Set custom input type for JSON schema",
+   "why_not_variant": "This modifies the metadata (the schema) rather than the data flow of a specific parameter."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r2-07",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "pattern x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:bypassing-transformations-in-strict-mode",
+   "gap_ids": [
+    "cap:schema-data-validation:bypassing-transformations-in-strict-mode"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "true",
+      "output": "Transforms disabled"
+     },
+     {
+      "input": "false",
+      "output": "Transforms enabled"
+     },
+     {
+      "input": "null",
+      "output": "Error: Invalid input"
+     }
+    ],
+    "inputs": "BOOLEAN",
+    "name": "set_strict_mode",
+    "outputs": "VOID",
+    "purpose": "Toggles whether transformation operations should be skipped."
+   },
+   "scenario": "A developer wants a 'strict' flag that, when enabled, prevents automatic trimming or case-folding of inputs to ensure exact data integrity.",
+   "target_cell": {
+    "family": "pattern",
+    "interacting_rules": "1"
+   },
+   "title": "Bypass transformations in strict mode",
+   "why_not_variant": "This is a global or contextual modifier that changes the behavior of other operations (transforms)."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r2-08",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "pattern x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:extend-type-validation-logic",
+   "gap_ids": [
+    "scn:extend-type-validation-logic:c5f7f299"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "('string', is_uuid)",
+      "output": "Success"
+     },
+     {
+      "input": "('number', is_even)",
+      "output": "Success"
+     },
+     {
+      "input": "('unknown', is_something)",
+      "output": "Error: Base type not found"
+     }
+    ],
+    "inputs": "STRING (base_type), FUNCTION (checker)",
+    "name": "register_custom_validator",
+    "outputs": "VOID",
+    "purpose": "Adds a custom validation function to an existing type's pipeline."
+   },
+   "scenario": "A developer needs to extend the existing 'String' validator to also check if the string is a valid UUID without creating a completely new type.",
+   "target_cell": {
+    "family": "pattern",
+    "interacting_rules": "1"
+   },
+   "title": "Extend type validation logic with custom checker",
+   "why_not_variant": "This is an extension of existing logic (additive) rather than a replacement or a standalone check."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r2-09",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "structure x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:immutability-through-schema-cloning",
+   "gap_ids": [
+    "cap:schema-data-validation:immutability-through-schema-cloning"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "SchemaA",
+      "output": "SchemaA_copy"
+     },
+     {
+      "input": "null",
+      "output": "Error: No schema provided"
+     },
+     {
+      "input": "EmptySchema",
+      "output": "EmptySchema_copy"
+     }
+    ],
+    "inputs": "SCHEMA",
+    "name": "clone_schema",
+    "outputs": "SCHEMA",
+    "purpose": "Creates a deep copy of a schema to allow independent modification."
+   },
+   "scenario": "A developer wants to create a base validation schema and then derive several specialized schemas from it without mutating the original.",
+   "target_cell": {
+    "family": "structure",
+    "interacting_rules": "1"
+   },
+   "title": "Immutability through schema cloning",
+   "why_not_variant": "This is a structural operation on the schema object itself, not an operation on data values."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r2-10",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "other x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:restrict-string-to-alphanumeric-characters",
+   "gap_ids": [
+    "scn:restrict-string-to-alphanumeric-characters:27af3e00"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "User123",
+      "output": "User123"
+     },
+     {
+      "input": "User_123",
+      "output": "Error: Not alphanumeric"
+     },
+     {
+      "input": "User 123",
+      "output": "Error: Not alphanumeric"
+     }
+    ],
+    "inputs": "SOURCED/VALUE",
+    "name": "validate_alphanumeric",
+    "outputs": "VALUE",
+    "purpose": "Validates that a string contains only [a-zA-Z0-9]."
+   },
+   "scenario": "A developer needs to ensure a username input contains only letters and numbers, preventing special characters or spaces from being submitted.",
+   "target_cell": {
+    "family": "other",
+    "interacting_rules": "1"
+   },
+   "title": "Restrict string to alphanumeric characters",
+   "why_not_variant": "Existing specs use Regex for general patterns; a dedicated alphanumeric validator is a common peer library primitive that avoids complex regex maintenance."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r3-01",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:enforce-base64-padding-requirement",
+   "gap_ids": [
+    "scn:enforce-base64-padding-requirement:4831b6cb"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "SGVsbG8=",
+      "output": "SGVsbG8="
+     },
+     {
+      "input": "SGVsbG8",
+      "output": "Error: Missing padding"
+     },
+     {
+      "input": "SGVsbG8==",
+      "output": "Error: Incorrect padding"
+     }
+    ],
+    "inputs": "SOURCED/VALUE",
+    "name": "validate_base64_padding",
+    "outputs": "VALUE",
+    "purpose": "Ensures a base64 string has correct '=' padding based on its length modulo 4."
+   },
+   "scenario": "A system requires strict Base64 decoding where the input must be correctly padded with '=' characters to avoid decoding errors in legacy systems.",
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "1"
+   },
+   "title": "Enforce base64 padding requirement",
+   "why_not_variant": "This is a specific structural check on the end of a string, distinct from general format validation or length checks."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r3-02",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:required-value-enforcement",
+   "gap_ids": [
+    "scn:required-value-enforcement:64b76755"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "10",
+      "output": "10"
+     },
+     {
+      "input": "null",
+      "output": "Error: Value is required"
+     },
+     {
+      "input": "undefined",
+      "output": "Error: Value is required"
+     }
+    ],
+    "inputs": "SOURCED/VALUE",
+    "name": "validate_non_null",
+    "outputs": "VALUE",
+    "purpose": "Fails validation if the input value is null or undefined, regardless of key presence."
+   },
+   "scenario": "A developer wants to ensure that a numeric field is not just present in the object, but specifically not 'undefined' or 'null', forcing an explicit value.",
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "1"
+   },
+   "title": "Required value enforcement for basic types",
+   "why_not_variant": "Standard 'Required' often checks for key existence; this enforces that the value itself is not a null-like sentinel."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r3-03",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "coercion x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:json-parsing-and-serialisation:detecting-json-parsing-errors",
+   "gap_ids": [
+    "scn:detecting-json-parsing-errors:5cb694c2"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "{ \"key\": ",
+      "output": ">'; // offset of missing value"
+     },
+     {
+      "input": "{ \"key\": \"val\" }",
+      "output": "-1"
+     },
+     {
+      "input": "[ 1, 2, ]",
+      "output": "8"
+     }
+    ],
+    "inputs": "RAW",
+    "name": "get_parse_error_offset",
+    "outputs": "INTEGER",
+    "purpose": "Extracts the character position where a JSON parsing error occurred."
+   },
+   "scenario": "When a large JSON configuration file fails to parse, the developer needs the exact character offset of the syntax error to provide helpful feedback.",
+   "target_cell": {
+    "family": "coercion",
+    "interacting_rules": "1"
+   },
+   "title": "Detect JSON parsing error offset",
+   "why_not_variant": "Current parse operations return a binary success/fail; this requires returning metadata about the failure location."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r3-04",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "pattern x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:validate-data-type",
+   "gap_ids": [
+    "scn:validate-data-type:30ce4d4f"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "('Email', is_email_fn)",
+      "output": "Success"
+     },
+     {
+      "input": "('Phone', is_phone_fn)",
+      "output": "Success"
+     },
+     {
+      "input": "('', is_email_fn)",
+      "output": "Error: Invalid type name"
+     }
+    ],
+    "inputs": "STRING (type), FUNCTION (predicate)",
+    "name": "register_custom_validator",
+    "outputs": "VOID",
+    "purpose": "Maps a custom type name to a validation function."
+   },
+   "scenario": "A developer wants to define a custom 'Email' type that uses a specific internal test function rather than writing a regex every time.",
+   "target_cell": {
+    "family": "pattern",
+    "interacting_rules": "1"
+   },
+   "title": "Custom type mapping for validation",
+   "why_not_variant": "This introduces a mapping of type identifiers to logic, rather than applying a static predicate."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r3-05",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "structure x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:json-parsing-and-serialisation:interpolate-variables-into-json-values",
+   "gap_ids": [
+    "scn:interpolate-variables-into-json-values:806468da"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "('{ \"user\": \"${name}\" }', { name: 'Alice' })",
+      "output": "{ \"user\": \"Alice\" }"
+     },
+     {
+      "input": "('{ \"id\": ${id} }', { id: 123 })",
+      "output": "{ \"id\": 123 }"
+     },
+     {
+      "input": "('{ \"u\": \"${x}\" }', {})",
+      "output": "{ \"u\": \"${x}\" }"
+     }
+    ],
+    "inputs": "STRING (template), OBJECT (context)",
+    "name": "interpolate_json",
+    "outputs": "STRING (JSON)",
+    "purpose": "Replaces placeholders in a JSON string with values from a provided context."
+   },
+   "scenario": "A developer needs to construct a JSON payload where some values are dynamically injected from environment variables during the construction phase.",
+   "target_cell": {
+    "family": "structure",
+    "interacting_rules": "1"
+   },
+   "title": "Interpolate variables into JSON values",
+   "why_not_variant": "This is a construction operation (interpolation) rather than a validation or transformation of an existing value."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r3-06",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "collection x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:custom-input-type-for-json-schema",
+   "gap_ids": [
+    "scn:custom-input-type-for-json-schema:c4c39f15"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "('age', 'integer')",
+      "output": "Success"
+     },
+     {
+      "input": "('tags', 'array')",
+      "output": "Success"
+     },
+     {
+      "input": "('name', '')",
+      "output": "Error: Type cannot be empty"
+     }
+    ],
+    "inputs": "STRING (param), STRING (type)",
+    "name": "set_schema_input_type",
+    "outputs": "VOID",
+    "purpose": "Overrides the reported input type in the generated JSON schema for a field."
+   },
+   "scenario": "An API documentation generator needs to show that a field accepts 'string | number', but internally the validator coerces everything to a string.",
+   "target_cell": {
+    "family": "collection",
+    "interacting_rules": "1"
+   },
+   "title": "Set custom input type for JSON schema",
+   "why_not_variant": "This modifies the metadata (the schema) rather than the data flow of a specific parameter."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r3-07",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "pattern x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:bypassing-transformations-in-strict-mode",
+   "gap_ids": [
+    "cap:schema-data-validation:bypassing-transformations-in-strict-mode"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "true",
+      "output": "Transforms disabled"
+     },
+     {
+      "input": "false",
+      "output": "Transforms enabled"
+     },
+     {
+      "input": "null",
+      "output": "Error: Invalid input"
+     }
+    ],
+    "inputs": "BOOLEAN",
+    "name": "set_strict_mode",
+    "outputs": "VOID",
+    "purpose": "Toggles whether transformation operations should be skipped."
+   },
+   "scenario": "A developer wants a 'strict' flag that, when enabled, prevents automatic trimming or case-folding of inputs to ensure exact data integrity.",
+   "target_cell": {
+    "family": "pattern",
+    "interacting_rules": "1"
+   },
+   "title": "Bypass transformations in strict mode",
+   "why_not_variant": "This is a global or contextual modifier that changes the behavior of other operations (transforms)."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r3-08",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "pattern x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:extend-type-validation-logic",
+   "gap_ids": [
+    "scn:extend-type-validation-logic:c5f7f299"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "('string', is_uuid)",
+      "output": "Success"
+     },
+     {
+      "input": "('number', is_even)",
+      "output": "Success"
+     },
+     {
+      "input": "('unknown', is_something)",
+      "output": "Error: Base type not found"
+     }
+    ],
+    "inputs": "STRING (base_type), FUNCTION (checker)",
+    "name": "register_custom_validator",
+    "outputs": "VOID",
+    "purpose": "Adds a custom validation function to an existing type's pipeline."
+   },
+   "scenario": "A developer needs to extend the existing 'String' validator to also check if the string is a valid UUID without creating a completely new type.",
+   "target_cell": {
+    "family": "pattern",
+    "interacting_rules": "1"
+   },
+   "title": "Extend type validation logic with custom checker",
+   "why_not_variant": "This is an extension of existing logic (additive) rather than a replacement or a standalone check."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r3-09",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "structure x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:immutability-through-schema-cloning",
+   "gap_ids": [
+    "cap:schema-data-validation:immutability-through-schema-cloning"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "SchemaA",
+      "output": "SchemaA_copy"
+     },
+     {
+      "input": "null",
+      "output": "Error: No schema provided"
+     },
+     {
+      "input": "EmptySchema",
+      "output": "EmptySchema_copy"
+     }
+    ],
+    "inputs": "SCHEMA",
+    "name": "clone_schema",
+    "outputs": "SCHEMA",
+    "purpose": "Creates a deep copy of a schema to allow independent modification."
+   },
+   "scenario": "A developer wants to create a base validation schema and then derive several specialized schemas from it without mutating the original.",
+   "target_cell": {
+    "family": "structure",
+    "interacting_rules": "1"
+   },
+   "title": "Immutability through schema cloning",
+   "why_not_variant": "This is a structural operation on the schema object itself, not an operation on data values."
+  },
+  "kind": "needs_new_op",
+  "pid": "zod-r3-10",
+  "round": 3,
+  "schema_problem": null
+ }
+]

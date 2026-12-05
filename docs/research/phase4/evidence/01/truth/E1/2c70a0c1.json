@@ -1,0 +1,102 @@
+{
+ "id": "2c70a0c1",
+ "set": "E1",
+ "spec": "specs/click/replay/2c70a0c1.ir.yaml",
+ "commit": "2c70a0c15a3c154c587e351062be66bb75cbf3f2",
+ "parent": "c9c406bebdf2b027864216fb881278a8bfa14bb8",
+ "truth": {
+  "binding": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.__init__",
+    "kind": "edit",
+    "lines": [
+     2452
+    ],
+    "code": [
+     "if help:",
+     "help = inspect.cleandoc(help)"
+    ],
+    "imports_only": false
+   }
+  ],
+  "upstream": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.__init__",
+    "kind": "edit",
+    "lines": [
+     2452
+    ],
+    "code": [
+     "if help:",
+     "help = inspect.cleandoc(help)"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/decorators.py",
+    "qualname": "option.<locals>.decorator",
+    "kind": "edit",
+    "lines": [
+     301,
+     302
+    ],
+    "code": [
+     "if option_attrs.get(\"help\"):",
+     "option_attrs[\"help\"] = inspect.cleandoc(option_attrs[\"help\"])"
+    ],
+    "imports_only": false
+   }
+  ],
+  "phase3_model": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "<module>",
+    "kind": "edit",
+    "lines": [
+     7
+    ],
+    "code": [
+     "from inspect import cleandoc"
+    ],
+    "imports_only": true
+   },
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option",
+    "kind": "edit",
+    "lines": [
+     2752
+    ],
+    "code": [
+     "return (\"; \" if any_prefix_is_slash else \" / \").join(rv), cleandoc(help)"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.get_help_record",
+    "kind": "edit",
+    "lines": [
+     2751
+    ],
+    "code": [
+     "return (\"; \" if any_prefix_is_slash else \" / \").join(rv), help"
+    ],
+    "imports_only": false
+   }
+  ]
+ },
+ "binding": {
+  "rung": "deterministic",
+  "tried": 1,
+  "units": [
+   "help:dedent"
+  ],
+  "unresolved": [],
+  "patch": "diff --git a/src/click/core.py b/src/click/core.py\nindex 604d8ba..d45e8f1 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2449,6 +2449,8 @@ class Option(Parameter):\n         show_envvar: bool = False,\n         **attrs: t.Any,\n     ) -> None:\n+        if help:\n+            help = inspect.cleandoc(help)\n         default_is_missing = \"default\" not in attrs\n         super().__init__(param_decls, type=type, multiple=multiple, **attrs)\n \n"
+ },
+ "upstream_diff": "diff --git a/CHANGES.rst b/CHANGES.rst\nindex c11361c..98ea518 100644\n--- a/CHANGES.rst\n+++ b/CHANGES.rst\n@@ -27,6 +27,8 @@ Version 8.1.0\n -   Parameter decorators and ``@group`` handles ``cls=None`` the same as\n     not passing ``cls``. ``@option`` handles ``help=None`` the same as\n     not passing ``help``. :issue:`#1959`\n+-   Help text passed to ``Option`` is processed the same way as using\n+    the ``@option`` decorator. :issue:`1985`\n \n \n Version 8.0.4\ndiff --git a/src/click/core.py b/src/click/core.py\nindex 604d8ba..59af7ce 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2415,6 +2415,10 @@ class Option(Parameter):\n     :param help: the help string.\n     :param hidden: hide this option from help outputs.\n \n+    .. versionchanged:: 8.1.0\n+        Help text indentation is cleaned here instead of only in the\n+        ``@option`` decorator.\n+\n     .. versionchanged:: 8.1.0\n         The ``show_default`` parameter overrides\n         ``Context.show_default``.\n@@ -2449,6 +2453,9 @@ class Option(Parameter):\n         show_envvar: bool = False,\n         **attrs: t.Any,\n     ) -> None:\n+        if help:\n+            help = inspect.cleandoc(help)\n+\n         default_is_missing = \"default\" not in attrs\n         super().__init__(param_decls, type=type, multiple=multiple, **attrs)\n \ndiff --git a/src/click/decorators.py b/src/click/decorators.py\nindex a2fbadd..4c00e9d 100644\n--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -297,9 +297,6 @@ def option(*param_decls: str, **attrs: t.Any) -> t.Callable[[FC], FC]:\n     def decorator(f: FC) -> FC:\n         # Issue 926, copy attrs, so pre-defined options can re-use the same cls=\n         option_attrs = attrs.copy()\n-\n-        if option_attrs.get(\"help\"):\n-            option_attrs[\"help\"] = inspect.cleandoc(option_attrs[\"help\"])\n         OptionClass = option_attrs.pop(\"cls\", None) or Option\n         _param_memo(f, OptionClass(param_decls, **option_attrs))\n         return f\n",
+ "phase3_patch": "docs/research/phase3/evidence/02/replay/2c70a0c1.diff"
+}

@@ -1,0 +1,58 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..82f0940 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -61,6 +61,7 @@ from .types import FLOAT as FLOAT
+ from .types import FloatRange as FloatRange
+ from .types import INT as INT
+ from .types import IntRange as IntRange
++from .types import LowercasedLettersColorName as LowercasedLettersColorName
+ from .types import ParamType as ParamType
+ from .types import Path as Path
+ from .types import STRING as STRING
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..0e5675e 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -11,6 +11,7 @@ import uuid
+ from datetime import datetime
+ from gettext import gettext as _
+ from gettext import ngettext
++import re
+ 
+ from ._compat import _get_argv_encoding
+ from ._compat import open_stream
+@@ -590,6 +591,33 @@ class DateTime(ParamType[datetime]):
+         return "DateTime"
+ 
+ 
++class LowercasedLettersColorName(ParamType[str]):
++    """A parameter type that does the following: lower-case the value before any check; reject a value that does not fully match a pattern; accept only values from a fixed set.
++
++    .. versionadded:: 8.6
++    """
++
++    name = 'lowercasedletterscolorname'
++
++    def __init__(self) -> None:
++        pass
++
++    def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
++        return 'LOWERCASEDLETTERSCOLORNAME'
++
++    def convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> str:
++        result = value
++
++        result = result.lower()
++
++        if result not in ('red', 'green', 'blue'):
++            self.fail(_('{value} is not an allowed value.').format(value=repr(value)), param, ctx)
++        return result
++
++    def __repr__(self) -> str:
++        return 'LowercasedLettersColorName'
++
++
+ class _NumberParamTypeBase(
+     ParamType[_ValueT_co], t.Generic[_ValueT_contra, _ValueT_co]
+ ):

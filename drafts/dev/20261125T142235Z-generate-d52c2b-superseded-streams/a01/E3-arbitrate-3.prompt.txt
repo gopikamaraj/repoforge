@@ -1,0 +1,35 @@
+[system]
+A test case fails against an implementation. Decide who is wrong, using ONLY the rule text.
+
+- implementation_wrong: the case's expected result follows from the rule; the implementation must change.
+- case_contradicts_rule: the case's expected result contradicts the rule text; give corrected_expect, which must be stated by the rule itself.
+- case_ambiguous: the rule does not decide this input; the case should be dropped.
+
+<expected> is what the case expects, <actual> what the implementation did. Explain in one or two sentences.
+
+[user]
+<rule>
+R2 (cross-command): given the standard output stream, when calling `f = click.open_file(filename='-', allow_close=True)`, then `f.close()`, and finally `click.echo('test')`, then it raises ValueError with a message containing 'I/O operation on closed file'
+</rule>
+
+<case>
+{
+ "type": "call",
+ "setup": "f = click.open_file('-', mode='w', allow_close=True)\nf.close()",
+ "expr": "click.echo('test')",
+ "why": "When filename is '-' and allow_close=True, closing the file should close stdout, making subsequent echo calls fail."
+}
+</case>
+
+<expected>
+{
+ "raises": "ValueError",
+ "match": "I/O operation on closed file"
+}
+</expected>
+
+<actual>
+failed on teardown with "ValueError: I/O operation on closed file"
+</actual>
+
+Answer with one JSON object that matches the response schema. Nothing else.

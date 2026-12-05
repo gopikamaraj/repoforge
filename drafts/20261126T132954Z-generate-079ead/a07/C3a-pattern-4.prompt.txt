@@ -1,0 +1,123 @@
+[system]
+You design how tests call the code for ONE rule. Code fills in the values and writes the tests; you only write the pattern.
+
+Write one pattern for <rule>:
+- type 'call': setup (Python statements, may be empty) and expr, ONE Python expression that exercises the rule and evaluates to the result to check. Use {slot} placeholders for the inputs that vary between cases, and declare each slot in 'slots'. Assignments, `with` and loops go in setup. To check printed output, write to `io.StringIO()` in setup (`import io` there) and make expr return its value, e.g. `click.echo({text}, file=out) or out.getvalue()`. To check an object, make expr return plain data (a string, number, list or dict), e.g. `[x.value for x in ...]` or `str(...)`.
+- type 'cli' (only when the rule is about a command line): command (Python code that defines a command named `cli`, may contain {slot}s) and args (argv items, each a literal or '{slot}'); input_slot names the slot sent to stdin, if any.
+
+Use the package as `click.<name>` with names from <api_facts> or the new API in <api>. Never patch or mock the code under test: the tests must run the real code. <example> shows the format for a different task; <style_examples> show how this library's own tests look.
+
+[user]
+<idea>
+{
+ "name": "optional-arg-nargs",
+ "title": "Require default for optional arguments with nargs != 1",
+ "behaviour": "Argument.__init__ raises TypeError if required=False and nargs is not 1 or None, unless a default is provided.",
+ "new_names": [],
+ "changed_names": [
+  "click.Argument"
+ ],
+ "anchors": [
+  "src/click/core.py::Argument"
+ ],
+ "rule_sketch": [
+  "If required is False and nargs is not None or 1, then default must be provided in attrs."
+ ],
+ "estimated_changed_lines": 5,
+ "tags": {
+  "task_type": "change",
+  "area": "core-context",
+  "rule_kind": "cross-parameter",
+  "api_surface": "changed-behaviour",
+  "rule_count": 1
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.Argument",
+  "kind": "class",
+  "signature": "class Argument(Parameter)",
+  "summary": "Arguments are positional parameters to a command; now requires a default if required is False and nargs is not 1 or None."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "cross-parameter",
+  "given": "click.Argument(required=False, nargs=2)",
+  "when": "instantiating",
+  "then": "raises TypeError with a message containing 'must provide a default'"
+ }
+]
+</rules>
+
+<rule>
+{
+ "id": "*",
+ "kind": "guard",
+ "given": "existing behaviour of click.Argument",
+ "when": "it is used WITHOUT the new feature (no new names, parameters or values)",
+ "then": "the result is exactly what the library returns today"
+}
+</rule>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.core`: Argument, Command, CommandCollection, Context, F, Group, Option, Parameter, ParameterSource, V, augment_usage_errors, batch, iter_params_for_processing.
+Importable from `click.globals`: get_current_context, pop_context, push_context, resolve_color_default.
+NOT importable from `click` top level: F (use click.core.F), V (use click.core.V), augment_usage_errors (use click.core.augment_usage_errors), batch (use click.core.batch), iter_params_for_processing (use click.core.iter_params_for_processing), pop_context (use click.globals.pop_context), push_context (use click.globals.push_context), resolve_color_default (use click.globals.resolve_color_default).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<style_examples>
+# from tests/test_context.py
+def test_make_pass_meta_decorator_doc():
+    pass_value = pass_meta_key("value")
+    assert "the 'value' key from :attr:`click.Context.meta`" in pass_value.__doc__
+    pass_value = pass_meta_key("value", doc_description="the test value")
+    assert "passes the test value" in pass_value.__doc__
+
+# from tests/test_context.py
+def test_with_resource():
+    @contextmanager
+    def manager():
+        val = [1]
+        yield val
+        val[0] = 0
+
+    ctx = click.Context(click.Command("test"))
+
+    with ctx.scope():
+        rv = ctx.with_resource(manager())
+        assert rv[0] == 1
+
+    assert rv == [0]
+</style_examples>
+
+<example>
+{
+ "pattern": {
+  "type": "call",
+  "setup": "t = click.Range(0, 10, step={step})",
+  "expr": "t.convert({value}, None, None)",
+  "slots": [
+   {
+    "name": "step",
+    "meaning": "the grid step"
+   },
+   {
+    "name": "value",
+    "meaning": "the text to convert"
+   }
+  ]
+ }
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

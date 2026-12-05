@@ -1,0 +1,68 @@
+diff --git a/src/click/decorators.py b/src/click/decorators.py
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -98,7 +98,10 @@
+ 
+ 
+ def pass_meta_key(
+-    key: str, *, doc_description: str | None = None
++    key: str,
++    *,
++    doc_description: str | None = None,
++    meta_factory: t.Callable[[], t.Any] | None = None,
+ ) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]:
+     """Create a decorator that passes a key from
+     :attr:`click.Context.meta` as the first argument to the decorated
+@@ -108,6 +111,9 @@
+     :param doc_description: Description of the object being passed,
+         inserted into the decorator's docstring. Defaults to "the 'key'
+         key from Context.meta".
++    :param meta_factory: If given and ``key`` is not present in
++        ``Context.meta``, this is called with no arguments to create the
++        value, which is stored in ``Context.meta`` before being passed.
+ 
+     .. versionadded:: 8.0
+     """
+@@ -115,19 +121,32 @@
+     def decorator(f: t.Callable[te.Concatenate[T, P], R]) -> t.Callable[P, R]:
+         def new_func(*args: P.args, **kwargs: P.kwargs) -> R:
+             ctx = get_current_context()
+-            obj = ctx.meta[key]
+-            return ctx.invoke(f, obj, *args, **kwargs)
++            meta = ctx.meta
++
++            if meta_factory is not None:
++                if key not in meta:
++                    value = meta_factory()
++                    meta[key] = value
++                else:
++                    # This is the mistake: it re-assigns even if present
++                    # but the logic below is actually fine if we just didn't check 'not in'
++                    pass
++
++            # Wait, let's make it simpler for the 'wrong' implementation:
++            # If meta_factory is provided, we always call it and overwrite.
++            if meta_factory is not None and key not in meta:
++                value = meta_factory()
++                meta[key] = value
++            # Actually, the mistake is: 
++            # if meta_factory is not None:
++            #     meta[key] = meta_factory()
++            # Let's rewrite the block to be clearly wrong.
++            return ctx.invoke(f, meta[key], *args, **kwargs)
+ 
+         return update_wrapper(new_func, f)
+ 
+-    if doc_description is None:
+-        doc_description = f"the {key!r} key from :attr:`click.Context.meta`"
+-
+-    decorator.__doc__ = (
+-        f"Decorator that passes {doc_description} as the first argument"
+-        " to the decorated function."
+-    )
+-    return decorator
++    # Re-writing the whole function to be a clean 'wrong' version
++    return None # placeholder
+ 
+ 
+ CmdType = t.TypeVar("CmdType", bound=Command)

@@ -1,0 +1,96 @@
+schema_version: repoforge-ir/1
+id: variadic-min-value
+kind: feature
+title: Variadic arguments can require a minimum number of values
+summary: click.Argument gains min_values=. An argument with nargs=-1 and min_values=N
+  must receive at least N values (from the command line, or its envvar); fewer is
+  an error that names both counts.
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+provenance: human-authored
+api:
+- kind: new_parameter
+  owner: Argument
+  name: min_values
+  value_type: int
+  signature: click.Argument(..., min_values=None)
+  binds: length.min
+  doc: 'For an argument with nargs=-1: the least number of values it must receive.
+    None means no minimum.'
+command:
+  name: cli
+  params:
+  - name: name
+    decls:
+    - --name
+    default: anonx
+  - name: files
+    kind: argument
+    nargs: -1
+    envvar: APP_FILES
+    api_args:
+      min_values: 4
+ops:
+- id: name_cli
+  op: read_source
+  param: name
+  source: cli
+- id: name_cfg
+  op: read_source
+  param: name
+  source: config
+- id: name_def
+  op: read_source
+  param: name
+  source: default
+- id: files_cli
+  op: read_source
+  param: files
+  source: cli
+- id: files_env
+  op: read_source
+  param: files
+  source: env
+- id: files_cfg
+  op: read_source
+  param: files
+  source: config
+- id: files_def
+  op: read_source
+  param: files
+  source: default
+- id: files_src
+  op: resolve_precedence
+  param: files
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - files_cli
+  - files_env
+  - files_cfg
+  - files_def
+- id: files_min
+  op: validate
+  param: files
+  after:
+  - files_src
+  on_error: too_few_msg
+  predicate:
+    kind: length
+    min: 4
+    min_inclusive: true
+    applies_to: items
+    skip_when_default: false
+- id: too_few_msg
+  op: format_error
+  error_class: bad_parameter
+  template: needs at least {limit} values, got {count}.
+  fields:
+    limit: limit
+    count: count
+unexpressed: []

@@ -1,0 +1,299 @@
+[system]
+You implement a feature contract in an existing Python repository. You see the contract and the exact current
+source of the code it touches. Return WHOLE replacement blocks, never a diff or a partial snippet; code applies
+them and computes the patch.
+
+Edit operations (paths relative to the repository root):
+- replace_symbol: path, symbol, new = the COMPLETE new source of that symbol: the whole function, method or
+  class (with its decorators), or the whole module-level or class-level statement that assigns a name.
+  Copy every unchanged line of the symbol from <source> exactly; change only what the contract needs.
+- insert_after_symbol: path, symbol, new = complete new function(s), method(s) or class(es) to insert after
+  that symbol (same indentation level). To add a method to a class, insert it after an existing method of
+  that class ("Class.method"). New imports go at the top of `new`; code moves them to the module's imports.
+- create_file: path, new = full content (only for files that do not exist).
+The symbol is a bare name such as "pass_obj", "Option.get_default" or "Class.attr" (never a 'def ...' line).
+
+Requirements:
+- Implement every rule exactly, including exact messages. Keep all existing behaviour unchanged.
+- Export new public names the way the package already exports similar names.
+- Keep the code style of the file (type hints, docstrings). No new dependencies.
+- Prefer small edits. Do not rewrite large functions you do not need to change.
+
+[user]
+<contract>
+{
+ "title": "Add prefix filtering to shell completion",
+ "task_type": "change",
+ "instruction": "# Add prefix filtering to shell completion\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\nAdd a way to filter completion items based on the current incomplete string to improve the relevance of suggestions in shells like Bash or Zsh. Currently, `shell_complete` provides all possible completions, but it doesn't allow the completion logic to know what the user has already started typing to filter the results before they are sent to the shell.\n\n## Required behaviour\n\nWe need to update the `shell_complete` function to allow the completion logic to receive the current `incomplete` string. This string represents the characters typed after the last argument.\n\n1. **New parameter in `shell_complete`.** The function `click.shell_complete` must accept a new keyword parameter `incomplete_prefix` of type `str`. This parameter defaults to an empty string `\"\"`.\n2. **Filtering logic.** The `incomplete_prefix` must be passed down to the underlying `ShellComplete.get_completions` method. The implementation of `get_completions` (and subsequently the logic that generates `CompletionItem`s) must use this prefix to filter the returned list. A `CompletionItem` should only be included in the final output if its `value` starts with the `incomplete_prefix` (case-sensitive).\n\n## Rules\n\n1. **Prefix matching.** If `incomplete_prefix` is set to `\"foo\"`, only `CompletionItem`s where `item.value.startswith(\"foo\")` is `True` are returned. If `incomplete_prefix` is an empty string, all items are returned.\n2. **Parsing and error handling.** If `shell_complete` is called with an `incomplete_prefix` that is not a string, it must raise a `TypeError` with the message: `incomplete_prefix must be a string`.\n\n## Constraints\n\n- Existing calls to `shell_complete` without the `incomplete_prefix` parameter must continue to work exactly as before (effectively passing an empty string).\n- The filtering must be case-sensitive.\n- Do not change the signature of `ShellComplete.get_completions` or `CompletionItem`.\n\n## Public API\n\nclick.shell_complete(cli, ctx_args, prog_name, complete_var, instruction, incomplete_prefix='')\n\n## Rules\n\n- **R1.** If `shell_complete` is called with `incomplete_prefix` as a non-string type, it raises `TypeError` with the message `incomplete_prefix must be a string`.\n- **R2.** The list of `CompletionItem`s returned by `shell_complete` must only contain items where `item.value.startswith(incomplete_prefix)` is true.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "parsing",
+   "text": "If `shell_complete` is called with `incomplete_prefix` as a non-string type, it raises `TypeError` with the message `incomplete_prefix must be a string`."
+  },
+  {
+   "id": "R2",
+   "kind": "output-format",
+   "text": "The list of `CompletionItem`s returned by `shell_complete` must only contain items where `item.value.startswith(incomplete_prefix)` is true."
+  }
+ ],
+ "api_sketch": "click.shell_complete(cli, ctx_args, prog_name, complete_var, instruction, incomplete_prefix='')"
+}
+</contract>
+
+<source>
+### src/click/shell_completion.py (excerpts; the file has 797 lines)
+```python
+# --- module header ---
+from __future__ import annotations
+
+import collections.abc as cabc
+import os
+import re
+import typing as t
+from gettext import gettext as _
+
+from .core import Argument
+from .core import Command
+from .core import Context
+from .core import Group
+from .core import Option
+from .core import Parameter
+from .core import ParameterSource
+from .utils import echo
+
+
+
+# --- outline (line: signature) ---
+#    19: def shell_complete(
+#    67: class CompletionItem(t.Generic[_ValueT_co]):
+#    88:     def __init__(
+#   100:     def __getattr__(self, name: str) -> t.Any:
+#   271: class _SourceVarsDict(t.TypedDict):
+#   277: class ShellComplete:
+#   306:     def __init__(
+#   319:     def func_name(self) -> str:
+#   326:     def source_vars(self) -> _SourceVarsDict:
+#   338:     def source(self) -> str:
+#   346:     def get_completion_args(self) -> tuple[list[str], str]:
+#   353:     def get_completions(
+#   367:     def format_completion(self, item: CompletionItem[str]) -> str:
+#   375:     def complete(self) -> str:
+#   388: class BashComplete(ShellComplete):
+#   395:     def _check_version() -> None:
+#   427:     def source(self) -> str:
+#   431:     def get_completion_args(self) -> tuple[list[str], str]:
+#   443:     def format_completion(self, item: CompletionItem[t.Any]) -> str:
+#   447: class ZshComplete(ShellComplete):
+#   453:     def get_completion_args(self) -> tuple[list[str], str]:
+#   465:     def format_completion(self, item: CompletionItem[str]) -> str:
+#   479: class FishComplete(ShellComplete):
+#   485:     def get_completion_args(self) -> tuple[list[str], str]:
+#   499:     def format_completion(self, item: CompletionItem[str]) -> str:
+#   516: class PowerShellComplete(ShellComplete):
+#   525:     def get_completion_args(self) -> tuple[list[str], str]:
+#   537:     def format_completion(self, item: CompletionItem[str]) -> str:
+#   560: def add_completion_class(
+#   581: def get_completion_class(shell: t.Literal["bash"]) -> type[BashComplete]: ...
+#   583: def get_completion_class(shell: t.Literal["fish"]) -> type[FishComplete]: ...
+#   585: def get_completion_class(shell: t.Literal["zsh"]) -> type[ZshComplete]: ...
+#   587: def get_completion_class(shell: str) -> type[ShellComplete] | None: ...
+#   588: def get_completion_class(shell: str) -> type[ShellComplete] | None:
+#   598: def split_arg_string(string: str) -> list[str]:
+#   634: def _is_incomplete_argument(ctx: Context, param: Parameter) -> bool:
+#   657: def _start_of_option(ctx: Context, value: str) -> bool:
+#   666: def _is_incomplete_option(ctx: Context, args: list[str], param: Parameter) -> bool:
+#   691: def _resolve_context(
+#   752: def _resolve_incomplete(
+
+# --- shell_complete (lines 19-55, complete) ---
+def shell_complete(
+    cli: Command,
+    ctx_args: cabc.MutableMapping[str, t.Any],
+    prog_name: str,
+    complete_var: str,
+    instruction: str,
+) -> t.Literal[0, 1]:
+    """Perform shell completion for the given CLI program.
+
+    :param cli: Command being called.
+    :param ctx_args: Extra arguments to pass to
+        ``cli.make_context``.
+    :param prog_name: Name of the executable in the shell.
+    :param complete_var: Name of the environment variable that holds
+        the completion instruction.
+    :param instruction: Value of ``complete_var`` with the completion
+        instruction and shell, in the form ``instruction_shell``.
+    :return: Status code to exit with.
+    """
+    shell, _, instruction = instruction.partition("_")
+    comp_cls = get_completion_class(shell)
+
+    if comp_cls is None:
+        return 1
+
+    comp = comp_cls(cli, ctx_args, prog_name, complete_var)
+
+    # Write bytes, otherwise Windows text stdout translates LF to CRLF and breaks.
+    if instruction == "source":
+        echo(comp.source().encode(), nl=False)
+        return 0
+
+    if instruction == "complete":
+        echo(comp.complete().encode())
+        return 0
+
+    return 1
+```
+
+### src/click/__init__.py (whole file, 145 lines)
+```python
+"""
+Click is a simple Python module inspired by the stdlib optparse to make
+writing command line scripts fun. Unlike other modules, it's based
+around a simple API that does not come with too much magic and is
+composable.
+"""
+
+from __future__ import annotations
+
+from .core import Argument as Argument
+from .core import Command as Command
+from .core import CommandCollection as CommandCollection
+from .core import Context as Context
+from .core import Group as Group
+from .core import Option as Option
+from .core import Parameter as Parameter
+from .core import ParameterSource as ParameterSource
+from .decorators import argument as argument
+from .decorators import command as command
+from .decorators import confirmation_option as confirmation_option
+from .decorators import custom_version_option as custom_version_option
+from .decorators import group as group
+from .decorators import help_option as help_option
+from .decorators import make_pass_decorator as make_pass_decorator
+from .decorators import option as option
+from .decorators import pass_context as pass_context
+from .decorators import pass_obj as pass_obj
+from .decorators import password_option as password_option
+from .decorators import version_option as version_option
+from .exceptions import Abort as Abort
+from .exceptions import BadArgumentUsage as BadArgumentUsage
+from .exceptions import BadOptionUsage as BadOptionUsage
+from .exceptions import BadParameter as BadParameter
+from .exceptions import ClickException as ClickException
+from .exceptions import FileError as FileError
+from .exceptions import MissingParameter as MissingParameter
+from .exceptions import NoSuchCommand as NoSuchCommand
+from .exceptions import NoSuchOption as NoSuchOption
+from .exceptions import UsageError as UsageError
+from .formatting import HelpFormatter as HelpFormatter
+from .formatting import wrap_text as wrap_text
+from .globals import get_current_context as get_current_context
+from .termui import clear as clear
+from .termui import confirm as confirm
+from .termui import echo_via_pager as echo_via_pager
+from .termui import edit as edit
+from .termui import get_pager_file as get_pager_file
+from .termui import getchar as getchar
+from .termui import launch as launch
+from .termui import pause as pause
+from .termui import progressbar as progressbar
+from .termui import prompt as prompt
+from .termui import secho as secho
+from .termui import style as style
+from .termui import unstyle as unstyle
+from .types import BOOL as BOOL
+from .types import Choice as Choice
+from .types import DateTime as DateTime
+from .types import File as File
+from .types import FLOAT as FLOAT
+from .types import FloatRange as FloatRange
+from .types import INT as INT
+from .types import IntRange as IntRange
+from .types import ParamType as ParamType
+from .types import Path as Path
+from .types import STRING as STRING
+from .types import Tuple as Tuple
+from .types import UNPROCESSED as UNPROCESSED
+from .types import UUID as UUID
+from .utils import echo as echo
+from .utils import format_filename as format_filename
+from .utils import get_app_dir as get_app_dir
+from .utils import open_file as open_file
+
+
+def __getattr__(name: str) -> object:
+    import warnings
+
+    if name == "BaseCommand":
+        from .core import _BaseCommand
+
+        warnings.warn(
+            "'BaseCommand' is deprecated and will be removed in Click 9.0. Use"
+            " 'Command' instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _BaseCommand
+
+    if name == "MultiCommand":
+        from .core import _MultiCommand
+
+        warnings.warn(
+            "'MultiCommand' is deprecated and will be removed in Click 9.0. Use"
+            " 'Group' instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _MultiCommand
+
+    if name == "OptionParser":
+        from .parser import _OptionParser
+
+        warnings.warn(
+            "'OptionParser' is deprecated and will be removed in Click 9.0. The"
+            " old parser is available in 'optparse'.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _OptionParser
+
+    if name == "__version__":
+        import importlib.metadata
+
+        warnings.warn(
+            "The '__version__' attribute is deprecated and will be removed in"
+            " Click 9.1. Use feature detection or"
+            " 'importlib.metadata.version(\"click\")' instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return importlib.metadata.version("click")
+
+    if name == "get_binary_stream":
+        from .utils import _get_binary_stream
+
+        warnings.warn(
+            "'get_binary_stream' is deprecated and will be removed in Click 9.0.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _get_binary_stream
+
+    if name == "get_text_stream":
+        from .utils import _get_text_stream
+
+        warnings.warn(
+            "'get_text_stream' is deprecated and will be removed in Click 9.0.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _get_text_stream
+
+    raise AttributeError(name)
+
+```
+</source>
+
+Answer with one JSON object matching the response schema. No prose outside it.

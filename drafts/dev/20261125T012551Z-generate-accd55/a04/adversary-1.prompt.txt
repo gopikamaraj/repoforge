@@ -1,0 +1,104 @@
+[system]
+You write plausible WRONG implementations of a feature contract, to prove that its tests catch real
+mistakes. You see the contract and a correct reference patch. Write exactly 3 wrong patches.
+
+Requirements:
+- Each wrong patch violates EXACTLY ONE named rule (breaks_rule) in a subtle, realistic way that a careless
+  engineer could make (an off-by-one, a wrong precedence, a missing case, a slightly different message).
+  Everything else must still behave like the reference.
+- The 3 patches should break different rules where the contract has more than one rule.
+- Each patch is a list of edits applied ON TOP OF the reference patch (same edit operations as an
+  implementer: replace_symbol, insert_after_symbol, replace_text, create_file).
+- The code must still import and run; do not break unrelated behaviour.
+
+[user]
+<contract>
+{
+ "title": "Add argument parsing mode to CliRunner.invoke",
+ "task_type": "feature",
+ "instruction": "# Add argument parsing mode to CliRunner.invoke\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the feature below in click's source code (`/app/src/click`).\n\n## Goal\n\nImplement a new capability in `CliRunner.invoke` to control how the `args` argument is processed before being passed to the command, specifically allowing a mode that treats a single string as a shell-style command line.\n\n## Public API\n\nclick.testing.CliRunner.invoke(cli, args=None, input=None, env=None, catch_exceptions=True, color=False, parsing_mode='sequence', **extra)\n\n## Rules\n\n- **R1.** If `parsing_mode` is set to 'sequence' (the default), and `args` is a string, `CliRunner.invoke` must raise a `TypeError` with the message 'args must be a sequence when parsing_mode is sequence'.\n- **R2.** If `parsing_mode` is set to 'shell', and `args` is a string, `CliRunner.invoke` must parse the string using shell-like splitting (e.g., handling quoted substrings) before invoking the command. If `parsing_mode` is 'shell' and `args` is a sequence, it must raise a `TypeError` with the message 'args must be a string when parsing_mode is shell'.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "parsing",
+   "text": "If `parsing_mode` is set to 'sequence' (the default), and `args` is a string, `CliRunner.invoke` must raise a `TypeError` with the message 'args must be a sequence when parsing_mode is sequence'."
+  },
+  {
+   "id": "R2",
+   "kind": "parsing",
+   "text": "If `parsing_mode` is set to 'shell', and `args` is a string, `CliRunner.invoke` must parse the string using shell-like splitting (e.g., handling quoted substrings) before invoking the command. If `parsing_mode` is 'shell' and `args` is a sequence, it must raise a `TypeError` with the message 'args must be a string when parsing_mode is shell'."
+  }
+ ],
+ "api_sketch": "click.testing.CliRunner.invoke(cli, args=None, input=None, env=None, catch_exceptions=True, color=False, parsing_mode='sequence', **extra)"
+}
+</contract>
+
+<reference_patch>
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..dec2425 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -600,6 +600,7 @@ class CliRunner:
+         env: cabc.Mapping[str, str | None] | None = None,
+         catch_exceptions: bool | None = None,
+         color: bool = False,
++        parsing_mode: t.Literal["sequence", "shell"] = "sequence",
+         **extra: t.Any,
+     ) -> Result:
+         """Invokes a command in an isolated environment.  The arguments are
+@@ -620,8 +621,13 @@ class CliRunner:
+                                  ``SystemExit``. If :data:`None`, the value
+                                  from :class:`CliRunner` is used.
+         :param extra: the keyword arguments to pass to :meth:`main`.
+-        :param color: whether the output should contain color codes. The
+-                      application can still override this explicitly.
++        :param color: whether the output should contain color codes.
++        :param parsing_mode: how to parse the `args` argument. If 'sequence',
++                            `args` must be a sequence. If 'shell',
++                            `args` must be a string.
++
++        .. versionadded:: 8.5
++            Added `parsing_mode` parameter.
+ 
+         .. versionadded:: 8.2
+             The result object has the ``output_bytes`` attribute with
+@@ -632,8 +638,8 @@ class CliRunner:
+             The result object always returns the ``stderr_bytes`` stream.
+ 
+         .. versionchanged:: 8.0
+-            The result object has the ``return_value`` attribute with
+-            the value returned from the invoked command.
++            The result object has the ``return_value`` attribute with the
++            value returned from the invoked command.
+ 
+         .. versionchanged:: 4.0
+             Added the ``color`` parameter.
+@@ -649,6 +655,15 @@ class CliRunner:
+         if catch_exceptions is None:
+             catch_exceptions = self.catch_exceptions
+ 
++        if parsing_mode == "sequence":
++            if isinstance(args, str):
++                raise TypeError("args must be a sequence when parsing_mode is sequence")
++        elif parsing_mode == "shell":
++            if not isinstance(args, str):
++                raise TypeError("args must be a string when parsing_mode is shell")
++            if args is not None:
++                args = shlex.split(args)
++
+         # Set up fd capture before isolation replaces sys.stdout and sys.stderr.
+         cap_out: _FDCapture | None = None
+         cap_err: _FDCapture | None = None
+@@ -674,7 +689,7 @@ class CliRunner:
+             exception: BaseException | None = None
+             exit_code = 0
+ 
+-            if isinstance(args, str):
++            if isinstance(args, str) and parsing_mode == "shell":
+                 args = shlex.split(args)
+ 
+             try:
+
+</reference_patch>
+
+Answer with one JSON object matching the response schema. No prose outside it.

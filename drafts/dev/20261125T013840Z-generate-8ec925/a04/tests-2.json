@@ -1,0 +1,65 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "feedback",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a04",
+  "backend": "ollama",
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "8bbf2760360a9a20eb32c44de2eaaf745074ec46e6e93560738963749e1a27ba",
+    "feedback": "dfafab97247d30e3da3e8f575536ae9f9abf7482ba3c55147586ee7701ec4a50",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "d2ea7272080cf123a67b5b1de014816de2bcf456260399907caf994f562a95b2"
+  },
+  "meta": {
+    "chunks": 1303,
+    "done_reason": "stop",
+    "eval_duration_ns": 3756489000,
+    "first_token_s": 0.609,
+    "load_duration_ns": 5382600,
+    "max_gap_between_chunks_s": 0.609,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 4079607200
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 2,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 0,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-2.prompt.txt",
+  "prompt_sha256": "26297bcd310c5cdfbcc562d437b2713abfbf76befea852b402ccb422a52fc2b8",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@click.command()\\ndef hello():\\n    click.echo(\\\"hello\\\")\\n\\n@click.command()\\n@click.argument(\\\"val\\\")\\ndef echo_val(val):\\n    click.echo(val)\\n\\n@click.command()\\n@click.argument(\\\"arg1\\\")\\n@click.argument(\\\"arg2\\\")\\ndef two_args(arg1, arg2):\\n    click.echo(f\\\"{arg1} {arg2}\\\")\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_existing_shell_behavior_with_list():\\n    runner = CliRunner()\\n    result = runner.invoke(hello, args=[])\\n    assert result.exit_code == 0\\n    assert result.output == \\\"hello\\\\n\\\"\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_existing_shell_behavior_with_string():\\n    runner = CliRunner()\\n    result = runner.invoke(hello, args=\\\"\\\")\\n    assert result.exit_code == 0\\n    assert result.output == \\\"hello\\\\n\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_parsing_mode_shell_with_quotes():\\n    runner = CliRunner()\\n    # In shell mode, 'quoted string' should be one arg\\n    result = runner.invoke(echo_val, args='\\\"quoted string\\\"', parsing_mode='shell')\\n    assert result.exit_code == 0\\n    assert result.output == \\\"quoted string\\\\n\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_parsing_mode_literal_with_spaces():\\n    runner = CliRunner()\\n    # In literal mode, 'a b' is treated as a single argument\\n    result = runner.invoke(echo_val, args='a b', parsing_mode='literal')\\n    assert result.exit_code == 0\\n    assert result.output == \\\"a b\\\\n\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_parsing_mode_literal_with_quotes():\\n    runner = CliRunner()\\n    # In literal mode, quotes are part of the string\\n    result = runner.invoke(echo_val, args='\\\"quoted string\\\"', parsing_mode='literal')\\n    assert result.exit_code == 0\\n    assert result.output == '\\\"quoted string\\\"\\\\n'\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_parsing_mode_literal_empty_string():\\n    runner = CliRunner()\\n    result = runner.invoke(echo_val, args='', parsing_mode='literal')\\n    assert result.exit_code == 0\\n    assert result.output == \\\"\\\\n\\\"\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_parsing_mode_shell_empty_string():\\n    runner = CliRunner()\\n    result = runner.invoke(echo_val, args='', parsing_mode='shell')\\n    # Shell parsing of empty string usually results in no args, \\n    # but echo_val requires 1 arg. Click should raise UsageError.\\n    assert result.exit_code != 0\\n\\n@rule(\\\"R1\\\", \\\"invalid\\\")\\ndef test_parsing_mode_shell_with_multiple_args():\\n    runner = CliRunner()\\n    # shell mode: 'a b' -> arg1='a', arg2='b'\\n    result = runner.invoke(two_args, args='a b', parsing_mode='shell')\\n    assert result.exit_code == 0\\n    assert result.output == \\\"a b\\\\n\\\"\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_parsing_mode_literal_with_multiple_args_fails():\\n    runner = CliRunner()\\n    # literal mode: 'a b' -> arg1='a b', arg2=missing\\n    result = runner.invoke(two_args, args='a b', parsing_mode='literal')\\n    assert result.exit_code != 0\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_parsing_mode_invalid_value_raises_error():\\n    runner = CliRunner()\\n    with pytest.raises(ValueError, match='invalid parsing_mode: must be one of shell, literal'):\\n        runner.invoke(hello, args=[], parsing_mode='invalid')\\n\\n@rule(\\\"R2\\\", \\\"invalid\\\")\\ndef test_parsing_mode_none_raises_error():\\n    runner = CliRunner()\\n    with pytest.raises(ValueError, match='invalid parsing_mode: must be one of shell, literal'):\\n        runner.invoke(hello, args=[], parsing_mode=None)\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_parsing_mode_invalid_with_other_params():\\n    runner = CliRunner()\\n    with pytest.raises(ValueError, match='invalid parsing_mode: must be one of shell, literal'):\\n        runner.invoke(hello, args=[], input=\\\"\\\", env={}, parsing_mode='wrong')\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T013840Z-generate-8ec925",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 4.359,
+  "seed": 0,
+  "started_at": "2026-11-25T01:41:23.079168+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 2449,
+  "tokens_out": 1303,
+  "try": 1
+}

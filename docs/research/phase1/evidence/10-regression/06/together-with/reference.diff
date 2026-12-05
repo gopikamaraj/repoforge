@@ -1,0 +1,92 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..47b098d 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1373,6 +1373,7 @@ class Command:
+ 
+         for param in iter_params_for_processing(param_order, self.get_params(ctx)):
+             _, args = param.handle_parse_result(ctx, opts, args)
++        self._check_together_with(ctx)
+ 
+         # We now have all parameters' values into `ctx.params`, but the data may contain
+         # the `UNSET` sentinel.
+@@ -1397,6 +1398,49 @@ class Command:
+         ctx._opt_prefixes.update(parser._opt_prefixes)
+         return args
+ 
++    def _check_together_with(self, ctx: Context) -> None:
++        params = self.get_params(ctx)
++        order = {id(p): i for i, p in enumerate(params)}
++        options = {p.name: p for p in params if isinstance(p, Option) and p.name}
++        groups: list[list[Option]] = []
++
++        for param in params:
++            if not isinstance(param, Option) or not param.together_with:
++                continue
++
++            group = [param]
++
++            for other_name in param.together_with:
++                other = options.get(other_name)
++
++                if other is None or other is param:
++                    raise TypeError(
++                        f"Option {param.name!r} of command {self.name!r} names {other_name!r} in"
++                        " together_with, which is not another option of that command."
++                    )
++
++                group.append(other)
++
++            groups.append(sorted(group, key=lambda p: order[id(p)]))
++
++        if ctx.resilient_parsing:
++            return
++
++        explicit = (ParameterSource.COMMANDLINE, ParameterSource.ENVIRONMENT,)
++        failures = []
++
++        for group in groups:
++            given = [p for p in group if ctx.get_parameter_source(p.name) in explicit]  # type: ignore[arg-type]
++            missing = [p for p in group if p not in given]
++
++            if given and missing:
++                key = tuple(sorted((order[id(given[0])], order[id(missing[0])])))
++                failures.append((key, group[0], given[0], missing[0]))
++
++        if failures:
++            _key, first, given, missing = min(failures, key=lambda item: item[0])
++            raise UsageError(_('Option {given} cannot be used without option {missing}.').format(given=" / ".join(f"'{o}'" for o in given.opts), missing=" / ".join(f"'{o}'" for o in missing.opts)), ctx=ctx)
++
+     def invoke(self, ctx: Context) -> t.Any:
+         """Given a context, this invokes the attached callback (if it exists)
+         in the right way.
+@@ -2999,6 +3043,7 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        together_with: cabc.Sequence[str] | str | None = None,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3009,6 +3054,12 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        if together_with is None:
++            together_with = ()
++        elif isinstance(together_with, str):
++            together_with = (together_with,)
++
++        self.together_with: tuple[str, ...] = tuple(together_with)
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+@@ -3217,6 +3268,8 @@ class Option(Parameter):
+             count=self.count,
+             hidden=self.hidden,
+         )
++        if self.together_with:
++            info_dict['together_with'] = list(self.together_with)
+         return info_dict
+ 
+     def get_default(

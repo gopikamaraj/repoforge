@@ -1,0 +1,168 @@
+[system]
+You choose inputs and exact expected results for ONE rule. Code renders the tests from <pattern>.
+
+Write one case for each kind in <required_kinds>. Each case has:
+- slots: a JSON value for EVERY slot of <pattern> (strings in JSON quotes, numbers, lists, objects, true, false, null). For a value JSON cannot express (a Python object), write {"py": "<one Python expression>"}.
+- expected: exactly one of
+  {"kind": "returns", "value": <the JSON value the expression returns>}
+  {"kind": "returns_bytes", "text": "<the returned bytes as text>"}
+  {"kind": "raises", "exception": "ValueError", "message_fragment": "<part of the message>"} (the fragment is required for the package's own exceptions and for TypeError/AttributeError, which the current code also raises for unknown names)
+  {"kind": "cli", "exit_code": 0, "output_fragment": "<part of the output>"} (cli patterns only)
+
+The expected result must follow from the rule text alone. 'boundary' is the edge of what the rule allows; 'invalid' is input the rule rejects, and it must fail because of the NEW behaviour; 'interaction' is a case where this rule and another rule in <rules> apply together. Different cases need different inputs. <example> shows the format for a different task.
+
+[user]
+<idea>
+{
+ "name": "get-completion-args",
+ "title": "Add utility to parse shell completion environment",
+ "behaviour": "click.shell_completion.get_completion_args_from_env(comp_words, comp_cword) parses the shell environment into arguments and the current incomplete word.",
+ "new_names": [
+  "click.shell_completion.get_completion_args_from_env"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/shell_completion.py::split_arg_string"
+ ],
+ "rule_sketch": [
+  "comp_words is parsed using split_arg_string to produce a list of strings.",
+  "The function returns a tuple containing the list slice from index 1 up to (but not including) comp_cword, and the word at index comp_cword (or an empty string if the index is out of bounds)."
+ ],
+ "estimated_changed_lines": 10,
+ "tags": {
+  "task_type": "feature",
+  "area": "shell-completion",
+  "rule_kind": "parsing",
+  "api_surface": "new-function",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.shell_completion.get_completion_args_from_env",
+  "kind": "function",
+  "signature": "def get_completion_args_from_env(comp_words: list[str], comp_cword: int) -> tuple[list[str], str]",
+  "summary": "Parses shell completion environment variables into a list of preceding arguments and the current incomplete word."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "parsing",
+  "given": "comp_words=['cmd', 'arg1', 'arg2'], comp_cword=2",
+  "when": "click.shell_completion.get_completion_args_from_env(comp_words, comp_cword)",
+  "then": "returns `(['arg1'], 'arg2')`"
+ },
+ {
+  "id": "R2",
+  "kind": "boundary",
+  "given": "comp_words=['cmd'], comp_cword=1",
+  "when": "click.shell_completion.get_completion_args_from_env(comp_words, comp_cword)",
+  "then": "returns `([], '')`"
+ }
+]
+</rules>
+
+<rule>
+{
+ "id": "R1",
+ "kind": "parsing",
+ "given": "comp_words=['cmd', 'arg1', 'arg2'], comp_cword=2",
+ "when": "click.shell_completion.get_completion_args_from_env(comp_words, comp_cword)",
+ "then": "returns `(['arg1'], 'arg2')`"
+}
+</rule>
+
+<pattern>
+{
+ "type": "call",
+ "setup": "",
+ "expr": "click.shell_completion.get_completion_args_from_env({comp_words}, {comp_cword})",
+ "command": null,
+ "args": null,
+ "input_slot": null,
+ "slots": [
+  {
+   "name": "comp_words",
+   "meaning": "the list of words from the shell environment"
+  },
+  {
+   "name": "comp_cword",
+   "meaning": "the index of the current word being completed"
+  }
+ ]
+}
+</pattern>
+
+<required_kinds>
+[
+ "normal",
+ "boundary",
+ "invalid",
+ "interaction"
+]
+</required_kinds>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.shell_completion`: BashComplete, CompletionItem, FishComplete, PowerShellComplete, ShellComplete, ZshComplete, add_completion_class, get_completion_class, shell_complete, split_arg_string.
+NOT importable from `click` top level: BashComplete (use click.shell_completion.BashComplete), CompletionItem (use click.shell_completion.CompletionItem), FishComplete (use click.shell_completion.FishComplete), PowerShellComplete (use click.shell_completion.PowerShellComplete), ShellComplete (use click.shell_completion.ShellComplete), ZshComplete (use click.shell_completion.ZshComplete), add_completion_class (use click.shell_completion.add_completion_class), get_completion_class (use click.shell_completion.get_completion_class), shell_complete (use click.shell_completion.shell_complete), split_arg_string (use click.shell_completion.split_arg_string).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<example>
+{
+ "cases": [
+  {
+   "kind": "normal",
+   "slots": {
+    "step": 5,
+    "value": "5"
+   },
+   "expected": {
+    "kind": "returns",
+    "value": 5
+   },
+   "why": "a value on the grid is accepted"
+  },
+  {
+   "kind": "invalid",
+   "slots": {
+    "step": 5,
+    "value": "7"
+   },
+   "expected": {
+    "kind": "raises",
+    "exception": "click.BadParameter",
+    "message_fragment": "not a multiple of 5"
+   },
+   "why": "a value off the grid is rejected"
+  },
+  {
+   "kind": "boundary",
+   "slots": {
+    "step": 5,
+    "value": "10"
+   },
+   "expected": {
+    "kind": "returns",
+    "value": 10
+   },
+   "why": "the upper bound is on the grid"
+  }
+ ]
+}
+</example>
+
+<error>
+Your previous answer was rejected by automatic checks. Fix exactly these problems and answer again:
+- cover every required kind for R1: missing ['boundary', 'interaction']
+</error>
+
+Answer with one JSON object that matches the response schema. Nothing else.

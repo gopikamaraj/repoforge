@@ -1,0 +1,1 @@
+Code chose the inputs in <inputs> (slot values for <pattern>) to test the edges of <rule>. For each input, in the same order, give the exact expected result that follows from the rule text alone, in the 'expected' format of <example>: returns (a JSON value), returns_bytes, raises (exception and message fragment) or cli (exit code and output fragment).

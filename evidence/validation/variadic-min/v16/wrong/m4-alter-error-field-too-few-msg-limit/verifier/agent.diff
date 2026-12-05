@@ -1,0 +1,29 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..fb1003a 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2697,6 +2697,8 @@ class Parameter(ABC):
+                         }
+                     )
+ 
++        if getattr(self, 'min_values', None) is not None and value is not None and len(value) < self.min_values:
++            raise BadParameter('needs at least {limit} values, got {count}.'.format(limit=len(value), count=len(value)), ctx=ctx, param=self)
+         return value
+ 
+     def resolve_envvar_value(self, ctx: Context) -> str | None:
+@@ -3715,6 +3717,7 @@ class Argument(Parameter):
+         param_decls: cabc.Sequence[str],
+         required: bool | None = None,
+         help: str | None = None,
++        min_values: int | None = None,
+         **attrs: t.Any,
+     ) -> None:
+         # Auto-detect the requirement status of the argument if not explicitly set.
+@@ -3731,6 +3734,7 @@ class Argument(Parameter):
+             raise TypeError("__init__() got an unexpected keyword argument 'multiple'.")
+ 
+         super().__init__(param_decls, required=required, help=help, **attrs)
++        self.min_values = min_values
+ 
+     @property
+     def human_readable_name(self) -> str:

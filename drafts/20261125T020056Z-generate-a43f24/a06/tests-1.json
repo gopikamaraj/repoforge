@@ -1,0 +1,66 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "public_api",
+    "required_cases"
+  ],
+  "attempt_id": "a06",
+  "backend": "ollama",
+  "chain": [
+    "ollama",
+    "gemini"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "3c019cef9772f17e80d3e8d45889d184de2ae642144aec3bf4e7c3f962714245",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "public_api": "508a67260426816e0fd4c797fd11085caf53bc1775526f49a9a2daae9f5eafcc",
+    "required_cases": "1f160893885a6ee6effefaab9d7896d282bd35879a6656def83d410b361e1844"
+  },
+  "meta": {
+    "chunks": 1572,
+    "done_reason": "stop",
+    "eval_duration_ns": 5049572000,
+    "first_token_s": 0.719,
+    "load_duration_ns": 5013000,
+    "max_gap_between_chunks_s": 0.719,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 5375357600
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 2,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "dbe80c37c8d5bd4111c3aa83a18f645618e48030b647cad2e200395a863a1bdf",
+  "raw_response": "{\n  \"test_source\": \"import pytest\\nimport click\\nimport io\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_invoke_with_standard_string_input():\\n    \\\"\\\"\\\"Ensure existing behavior for standard UTF-8 string input remains unchanged.\\\"\\\"\\\"\\n    @click.command()\\n    def hello(ctx):\\n        click.echo(ctx.obj['input'])\\n\\n    runner = CliRunner()\\n    result = runner.invoke(hello, input=\\\"hello world\\\", obj={'input': 'hello world'})\\n    # Note: The contract implies the command receives stdin. \\n    # We use a command that reads stdin to verify.\\n    \\n    @click.command()\\n    def echo_stdin():\\n        click.echo(click.get_text_stream('stdin').read())\\n\\n    result = runner.invoke(echo_stdin, input=\\\"standard string\\\")\\n    assert result.output == \\\"standard string\\\\n\\\"\\n    assert result.exit_code == 0\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_invoke_with_bytes_input_preserves_content():\\n    \\\"\\\"\\\"R1: Verify that passing bytes directly preserves the raw content regardless of charset.\\\"\\\"\\\"\\n    @click.command()\\n    def read_raw():\\n        # Read raw bytes from stdin\\n        import sys\\n        data = sys.stdin.buffer.read()\\n        # We echo back the hex to verify exact content\\n        click.echo(data.hex())\\n\\n    runner = CliRunner()\\n    # Use a non-UTF8 sequence in bytes\\n    raw_data = b'\\\\xff\\\\xfe\\\\xfd'\\n    result = runner.invoke(read_raw, input=raw_data)\\n    \\n    assert result.exit_code == 0\\n    assert result.output.strip() == raw_data.hex()\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_invoke_with_bytes_input_and_different_charset():\\n    \\\"\\\"\\\"R1: Verify that bytes are passed as-is even if the runner's charset is different.\\\"\\\"\\\"\\n    @click.command()\\n    def read_raw():\\n        import sys\\n        data = sys.stdin.buffer.read()\\n        click.echo(data.hex())\\n\\n    # Runner is set to latin-1, but we pass raw bytes\\n    runner = CliRunner(charset='latin-1')\\n    raw_data = b'\\\\x80\\\\x81\\\\x82'\\n    result = runner.invoke(read_raw, input=raw_data)\\n    \\n    assert result.exit_code == 0\\n    assert result.output.strip() == raw_data.hex()\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_invoke_with_empty_bytes():\\n    \\\"\\\"\\\"R1: Verify behavior with empty bytes input.\\\"\\\"\\\"\\n    @click.command()\\n    def read_raw():\\n        import sys\\n        data = sys.stdin.buffer.read()\\n        click.echo(data.hex())\\n\\n    runner = CliRunner()\\n    result = runner.invoke(read_raw, input=b'')\\n    \\n    assert result.exit_code == 0\\n    assert result.output.strip() == \\\"\\\"\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_invoke_with_large_bytes_input():\\n    \\\"\\\"\\\"R1: Verify behavior with a large byte sequence.\\\"\\\"\\\"\\n    @click.command()\\n    def read_raw():\\n        import sys\\n        data = sys.stdin.buffer.read()\\n        click.echo(data.hex())\\n\\n    runner = CliRunner()\\n    raw_data = b'\\\\x00' * 1000 + b'\\\\xff' * 1000\\n    result = runner.invoke(read_raw, input=raw_data)\\n    \\n    assert result.exit_code == 0\\n    assert result.output.strip() == raw_data.hex()\\n\\n@rule(\\\"R1\\\", \\\"invalid\\\")\\ndef test_invoke_with_bytes_containing_invalid_utf8_for_charset():\\n    \\\"\\\"\\\"R1: Verify that bytes containing invalid UTF-8 do not cause UnicodeEncodeError \\n    when the runner is configured for UTF-8, because bytes are passed directly.\\\"\\\"\\\"\\n    @click.command()\\n    def read_raw():\\n        import sys\\n        data = sys.stdin.buffer.read()\\n        # We want to see if we can read it. If it's invalid UTF-8, \\n        # we just echo the hex to prove it was received.\\n        click.echo(data.hex())\\n\\n    runner = CliRunner(charset='utf-8')\\n    # \\n    # 0xFF is invalid in UTF-8\\n    # \\n    raw_data = b'\\\\xff\\\\xfe\\\\xfd'\\n    result = runner.invoke(read_raw, input=raw_data)\\n    \\n    assert result.exit_code == 0\\n    assert result.output.strip() == raw_data.hex()\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_invoke_output_decoding_respects_charset():\\n    \\\"\\\"\\\"R1: Verify that while bytes are passed raw, the Result.output() still respects the charset.\\\"\\\"\\\"\\n    @click.command()\\n    def echo_input():\\n        import sys\\n        # Read bytes and write them back to stdout as text\\n        # This tests how the runner decodes the command's output\\n        data = sys.stdin.buffer.read()\\n        click.echo(data.decode('latin-1'))\\n\\n    # We use latin-1 so that \\u00ff is a valid character\\n    runner = CliRunner(charset='latin-1')\\n    raw_data = b'\\\\xff'\\n    result = runner.invoke(echo_input, input=raw_data)\\n    \\n    assert result.exit_code == 0\\n    # \\u00ff in latin-1 is 'ÿ'\\n    assert result.output == 'ÿ\\\\n'\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T020056Z-generate-a43f24",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 5.766,
+  "seed": 2,
+  "started_at": "2026-11-25T02:04:32.467219+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 2484,
+  "tokens_out": 1572,
+  "try": 1
+}

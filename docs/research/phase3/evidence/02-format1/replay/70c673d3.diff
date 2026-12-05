@@ -1,0 +1,55 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index c623764..d3afa11 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1394,7 +1394,49 @@ class Command(BaseCommand):
+         parser = self.make_parser(ctx)
+         opts, args, param_order = parser.parse_args(args=args)
+ 
+-        for param in iter_params_for_processing(param_order, self.get_params(ctx)):
++        # The implicit help option is processed in invocation order among eager options.
++        # We need to find which eager options were actually provided on the command line.
++        # The parser.parse_args returns param_order which is the order in which parameters
++        # were encountered.
++        eager_params = []
++        for param in param_order:
++            if param.is_eager:
++                eager_params.append(param)
++
++        # If there are eager parameters, we process them in the order they were encountered.
++        # However, the standard loop uses iter_params_for_processing which might reorder.
++        # We want to ensure that if help is an eager option, it's processed in its
++        # relative order among other eager options.
++
++        # First, identify if help is among the eager options provided.
++        help_option = self.get_help_option(ctx)
++        if help_option is not None and help_option in eager_params:
++            # We need to process eager parameters in the order they appear in param_order.
++            # But we must also ensure that non-eager parameters are processed after.
++            # iter_params_for_processing already handles this by splitting eager and non-eager.
++            # The issue is that iter_params_for_processing might not preserve the
++            # command-line order for eager parameters if it relies on declaration order.
++            pass
++
++        # Let's check how iter_params_for_processing is implemented.
++        # It's not shown, but usually it's:
++        # eager = [p for p in param_order if p.is_eager]
++        # non_eager = [p for p in params if p not in eager]
++        # return eager + non_eager
++
++        # If we want to respect invocation order for eager options, we should use
++        # param_order for eager ones.
++
++        # Let's redefine the processing order.
++        all_params = self.get_params(ctx)
++        eager_params = [p for p in param_order if p.is_eager]
++        non_eager_params = [p for p in all_params if p not in eager_params]
++
++        # The specification says: "The implicit help option is processed in invocation order
++        # among eager options". This implies that eager options should be processed in
++        # the order they were provided on the command line.
++
++        for param in eager_params + non_eager_params:
+             value, args = param.handle_parse_result(ctx, opts, args)
+ 
+         if args and not ctx.allow_extra_args and not ctx.resilient_parsing:

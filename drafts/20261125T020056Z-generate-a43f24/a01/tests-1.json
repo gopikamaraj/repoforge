@@ -1,0 +1,66 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "public_api",
+    "required_cases"
+  ],
+  "attempt_id": "a01",
+  "backend": "ollama",
+  "chain": [
+    "ollama",
+    "gemini"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "8cfc627ac5d15844542cb00d0dbd3b6d513c730d00ef9c904f1a9b0a6b91c326",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "public_api": "72c0ca39594027abf07df6be772d54a21afa982866a09cd86cee644e30ea6e2c",
+    "required_cases": "f48be05129610c022933f78b805a747bf1f89ca5b425bf0bb19c5178c8608a84"
+  },
+  "meta": {
+    "chunks": 1668,
+    "done_reason": "stop",
+    "eval_duration_ns": 4986761000,
+    "first_token_s": 0.766,
+    "load_duration_ns": 5872200,
+    "max_gap_between_chunks_s": 0.766,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 5344863800
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 2,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "943ff62c0fe914be7ab3080f4d56ed1e366d35d22fe1b29a721665c2ae241bac",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nfrom click.testing import CliRunner\\nimport click\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_strict_parsing_disabled_by_default():\\n    \\\"\\\"\\\"Ensure that the default behavior (strict_argument_parsing=False) does not change.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command()\\n    @click.argument(\\\"foo\\\")\\n    def cmd(foo):\\n        click.echo(f\\\"foo: {foo}\\\")\\n\\n    # Normal execution\\n    result = runner.invoke(cmd, [\\\"bar\\\"])\\n    assert result.exit_code == 0\\n    assert \\\"foo: bar\\\" in result.output\\n\\n    # Extra arguments should be ignored by default\\n    result = runner.invoke(cmd, [\\\"bar\\\", \\\"baz\\\"])\\n    assert result.exit_code == 0\\n    assert \\\"foo: bar\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_strict_parsing_with_correct_args():\\n    \\\"\\\"\\\"R1: Command with strict_argument_parsing=True and correct args should work.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command(strict_argument_parsing=True)\\n    @click.argument(\\\"foo\\\")\\n    def cmd(foo):\\n        click.echo(foo)\\n\\n    result = runner.invoke(cmd, [\\\"val\\\"])\\n    assert result.exit_code == 0\\n    assert \\\"val\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_strict_parsing_with_zero_args_command():\\n    \\\"\\\"\\\"R1: Command with no arguments and strict_argument_parsing=True.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command(strict_argument_parsing=True)\\n    def cmd():\\n        click.echo(\\\"ok\\\")\\n\\n    result = runner.invoke(cmd, [])\\n    assert result.exit_code == 0\\n    assert \\\"ok\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"invalid\\\")\\ndef test_strict_parsing_too_many_args_raises_usage_error():\\n    \\\"\\\"\\\"R1: Providing more positional arguments than defined results in UsageError with specific message.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command(strict_argument_parsing=True)\\n    @click.argument(\\\"foo\\\")\\n    def cmd(foo):\\n        click.echo(foo)\\n\\n    result = runner.invoke(cmd, [\\\"one\\\", \\\"two\\\"])\\n    assert result.exit_code != 0\\n    # click.UsageError is caught by CliRunner and message is in result.output\\n    assert \\\"Too many arguments provided\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_strict_parsing_missing_args_raises_missing_parameter():\\n    \\\"\\\"\\\"R2: Providing fewer arguments than required still triggers MissingParameter.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command(strict_argument_parsing=True)\\n    @click.argument(\\\"foo\\\")\\n    @click.argument(\\\"bar\\\")\\n    def cmd(foo, bar):\\n        click.echo(f\\\"{foo} {bar}\\\")\\n\\n    result = runner.invoke(cmd, [\\\"only_one\\\"])\\n    assert result.exit_code != 0\\n    # Standard click behavior for missing parameter\\n    assert \\\"Missing argument\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_strict_parsing_exact_args_works():\\n    \\\"\\\"\\\"R2: If argument count is exactly correct, command executes normally.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command(strict_argument_parsing=True)\\n    @click.argument(\\\"foo\\\")\\n    @click.argument(\\\"bar\\\")\\n    def cmd(foo, bar):\\n        click.echo(f\\\"{foo} {bar}\\\")\\n\\n    result = runner.invoke(cmd, [\\\"a\\\", \\\"b\\\"])\\n    assert result.exit_code == 0\\n    assert \\\"a b\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"invalid\\\")\\ndef test_strict_parsing_zero_args_required_but_none_provided():\\n    \\\"\\\"\\\"R2: Command with no arguments, strict=True, no args provided.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command(strict_argument_parsing=True)\\n    def cmd():\\n        click.echo(\\\"hi\\\")\\n\\n    result = runner.invoke(cmd, [])\\n    assert result.exit_code == 0\\n    assert \\\"hi\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_strict_parsing_with_options_and_extra_args():\\n    \\\"\\\"\\\"R1: Extra positional arguments are caught even if options are used.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command(strict_argument_parsing=True)\\n    @click.option(\\\"--flag\\\")\\n    @click.argument(\\\"foo\\\")\\n    def cmd(flag, foo):\\n        click.echo(f\\\"{flag} {foo}\\\")\\n\\n    # Correct usage\\n    result = runner.invoke(cmd, [\\\"--flag\\\", \\\"val\\\", \\\"foo_val\\\"])\\n    assert result.exit_code == 0\\n    assert \\\"val foo_val\\\" in result.output\\n\\n    # Too many args\\n    result = runner.invoke(cmd, [\\\"--flag\\\", \\\"val\\\", \\\"foo_val\\\", \\\"extra\\\"])\\n    assert result.exit_code != 0\\n    assert \\\"Too many arguments provided\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_strict_parsing_missing_optional_args_behavior():\\n    \\\"\\\"\\\"R2: Ensure strict parsing doesn't break standard missing parameter logic for multiple args.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command(strict_argument_parsing=True)\\n    @click.argument(\\\"foo\\\")\\n    @click.argument(\\\"bar\\\")\\n    def cmd(foo, bar):\\n        pass\\n\\n    # Missing both\\n    result = runner.invoke(cmd, [])\\n    assert result.exit_code != 0\\n    assert \\\"Missing argument\\\" in result.output\\n\\n    # Missing one\\n    result = runner.invoke(cmd, [\\\"only\\\"])\\n    assert result.exit_code != 0\\n    assert \\\"Missing argument\\\" in result.output\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T020056Z-generate-a43f24",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 5.735,
+  "seed": 2,
+  "started_at": "2026-11-25T02:01:02.093671+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 2730,
+  "tokens_out": 1668,
+  "try": 1
+}

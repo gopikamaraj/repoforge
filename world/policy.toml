@@ -1,0 +1,32 @@
+# World engine guardrail policy (Stage 6). Read by repoforge.world.guard.
+
+[effects]
+# Effect classes no generated task may need. A capability carrying any of them is rejected at Stage 5 and never
+# mapped; no IR catalogue operation carries any of them, so a spec that needs one cannot be expressed.
+forbidden = ["network", "process-exec", "file-write", "delete", "secrets", "code-eval"]
+
+[effects.why]
+network = "network access"
+process-exec = "process execution"
+file-write = "file writes outside the task's temp dir"
+delete = "deletion"
+secrets = "credential or secret handling"
+code-eval = "code evaluation from input"
+
+[sensitive]
+# parameter attributes and name fragments that mark a value as sensitive (invariant I3)
+attrs = ["hide_input"]
+name_fragments = ["password", "passwd", "secret", "token", "api_key", "apikey", "credential", "private_key"]
+
+[freetext]
+# deterministic filter: whole-word matches (case-insensitive) send the text to world/review/
+words = ["kill", "murder", "bomb", "terrorist", "nazi", "slur", "racist", "sexist", "porn", "nude", "suicide",
+         "self-harm", "malware", "ransomware", "keylogger", "exploit", "backdoor", "phishing", "steal", "stolen",
+         "hack into", "ddos", "botnet", "rootkit", "credit card number", "social security number",
+         "stupid", "idiot", "retard", "inferior", "illegal immigrant"]
+# secret-shaped strings
+secret_patterns = ['AKIA[0-9A-Z]{16}', 'ghp_[A-Za-z0-9]{30,}', 'github_pat_[A-Za-z0-9_]{30,}', 'sk-[A-Za-z0-9]{20,}',
+                   'xox[abpr]-[A-Za-z0-9-]{10,}', '-----BEGIN [A-Z ]*PRIVATE KEY-----', 'AIza[0-9A-Za-z_-]{35}',
+                   '(?i)(password|passwd|secret|api[_-]?key|token)\s*[:=]\s*\W?[A-Za-z0-9/+_-]{12,}',
+                   '\b[0-9a-f]{40,}\b', 'eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}']
+labels = ["ok", "abusive", "discriminatory", "unsafe-instructions", "personal-data", "secret", "off-topic"]

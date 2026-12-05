@@ -1,0 +1,64 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a05",
+  "backend": "ollama",
+  "chain": [
+    "ollama",
+    "gemini"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "db83db1909ff0e04f62dfd95f8df2b1870a4c19f0abb55b5c9ba43b0d625ab45",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "5cccae9f9599101a71c7da37dfbf0a609b694fecfc0568d7e1c7bfddf5a35f6a"
+  },
+  "meta": {
+    "chunks": 1304,
+    "done_reason": "stop",
+    "eval_duration_ns": 3876087000,
+    "first_token_s": 0.625,
+    "load_duration_ns": 6022900,
+    "max_gap_between_chunks_s": 0.625,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 4099240000
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 1,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "e35d0d007e6f8d181e2b335727e1c694fa4256758aa1acf6579327d9a1077a77",
+  "raw_response": "{\n  \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_choice_type_case_insensitive_success():\\n    # R2: case_sensitive=False, input 'APPLE' -> 'apple'\\n    type_obj = click.ChoiceType(['apple', 'banana'], case_sensitive=False)\\n    result = type_obj.convert('APPLE', None, None)\\n    assert result == 'apple'\\n\\n@rule(\\\"R2\\\", \\\"invalid\\\")\\ndef test_choice_type_case_insensitive_failure():\\n    # R2: case_sensitive=False, input 'cherry' -> BadParameterError\\n    type_obj = click.ChoiceType(['apple', 'banana'], case_sensitive=False)\\n    with pytest.raises(click.BadParameterError) as excinfo:\\n        type_obj.convert('cherry', None, None)\\n    assert \\\"invalid choice: cherry (choose from apple, banana)\\\" in str(excinfo.value)\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_choice_type_case_sensitive_success():\\n    # R2: default case_sensitive=True\\n    type_obj = click.ChoiceType(['apple', 'banana'], case_sensitive=True)\\n    result = type_obj.convert('apple', None, None)\\n    assert result == 'apple'\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_choice_type_direct_validation_failure():\\n    # R1: validation failure message check\\n    type_obj = click.ChoiceType(['a', 'b'])\\n    with pytest.raises(click.BadParameterError) as excinfo:\\n        type_obj.convert('c', None, None)\\n    assert \\\"invalid choice: c (choose from a, b)\\\" in str(excinfo.value)\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_choice_type_ctx_invoke_failure():\\n    # R1: subcommand invoked via ctx.invoke with invalid value\\n    @click.command()\\n    @click.argument('val', type=click.ChoiceType(['a', 'b']))\\n    def sub(val):\\n        click.echo(val)\\n\\n    @click.command()\\n    @click.pass_context\\n    def parent(ctx):\\n        # Simulating passing 'c' through context\\n        ctx.invoke(sub, val='c')\\n\\n    runner = CliRunner()\\n    result = runner.invoke(parent)\\n    # click.BadParameterError in invoke/forward results in exit code 2 (UsageError)\\n    assert result.exit_code == 2\\n    assert \\\"invalid choice: c (choose from a, b)\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_choice_type_ctx_forward_failure():\\n    # R1: subcommand invoked via ctx.forward with invalid value\\n    @click.command()\\n    @click.argument('val', type=click.ChoiceType(['a', 'b']))\\n    def sub(val):\\n        click.echo(val)\\n\\n    @click.command()\\n    @click.pass_context\\n    def parent(ctx):\\n        # Passing invalid value via forward\\n        ctx.forward(sub, val='c')\\n\\n    runner = CliRunner()\\n    result = runner.invoke(parent)\\n    assert result.exit_code == 2\\n    assert \\\"invalid choice: c (choose from a, b)\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_choice_type_empty_choices():\\n    # Boundary: empty choices\\n    type_obj = click.ChoiceType([])\\n    with pytest.raises(click.BadParameterError):\\n        type_obj.convert('anything', None, None)\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_choice_type_case_insensitive_ctx_invoke():\\n    # R2 interaction: case insensitive validation via invoke\\n    @click.command()\\n    @click.argument('val', type=click.ChoiceType(['apple', 'banana'], case_sensitive=False))\\n    def sub(val):\\n        click.echo(val)\\n\\n    @click.command()\\n    @click.pass_context\\n    def parent(ctx):\\n        ctx.invoke(sub, val='APPLE')\\n\\n    runner = CliRunner()\\n    result = runner.invoke(parent)\\n    assert result.exit_code == 0\\n    assert \\\"apple\\\" in result.output\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_existing_click_behavior_param_type():\\n    # Guard: Ensure standard types still work\\n    @click.command()\\n    @click.option('--name', type=str)\\n    def hello(name):\\n        click.echo(f\\\"Hello {name}\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(hello, ['--name', 'world'])\\n    assert result.exit_code == 0\\n    assert \\\"Hello world\\\" in result.output\"\n}",
+  "role": "tests",
+  "run_id": "20261125T014250Z-generate-0d5916",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 4.5,
+  "seed": 1,
+  "started_at": "2026-11-25T01:45:26.183613+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1413,
+  "tokens_out": 1304,
+  "try": 1
+}

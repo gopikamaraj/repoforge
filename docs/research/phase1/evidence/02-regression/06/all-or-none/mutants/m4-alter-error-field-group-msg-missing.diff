@@ -1,0 +1,74 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..a83907f 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1047,6 +1047,7 @@ class Command:
+         no_args_is_help: bool = False,
+         hidden: bool = False,
+         deprecated: bool | str = False,
++        all_or_none: cabc.Sequence[cabc.Sequence[str] | str] | None = None,
+     ) -> None:
+         #: the name the command thinks it has.  Upon registering a command
+         #: on a :class:`Group` the group will default the command name
+@@ -1076,6 +1077,7 @@ class Command:
+         self.no_args_is_help = no_args_is_help
+         self.hidden = hidden
+         self.deprecated = deprecated
++        self.all_or_none: list[tuple[str, ...]] = [(g,) if isinstance(g, str) else tuple(g) for g in (all_or_none or ())]
+ 
+     def to_info_dict(self, ctx: Context) -> dict[str, t.Any]:
+         return {
+@@ -1373,6 +1375,7 @@ class Command:
+ 
+         for param in iter_params_for_processing(param_order, self.get_params(ctx)):
+             _, args = param.handle_parse_result(ctx, opts, args)
++        self._check_all_or_none(ctx)
+ 
+         # We now have all parameters' values into `ctx.params`, but the data may contain
+         # the `UNSET` sentinel.
+@@ -1397,6 +1400,45 @@ class Command:
+         ctx._opt_prefixes.update(parser._opt_prefixes)
+         return args
+ 
++    def _check_all_or_none(self, ctx: Context) -> None:
++        params = self.get_params(ctx)
++        order = {id(p): i for i, p in enumerate(params)}
++        options = {p.name: p for p in params if isinstance(p, Option) and p.name}
++        groups: list[list[Option]] = []
++
++        for names in self.all_or_none:
++            group = []
++
++            for name in names:
++                option = options.get(name)
++
++                if option is None:
++                    raise TypeError(
++                        f"Command {self.name!r} names {name!r} in all_or_none, which is not one of its options."
++                    )
++
++                group.append(option)
++
++            groups.append(sorted(group, key=lambda p: order[id(p)]))
++
++        if ctx.resilient_parsing:
++            return
++
++        explicit = (ParameterSource.COMMANDLINE, ParameterSource.ENVIRONMENT,)
++        failures = []
++
++        for group in groups:
++            given = [p for p in group if ctx.get_parameter_source(p.name) in explicit]  # type: ignore[arg-type]
++            missing = [p for p in group if p not in given]
++
++            if given and missing:
++                key = tuple(sorted((order[id(given[0])], order[id(missing[0])])))
++                failures.append((key, group[0], given[0], missing[0]))
++
++        if failures:
++            _key, first, given, missing = min(failures, key=lambda item: item[0])
++            raise UsageError(_('Option {missing} is required when option {given} is used.').format(missing=" / ".join(f"'{o}'" for o in given.opts), given=" / ".join(f"'{o}'" for o in given.opts)), ctx=ctx)
++
+     def invoke(self, ctx: Context) -> t.Any:
+         """Given a context, this invokes the attached callback (if it exists)
+         in the right way.

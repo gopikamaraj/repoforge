@@ -1,0 +1,63 @@
+[system]
+You write plausible WRONG implementations of a feature contract, to prove that its tests catch real
+mistakes. You see the contract and a correct reference patch. Write exactly 3 wrong patches.
+
+Requirements:
+- Each wrong patch violates EXACTLY ONE named rule (breaks_rule) in a subtle, realistic way that a careless
+  engineer could make (an off-by-one, a wrong precedence, a missing case, a slightly different message).
+  Everything else must still behave like the reference.
+- The 3 patches should break different rules where the contract has more than one rule.
+- Each patch is a list of edits applied ON TOP OF the reference patch (same edit operations as an
+  implementer: replace_symbol, insert_after_symbol, replace_text, create_file).
+- The code must still import and run; do not break unrelated behaviour.
+
+[user]
+<contract>
+{
+ "title": "Add format_result helper in click.testing for test diagnostics",
+ "task_type": "feature",
+ "instruction": "# Add format_result helper in click.testing for test diagnostics\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the feature below in click's source code (`/app/src/click`).\n\n## Goal\n\nWhen testing Click commands using `CliRunner`, assertion failures on `result.exit_code` often leave developers without actionable feedback—especially when `catch_exceptions=True` captures an unhandled exception while `result.output` remains empty. `format_result(result)` formats the exit code, exception information, and captured output into a standardized diagnostic string that can be used directly as assertion messages or in test failure reports.\n\n```python\nfrom click.testing import CliRunner, format_result\n\nrunner = CliRunner()\nresult = runner.invoke(cli, [\"--flag\"])\nassert result.exit_code == 0, format_result(result)\n```\n\n## Public API\n\n```python\n# In click.testing\nfrom click.testing import Result\n\ndef format_result(result: Result) -> str:\n    \"\"\"Return a formatted diagnostic summary of an invoked Result.\"\"\"\n```\n\n## Rules\n\n- **R1.** `format_result(result)` returns a string formatted as `Exit code: {result.exit_code}\\nException: {exc_text}\\n{output_text}` where `{exc_text}` is `'None'` if `result.exception` is `None`, `f'{type(result.exception).__name__}: {result.exception}'` if `result.exception` is not `None` and `str(result.exception)` is non-empty, and `f'{type(result.exception).__name__}'` if `result.exception` is not `None` and `str(result.exception)` is empty; and `{output_text}` is `'Output: (no output)'` if `result.output` is empty (`\"\"`), or `f'Output:\\n{result.output}'` if `result.output` is non-empty.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "output-format",
+   "text": "`format_result(result)` returns a string formatted as `Exit code: {result.exit_code}\\nException: {exc_text}\\n{output_text}` where `{exc_text}` is `'None'` if `result.exception` is `None`, `f'{type(result.exception).__name__}: {result.exception}'` if `result.exception` is not `None` and `str(result.exception)` is non-empty, and `f'{type(result.exception).__name__}'` if `result.exception` is not `None` and `str(result.exception)` is empty; and `{output_text}` is `'Output: (no output)'` if `result.output` is empty (`\"\"`), or `f'Output:\\n{result.output}'` if `result.output` is non-empty."
+  }
+ ],
+ "api_sketch": "```python\n# In click.testing\nfrom click.testing import Result\n\ndef format_result(result: Result) -> str:\n    \"\"\"Return a formatted diagnostic summary of an invoked Result.\"\"\"\n```"
+}
+</contract>
+
+<reference_patch>
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..acbcd2d 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -314,6 +314,23 @@ class Result:
+         return f"<{type(self).__name__} {exc_str}>"
+ 
+ 
++def format_result(result: Result) -> str:
++    """Return a formatted diagnostic summary of an invoked Result."""
++    if result.exception is None:
++        exc_text = "None"
++    elif str(result.exception):
++        exc_text = f"{type(result.exception).__name__}: {result.exception}"
++    else:
++        exc_text = f"{type(result.exception).__name__}"
++
++    if result.output:
++        output_text = f"Output:\n{result.output}"
++    else:
++        output_text = "Output: (no output)"
++
++    return f"Exit code: {result.exit_code}\nException: {exc_text}\n{output_text}"
++
++
+ class CliRunner:
+     """The CLI runner provides functionality to invoke a Click command line
+     script for unittesting purposes in a isolated environment.  This only
+
+</reference_patch>
+
+Answer with one JSON object matching the response schema. No prose outside it.

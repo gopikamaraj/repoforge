@@ -1,0 +1,2960 @@
+........................................................................ [  2%]
+........................................................................ [  5%]
+.....................................................F.................. [  8%]
+................................x....................................... [ 11%]
+........................................................................ [ 14%]
+........................................................................ [ 17%]
+........................................................................ [ 20%]
+........................................................................ [ 23%]
+.......F.......................F........................................ [ 26%]
+........................................................................ [ 29%]
+........................................................................ [ 32%]
+........................................................................ [ 35%]
+........................................................................ [ 38%]
+........................................................................ [ 40%]
+............................................F........................... [ 43%]
+..................F..................................................... [ 46%]
+........................................................................ [ 49%]
+..................................F.F.F.F.F..........F....F........F.F.. [ 52%]
+.F..FFF..F..........................................F....F.............F [ 55%]
+....F................................................................... [ 58%]
+........................................................................ [ 61%]
+....................................sssssssssssssssssssss............... [ 64%]
+...ss................................................................... [ 67%]
+........................................................................ [ 70%]
+.....................FFF................................................ [ 73%]
+.......s................................................................ [ 76%]
+........................................................................ [ 79%]
+........................................................................ [ 81%]
+........................................................................ [ 84%]
+........................................................................ [ 87%]
+........................................................................ [ 90%]
+........................................................................ [ 93%]
+........................................................................ [ 96%]
+........................................................................ [ 99%]
+...........                                                              [100%]
+=================================== FAILURES ===================================
+_______________ test_flag_value_dual_options[True-args17-upper] ________________
+
+runner = <click.testing.CliRunner object at 0x7940989edf70>, default = True
+args = [], expected = 'upper'
+
+    @pytest.mark.parametrize(
+        ("default", "args", "expected"),
+        # These test cases are similar to the ones in
+        # tests/test_options.py::test_default_dual_option_callback, so keep them in sync.
+        (
+            # Each option is returning its own flag_value, whatever the default is.
+            (True, ["--upper"], "upper"),
+            (True, ["--lower"], "lower"),
+            (False, ["--upper"], "upper"),
+            (False, ["--lower"], "lower"),
+            (None, ["--upper"], "upper"),
+            (None, ["--lower"], "lower"),
+            (UNSET, ["--upper"], "upper"),
+            (UNSET, ["--lower"], "lower"),
+            # Check that the last option wins when both are specified.
+            (True, ["--upper", "--lower"], "lower"),
+            (True, ["--lower", "--upper"], "upper"),
+            # Check that the default is returned as-is when no option is specified.
+            ("upper", [], "upper"),
+            ("lower", [], "lower"),
+            ("uPPer", [], "uPPer"),
+            ("lOwEr", [], "lOwEr"),
+            (" ᕕ( ᐛ )ᕗ ", [], " ᕕ( ᐛ )ᕗ "),
+            (None, [], None),
+            # Default is normalized to None if it is UNSET.
+            (UNSET, [], None),
+            # Special case: if default=True and flag_value is set, the value returned is the
+            # flag_value, not the True Python value itself.
+            (True, [], "upper"),
+            # Non-string defaults are process as strings by the default Parameter's type.
+            (False, [], "False"),
+            (42, [], "42"),
+            (12.3, [], "12.3"),
+        ),
+    )
+    def test_flag_value_dual_options(runner, default, args, expected):
+        """Check how default is processed when options compete for the same variable name.
+    
+        .. hint::
+            Similar to ``test_options.py::test_default_dual_option_callback``.
+    
+            ``test_defaults.py::test_shared_param_prefers_first_default``
+            is a smoke-test complement that exercises both default placements.
+        """
+    
+        @click.command()
+        @click.option("--upper", "case", flag_value="upper", default=default)
+        @click.option("--lower", "case", flag_value="lower")
+        def cli(case):
+            click.echo(repr(case), nl=False)
+    
+        result = runner.invoke(cli, args)
+>       assert result.output == repr(expected)
+E       assert "'True'" == "'upper'"
+E         
+E         - 'upper'
+E         + 'True'
+
+tests/test_basic.py:407: AssertionError
+___________________ test_shared_param_prefers_first_default ____________________
+
+runner = <click.testing.CliRunner object at 0x7940982c6ea0>
+
+    def test_shared_param_prefers_first_default(runner):
+        """The first ``default=True`` wins when multiple ``flag_value`` options share
+        a parameter name, regardless of which positional option carries it.
+    
+        .. hint::
+            ``test_basic.py::test_flag_value_dual_options`` and
+            ``test_options.py::test_default_dual_option_callback`` are wider
+            parametrized sibling tests covering many more default-value types (``None``,
+            ``UNSET``, strings, numbers) but always place the default on the first
+            option. This test complements them by exercising both placements.
+        """
+    
+        @click.command
+        @click.option("--red", "color", flag_value="red")
+        @click.option("--green", "color", flag_value="green", default=True)
+        def prefers_green(color):
+            click.echo(color)
+    
+        @click.command
+        @click.option("--red", "color", flag_value="red", default=True)
+        @click.option("--green", "color", flag_value="green")
+        def prefers_red(color):
+            click.echo(color)
+    
+        result = runner.invoke(prefers_green, [])
+>       assert "green" in result.output
+E       AssertionError: assert 'green' in 'True\n'
+E        +  where 'True\n' = <Result okay>.output
+
+tests/test_defaults.py:160: AssertionError
+________ test_default_map_with_callable_flag_value[None-args0-_Marker] _________
+
+runner = <click.testing.CliRunner object at 0x7940982e61b0>, default_map = None
+args = [], expected = <class 'test_defaults._Marker'>
+
+    @pytest.mark.parametrize(
+        ("default_map", "args", "expected"),
+        [
+            # No default_map: auto-aligned default returns the class, not an instance.
+            (None, [], _Marker),
+            # CLI flag always returns the class.
+            (None, ["--opt"], _Marker),
+            # Static value in default_map overrides the auto-aligned flag_value.
+            ({"value": "from-map"}, [], "from-map"),
+            # Callable in default_map is still invoked, unlike the auto-aligned flag_value.
+            ({"value": lambda: "lazy-map"}, [], "lazy-map"),
+            # None in default_map overrides the flag_value.
+            ({"value": None}, [], None),
+            # CLI arg wins over default_map.
+            ({"value": "from-map"}, ["--opt"], _Marker),
+        ],
+    )
+    def test_default_map_with_callable_flag_value(runner, default_map, args, expected):
+        """``default_map`` entries should override the auto-aligned callable ``flag_value``,
+        and callable entries in ``default_map`` should still be invoked.
+        """
+    
+        @click.command()
+        @click.option("--opt", "value", flag_value=_Marker, type=UNPROCESSED, default=True)
+        def cli(value):
+            click.echo(repr(value), nl=False)
+    
+        kwargs = {}
+        if default_map is not None:
+            kwargs["default_map"] = default_map
+        result = runner.invoke(cli, args, **kwargs)
+        assert result.exit_code == 0
+>       assert result.output == repr(expected)
+E       assert 'True' == "<class 'test...lts._Marker'>"
+E         
+E         - <class 'test_defaults._Marker'>
+E         + True
+
+tests/test_defaults.py:496: AssertionError
+____________ test_flag_value_and_default[opt_params55-args55-False] ____________
+
+runner = <click.testing.CliRunner object at 0x7940980a6240>
+opt_params = {'default': True, 'flag_value': False, 'type': <class 'str'>}
+args = [], expected = 'False'
+
+    @pytest.mark.parametrize(
+        ("opt_params", "args", "expected"),
+        [
+            # The type passed to the option is responsible to converting the value, whether
+            # we pass the option flag or not.
+            ({"type": bool}, [], False),
+            ({"type": bool}, ["--foo"], True),
+            ({"type": click.BOOL}, [], False),
+            ({"type": click.BOOL}, ["--foo"], True),
+            ({"type": str}, [], None),
+            ({"type": str}, ["--foo"], "True"),
+            # Default value is given as-is to the --foo option when it is not passed,
+            # whatever the type. Now if --foo is passed, the value is always True, whatever
+            # the type. In both case the type of the option is responsible for the
+            # conversion of the value.
+            ({"type": bool, "default": True}, [], True),
+            ({"type": bool, "default": True}, ["--foo"], True),
+            ({"type": bool, "default": False}, [], False),
+            ({"type": bool, "default": False}, ["--foo"], True),
+            # ({"type": bool, "default": "foo"}, [], "foo"),
+            ({"type": bool, "default": "foo"}, ["--foo"], True),
+            ({"type": bool, "default": None}, [], None),
+            ({"type": bool, "default": None}, ["--foo"], True),
+            ({"type": click.BOOL, "default": True}, [], True),
+            ({"type": click.BOOL, "default": True}, ["--foo"], True),
+            ({"type": click.BOOL, "default": False}, [], False),
+            ({"type": click.BOOL, "default": False}, ["--foo"], True),
+            # ({"type": click.BOOL, "default": "foo"}, [], "foo"),
+            ({"type": click.BOOL, "default": "foo"}, ["--foo"], True),
+            ({"type": click.BOOL, "default": None}, [], None),
+            ({"type": click.BOOL, "default": None}, ["--foo"], True),
+            ({"type": str, "default": True}, [], "True"),
+            ({"type": str, "default": True}, ["--foo"], "True"),
+            ({"type": str, "default": False}, [], "False"),
+            ({"type": str, "default": False}, ["--foo"], "True"),
+            ({"type": str, "default": "foo"}, [], "foo"),
+            ({"type": str, "default": "foo"}, ["--foo"], "True"),
+            ({"type": str, "default": None}, [], None),
+            ({"type": str, "default": None}, ["--foo"], "True"),
+            # Flag value is given as-is to the --foo option when it is passed, then
+            # converted by the option type.
+            ({"type": bool, "flag_value": True}, [], False),
+            ({"type": bool, "flag_value": True}, ["--foo"], True),
+            ({"type": bool, "flag_value": False}, [], False),
+            ({"type": bool, "flag_value": False}, ["--foo"], False),
+            ({"type": bool, "flag_value": None}, [], False),
+            ({"type": bool, "flag_value": None}, ["--foo"], None),
+            ({"type": click.BOOL, "flag_value": True}, [], False),
+            ({"type": click.BOOL, "flag_value": True}, ["--foo"], True),
+            ({"type": click.BOOL, "flag_value": False}, [], False),
+            ({"type": click.BOOL, "flag_value": False}, ["--foo"], False),
+            ({"type": click.BOOL, "flag_value": None}, [], False),
+            ({"type": click.BOOL, "flag_value": None}, ["--foo"], None),
+            ({"type": str, "flag_value": True}, [], None),
+            ({"type": str, "flag_value": True}, ["--foo"], "True"),
+            ({"type": str, "flag_value": False}, [], None),
+            ({"type": str, "flag_value": False}, ["--foo"], "False"),
+            ({"type": str, "flag_value": "foo"}, [], None),
+            ({"type": str, "flag_value": "foo"}, ["--foo"], "foo"),
+            ({"type": str, "flag_value": None}, [], None),
+            ({"type": str, "flag_value": None}, ["--foo"], None),
+            # Not passing --foo returns the default value as-is, in its Python type, then
+            # converted by the option type. For boolean flags, default=True is a literal
+            # value, not a sentinel meaning "activate flag". So it is NOT substituted with
+            # flag_value.
+            ({"type": bool, "default": True, "flag_value": True}, [], True),
+            ({"type": bool, "default": True, "flag_value": False}, [], True),
+            ({"type": bool, "default": False, "flag_value": True}, [], False),
+            ({"type": bool, "default": False, "flag_value": False}, [], False),
+            ({"type": bool, "default": None, "flag_value": True}, [], None),
+            ({"type": bool, "default": None, "flag_value": False}, [], None),
+            ({"type": str, "default": True, "flag_value": True}, [], "True"),
+            ({"type": str, "default": True, "flag_value": False}, [], "False"),
+            ({"type": str, "default": False, "flag_value": True}, [], "False"),
+            ({"type": str, "default": False, "flag_value": False}, [], "False"),
+            ({"type": str, "default": "foo", "flag_value": True}, [], "foo"),
+            ({"type": str, "default": "foo", "flag_value": False}, [], "foo"),
+            ({"type": str, "default": "foo", "flag_value": "bar"}, [], "foo"),
+            ({"type": str, "default": "foo", "flag_value": None}, [], "foo"),
+            ({"type": str, "default": None, "flag_value": True}, [], None),
+            ({"type": str, "default": None, "flag_value": False}, [], None),
+            # Passing --foo returns the flag_value that was explicitly set by the user,
+            # with its Python type, but still converted by the option type.
+            ({"type": bool, "default": True, "flag_value": True}, ["--foo"], True),
+            ({"type": bool, "default": True, "flag_value": False}, ["--foo"], False),
+            ({"type": bool, "default": False, "flag_value": True}, ["--foo"], True),
+            ({"type": bool, "default": False, "flag_value": False}, ["--foo"], False),
+            ({"type": bool, "default": None, "flag_value": True}, ["--foo"], True),
+            ({"type": bool, "default": None, "flag_value": False}, ["--foo"], False),
+            ({"type": str, "default": True, "flag_value": True}, ["--foo"], "True"),
+            ({"type": str, "default": True, "flag_value": False}, ["--foo"], "False"),
+            ({"type": str, "default": False, "flag_value": True}, ["--foo"], "True"),
+            ({"type": str, "default": False, "flag_value": False}, ["--foo"], "False"),
+            ({"type": str, "default": "foo", "flag_value": True}, ["--foo"], "True"),
+            ({"type": str, "default": "foo", "flag_value": False}, ["--foo"], "False"),
+            ({"type": str, "default": "foo", "flag_value": "bar"}, ["--foo"], "bar"),
+            ({"type": str, "default": "foo", "flag_value": None}, ["--foo"], None),
+            ({"type": str, "default": None, "flag_value": True}, ["--foo"], "True"),
+            ({"type": str, "default": None, "flag_value": False}, ["--foo"], "False"),
+        ],
+    )
+    def test_flag_value_and_default(runner, opt_params, args, expected):
+        @click.command()
+        @click.option("--foo", is_flag=True, **opt_params)
+        def cmd(foo):
+            click.echo(repr(foo), nl=False)
+    
+        result = runner.invoke(cmd, args)
+>       assert result.output == repr(expected)
+E       assert "'True'" == "'False'"
+E         
+E         - 'False'
+E         + 'True'
+
+tests/test_options.py:1650: AssertionError
+______________ test_default_dual_option_callback[True-args17-js] _______________
+
+runner = <click.testing.CliRunner object at 0x7940980213d0>, default = True
+args = [], expected = 'js'
+
+    @pytest.mark.parametrize(
+        ("default", "args", "expected"),
+        # These test cases are similar to the ones in
+        # tests/test_basic.py::test_flag_value_dual_options, so keep them in sync.
+        (
+            # Each option is returning its own flag_value, whatever the default is.
+            (True, ["--js"], "js"),
+            (True, ["--xml"], "xml"),
+            (False, ["--js"], "js"),
+            (False, ["--xml"], "xml"),
+            (None, ["--js"], "js"),
+            (None, ["--xml"], "xml"),
+            (UNSET, ["--js"], "js"),
+            (UNSET, ["--xml"], "xml"),
+            # Check that the last option wins when both are specified.
+            (True, ["--js", "--xml"], "xml"),
+            (True, ["--xml", "--js"], "js"),
+            # Check that the default is returned as-is when no option is specified.
+            ("js", [], "js"),
+            ("xml", [], "xml"),
+            ("jS", [], "jS"),
+            ("xMl", [], "xMl"),
+            (" ᕕ( ᐛ )ᕗ ", [], " ᕕ( ᐛ )ᕗ "),
+            (None, [], None),
+            # Special case: UNSET is not provided as-is to the callback, but normalized to
+            # None.
+            (UNSET, [], None),
+            # Special case: if default=True and flag_value is set, the value returned is the
+            # flag_value, not the True Python value itself.
+            (True, [], "js"),
+            # Non-string defaults are process as strings by the default Parameter's type.
+            (False, [], "False"),
+            (42, [], "42"),
+            (12.3, [], "12.3"),
+        ),
+    )
+    def test_default_dual_option_callback(runner, default, args, expected):
+        """Check how default is processed by the callback when options compete for the same
+        variable name.
+    
+        .. hint::
+            Similar to ``test_basic.py::test_flag_value_dual_options``.
+    
+            ``test_defaults.py::test_shared_param_prefers_first_default``
+            is a smoke-test complement that exercises both default placements.
+        """
+    
+        def _my_func(ctx, param, value):
+            # Print the value received by the callback as-is, so we can check for it.
+            return f"Callback value: {value!r}"
+    
+        @click.command()
+        @click.option("--js", "fmt", flag_value="js", callback=_my_func, default=default)
+        @click.option("--xml", "fmt", flag_value="xml", callback=_my_func)
+        def main(fmt):
+            click.secho(fmt, nl=False)
+    
+        result = runner.invoke(main, args)
+>       assert result.output == f"Callback value: {expected!r}"
+E       assert "Callback value: 'True'" == "Callback value: 'js'"
+E         
+E         - Callback value: 'js'
+E         ?                  ^^
+E         + Callback value: 'True'
+E         ?                  ^^^^
+
+tests/test_options.py:1733: AssertionError
+_____ test_custom_type_flag_value_standalone_option[opt_params14-args14-1] _____
+
+runner = <click.testing.CliRunner object at 0x794097fe3cb0>
+opt_params = {'default': True, 'flag_value': '1'}, args = [], expected = '1'
+
+    @pytest.mark.parametrize(
+        ("opt_params", "args", "expected"),
+        [
+            # Check that the flag value is returned as-is when the option is passed, and
+            # not normalized to a boolean, even if it is explicitly declared as a flag.
+            ({"type": EngineType, "flag_value": None}, ["--pro"], None),
+            (
+                {"type": EngineType, "is_flag": True, "flag_value": None},
+                ["--pro"],
+                None,
+            ),
+            ({"type": EngineType, "flag_value": EngineType.OSS}, ["--pro"], EngineType.OSS),
+            (
+                {"type": EngineType, "is_flag": True, "flag_value": EngineType.OSS},
+                ["--pro"],
+                EngineType.OSS,
+            ),
+            (
+                {"type": EngineType, "is_flag": True, "default": EngineType.OSS},
+                ["--pro"],
+                EngineType.OSS,
+            ),
+            # The default value is returned as-is when the option is not passed, whatever
+            # the flag value.
+            ({"type": EngineType, "flag_value": None}, [], None),
+            ({"type": EngineType, "is_flag": True, "flag_value": None}, [], None),
+            ({"type": EngineType, "flag_value": EngineType.OSS}, [], None),
+            (
+                {"type": EngineType, "is_flag": True, "flag_value": EngineType.OSS},
+                [],
+                None,
+            ),
+            (
+                {"type": EngineType, "is_flag": True, "default": EngineType.OSS},
+                [],
+                EngineType.OSS,
+            ),
+            # The option has not enough parameters to be detected as flag-like, so it
+            # requires an argument.
+            (
+                {"type": EngineType, "default": EngineType.OSS},
+                ["--pro"],
+                re.compile(re.escape("Error: Option '--pro' requires an argument.\n")),
+            ),
+            ({"type": EngineType, "default": EngineType.OSS}, [], EngineType.OSS),
+            # If a flag value is set, it is returned instead of the default value.
+            (
+                {"type": EngineType, "flag_value": EngineType.OSS, "default": True},
+                ["--pro"],
+                EngineType.OSS,
+            ),
+            (
+                {"type": EngineType, "flag_value": EngineType.OSS, "default": True},
+                [],
+                EngineType.OSS,
+            ),
+            # Type is not specified. For string flag_value, STRING type is used and
+            # the default value is converted to string. For non-basic types (like
+            # enums), UNPROCESSED is used and values pass through unchanged.
+            ({"flag_value": "1", "default": True}, [], "1"),
+            ({"flag_value": "1", "default": 42}, [], "42"),
+            ({"flag_value": EngineType.OSS, "default": True}, [], EngineType.OSS),
+            ({"flag_value": EngineType.OSS, "default": 42}, [], 42),
+            # See: the result is the same if we force the type to be str.
+            ({"type": str, "flag_value": 1, "default": True}, [], "1"),
+            ({"type": str, "flag_value": 1, "default": 42}, [], "42"),
+            ({"type": str, "flag_value": "1", "default": True}, [], "1"),
+            ({"type": str, "flag_value": "1", "default": 42}, [], "42"),
+            (
+                {"type": str, "flag_value": EngineType.OSS, "default": True},
+                [],
+                "EngineType.OSS",
+            ),
+            ({"type": str, "flag_value": EngineType.OSS, "default": 42}, [], "42"),
+            # But having the flag value set to integer is automaticcally recognized by
+            # Click.
+            ({"flag_value": 1, "default": True}, [], 1),
+            ({"flag_value": 1, "default": 42}, [], 42),
+            ({"type": int, "flag_value": 1, "default": True}, [], 1),
+            ({"type": int, "flag_value": 1, "default": 42}, [], 42),
+            ({"type": int, "flag_value": "1", "default": True}, [], 1),
+            ({"type": int, "flag_value": "1", "default": 42}, [], 42),
+        ],
+    )
+    def test_custom_type_flag_value_standalone_option(runner, opt_params, args, expected):
+        """Test how the type and flag_value influence the returned value."""
+    
+        @click.command()
+        @click.option("--pro", **opt_params)
+        def scan(pro):
+            click.echo(repr(pro), nl=False)
+    
+        result = runner.invoke(scan, args)
+        if isinstance(expected, re.Pattern):
+            assert re.match(expected, result.output)
+        else:
+>           assert result.output == repr(expected)
+E           assert "'True'" == "'1'"
+E             
+E             - '1'
+E             + 'True'
+
+tests/test_options.py:2290: AssertionError
+_ test_custom_type_flag_value_standalone_option[opt_params16-args16-EngineType.OSS] _
+
+runner = <click.testing.CliRunner object at 0x794097fc1c70>
+opt_params = {'default': True, 'flag_value': <EngineType.OSS: 1>}, args = []
+expected = <EngineType.OSS: 1>
+
+    @pytest.mark.parametrize(
+        ("opt_params", "args", "expected"),
+        [
+            # Check that the flag value is returned as-is when the option is passed, and
+            # not normalized to a boolean, even if it is explicitly declared as a flag.
+            ({"type": EngineType, "flag_value": None}, ["--pro"], None),
+            (
+                {"type": EngineType, "is_flag": True, "flag_value": None},
+                ["--pro"],
+                None,
+            ),
+            ({"type": EngineType, "flag_value": EngineType.OSS}, ["--pro"], EngineType.OSS),
+            (
+                {"type": EngineType, "is_flag": True, "flag_value": EngineType.OSS},
+                ["--pro"],
+                EngineType.OSS,
+            ),
+            (
+                {"type": EngineType, "is_flag": True, "default": EngineType.OSS},
+                ["--pro"],
+                EngineType.OSS,
+            ),
+            # The default value is returned as-is when the option is not passed, whatever
+            # the flag value.
+            ({"type": EngineType, "flag_value": None}, [], None),
+            ({"type": EngineType, "is_flag": True, "flag_value": None}, [], None),
+            ({"type": EngineType, "flag_value": EngineType.OSS}, [], None),
+            (
+                {"type": EngineType, "is_flag": True, "flag_value": EngineType.OSS},
+                [],
+                None,
+            ),
+            (
+                {"type": EngineType, "is_flag": True, "default": EngineType.OSS},
+                [],
+                EngineType.OSS,
+            ),
+            # The option has not enough parameters to be detected as flag-like, so it
+            # requires an argument.
+            (
+                {"type": EngineType, "default": EngineType.OSS},
+                ["--pro"],
+                re.compile(re.escape("Error: Option '--pro' requires an argument.\n")),
+            ),
+            ({"type": EngineType, "default": EngineType.OSS}, [], EngineType.OSS),
+            # If a flag value is set, it is returned instead of the default value.
+            (
+                {"type": EngineType, "flag_value": EngineType.OSS, "default": True},
+                ["--pro"],
+                EngineType.OSS,
+            ),
+            (
+                {"type": EngineType, "flag_value": EngineType.OSS, "default": True},
+                [],
+                EngineType.OSS,
+            ),
+            # Type is not specified. For string flag_value, STRING type is used and
+            # the default value is converted to string. For non-basic types (like
+            # enums), UNPROCESSED is used and values pass through unchanged.
+            ({"flag_value": "1", "default": True}, [], "1"),
+            ({"flag_value": "1", "default": 42}, [], "42"),
+            ({"flag_value": EngineType.OSS, "default": True}, [], EngineType.OSS),
+            ({"flag_value": EngineType.OSS, "default": 42}, [], 42),
+            # See: the result is the same if we force the type to be str.
+            ({"type": str, "flag_value": 1, "default": True}, [], "1"),
+            ({"type": str, "flag_value": 1, "default": 42}, [], "42"),
+            ({"type": str, "flag_value": "1", "default": True}, [], "1"),
+            ({"type": str, "flag_value": "1", "default": 42}, [], "42"),
+            (
+                {"type": str, "flag_value": EngineType.OSS, "default": True},
+                [],
+                "EngineType.OSS",
+            ),
+            ({"type": str, "flag_value": EngineType.OSS, "default": 42}, [], "42"),
+            # But having the flag value set to integer is automaticcally recognized by
+            # Click.
+            ({"flag_value": 1, "default": True}, [], 1),
+            ({"flag_value": 1, "default": 42}, [], 42),
+            ({"type": int, "flag_value": 1, "default": True}, [], 1),
+            ({"type": int, "flag_value": 1, "default": 42}, [], 42),
+            ({"type": int, "flag_value": "1", "default": True}, [], 1),
+            ({"type": int, "flag_value": "1", "default": 42}, [], 42),
+        ],
+    )
+    def test_custom_type_flag_value_standalone_option(runner, opt_params, args, expected):
+        """Test how the type and flag_value influence the returned value."""
+    
+        @click.command()
+        @click.option("--pro", **opt_params)
+        def scan(pro):
+            click.echo(repr(pro), nl=False)
+    
+        result = runner.invoke(scan, args)
+        if isinstance(expected, re.Pattern):
+            assert re.match(expected, result.output)
+        else:
+>           assert result.output == repr(expected)
+E           AssertionError: assert 'True' == '<EngineType.OSS: 1>'
+E             
+E             - <EngineType.OSS: 1>
+E             + True
+
+tests/test_options.py:2290: AssertionError
+_____ test_custom_type_flag_value_standalone_option[opt_params18-args18-1] _____
+
+runner = <click.testing.CliRunner object at 0x794097fc1610>
+opt_params = {'default': True, 'flag_value': 1, 'type': <class 'str'>}
+args = [], expected = '1'
+
+    @pytest.mark.parametrize(
+        ("opt_params", "args", "expected"),
+        [
+            # Check that the flag value is returned as-is when the option is passed, and
+            # not normalized to a boolean, even if it is explicitly declared as a flag.
+            ({"type": EngineType, "flag_value": None}, ["--pro"], None),
+            (
+                {"type": EngineType, "is_flag": True, "flag_value": None},
+                ["--pro"],
+                None,
+            ),
+            ({"type": EngineType, "flag_value": EngineType.OSS}, ["--pro"], EngineType.OSS),
+            (
+                {"type": EngineType, "is_flag": True, "flag_value": EngineType.OSS},
+                ["--pro"],
+                EngineType.OSS,
+            ),
+            (
+                {"type": EngineType, "is_flag": True, "default": EngineType.OSS},
+                ["--pro"],
+                EngineType.OSS,
+            ),
+            # The default value is returned as-is when the option is not passed, whatever
+            # the flag value.
+            ({"type": EngineType, "flag_value": None}, [], None),
+            ({"type": EngineType, "is_flag": True, "flag_value": None}, [], None),
+            ({"type": EngineType, "flag_value": EngineType.OSS}, [], None),
+            (
+                {"type": EngineType, "is_flag": True, "flag_value": EngineType.OSS},
+                [],
+                None,
+            ),
+            (
+                {"type": EngineType, "is_flag": True, "default": EngineType.OSS},
+                [],
+                EngineType.OSS,
+            ),
+            # The option has not enough parameters to be detected as flag-like, so it
+            # requires an argument.
+            (
+                {"type": EngineType, "default": EngineType.OSS},
+                ["--pro"],
+                re.compile(re.escape("Error: Option '--pro' requires an argument.\n")),
+            ),
+            ({"type": EngineType, "default": EngineType.OSS}, [], EngineType.OSS),
+            # If a flag value is set, it is returned instead of the default value.
+            (
+                {"type": EngineType, "flag_value": EngineType.OSS, "default": True},
+                ["--pro"],
+                EngineType.OSS,
+            ),
+            (
+                {"type": EngineType, "flag_value": EngineType.OSS, "default": True},
+                [],
+                EngineType.OSS,
+            ),
+            # Type is not specified. For string flag_value, STRING type is used and
+            # the default value is converted to string. For non-basic types (like
+            # enums), UNPROCESSED is used and values pass through unchanged.
+            ({"flag_value": "1", "default": True}, [], "1"),
+            ({"flag_value": "1", "default": 42}, [], "42"),
+            ({"flag_value": EngineType.OSS, "default": True}, [], EngineType.OSS),
+            ({"flag_value": EngineType.OSS, "default": 42}, [], 42),
+            # See: the result is the same if we force the type to be str.
+            ({"type": str, "flag_value": 1, "default": True}, [], "1"),
+            ({"type": str, "flag_value": 1, "default": 42}, [], "42"),
+            ({"type": str, "flag_value": "1", "default": True}, [], "1"),
+            ({"type": str, "flag_value": "1", "default": 42}, [], "42"),
+            (
+                {"type": str, "flag_value": EngineType.OSS, "default": True},
+                [],
+                "EngineType.OSS",
+            ),
+            ({"type": str, "flag_value": EngineType.OSS, "default": 42}, [], "42"),
+            # But having the flag value set to integer is automaticcally recognized by
+            # Click.
+            ({"flag_value": 1, "default": True}, [], 1),
+            ({"flag_value": 1, "default": 42}, [], 42),
+            ({"type": int, "flag_value": 1, "default": True}, [], 1),
+            ({"type": int, "flag_value": 1, "default": 42}, [], 42),
+            ({"type": int, "flag_value": "1", "default": True}, [], 1),
+            ({"type": int, "flag_value": "1", "default": 42}, [], 42),
+        ],
+    )
+    def test_custom_type_flag_value_standalone_option(runner, opt_params, args, expected):
+        """Test how the type and flag_value influence the returned value."""
+    
+        @click.command()
+        @click.option("--pro", **opt_params)
+        def scan(pro):
+            click.echo(repr(pro), nl=False)
+    
+        result = runner.invoke(scan, args)
+        if isinstance(expected, re.Pattern):
+            assert re.match(expected, result.output)
+        else:
+>           assert result.output == repr(expected)
+E           assert "'True'" == "'1'"
+E             
+E             - '1'
+E             + 'True'
+
+tests/test_options.py:2290: AssertionError
+_____ test_custom_type_flag_value_standalone_option[opt_params20-args20-1] _____
+
+runner = <click.testing.CliRunner object at 0x794097fc3c50>
+opt_params = {'default': True, 'flag_value': '1', 'type': <class 'str'>}
+args = [], expected = '1'
+
+    @pytest.mark.parametrize(
+        ("opt_params", "args", "expected"),
+        [
+            # Check that the flag value is returned as-is when the option is passed, and
+            # not normalized to a boolean, even if it is explicitly declared as a flag.
+            ({"type": EngineType, "flag_value": None}, ["--pro"], None),
+            (
+                {"type": EngineType, "is_flag": True, "flag_value": None},
+                ["--pro"],
+                None,
+            ),
+            ({"type": EngineType, "flag_value": EngineType.OSS}, ["--pro"], EngineType.OSS),
+            (
+                {"type": EngineType, "is_flag": True, "flag_value": EngineType.OSS},
+                ["--pro"],
+                EngineType.OSS,
+            ),
+            (
+                {"type": EngineType, "is_flag": True, "default": EngineType.OSS},
+                ["--pro"],
+                EngineType.OSS,
+            ),
+            # The default value is returned as-is when the option is not passed, whatever
+            # the flag value.
+            ({"type": EngineType, "flag_value": None}, [], None),
+            ({"type": EngineType, "is_flag": True, "flag_value": None}, [], None),
+            ({"type": EngineType, "flag_value": EngineType.OSS}, [], None),
+            (
+                {"type": EngineType, "is_flag": True, "flag_value": EngineType.OSS},
+                [],
+                None,
+            ),
+            (
+                {"type": EngineType, "is_flag": True, "default": EngineType.OSS},
+                [],
+                EngineType.OSS,
+            ),
+            # The option has not enough parameters to be detected as flag-like, so it
+            # requires an argument.
+            (
+                {"type": EngineType, "default": EngineType.OSS},
+                ["--pro"],
+                re.compile(re.escape("Error: Option '--pro' requires an argument.\n")),
+            ),
+            ({"type": EngineType, "default": EngineType.OSS}, [], EngineType.OSS),
+            # If a flag value is set, it is returned instead of the default value.
+            (
+                {"type": EngineType, "flag_value": EngineType.OSS, "default": True},
+                ["--pro"],
+                EngineType.OSS,
+            ),
+            (
+                {"type": EngineType, "flag_value": EngineType.OSS, "default": True},
+                [],
+                EngineType.OSS,
+            ),
+            # Type is not specified. For string flag_value, STRING type is used and
+            # the default value is converted to string. For non-basic types (like
+            # enums), UNPROCESSED is used and values pass through unchanged.
+            ({"flag_value": "1", "default": True}, [], "1"),
+            ({"flag_value": "1", "default": 42}, [], "42"),
+            ({"flag_value": EngineType.OSS, "default": True}, [], EngineType.OSS),
+            ({"flag_value": EngineType.OSS, "default": 42}, [], 42),
+            # See: the result is the same if we force the type to be str.
+            ({"type": str, "flag_value": 1, "default": True}, [], "1"),
+            ({"type": str, "flag_value": 1, "default": 42}, [], "42"),
+            ({"type": str, "flag_value": "1", "default": True}, [], "1"),
+            ({"type": str, "flag_value": "1", "default": 42}, [], "42"),
+            (
+                {"type": str, "flag_value": EngineType.OSS, "default": True},
+                [],
+                "EngineType.OSS",
+            ),
+            ({"type": str, "flag_value": EngineType.OSS, "default": 42}, [], "42"),
+            # But having the flag value set to integer is automaticcally recognized by
+            # Click.
+            ({"flag_value": 1, "default": True}, [], 1),
+            ({"flag_value": 1, "default": 42}, [], 42),
+            ({"type": int, "flag_value": 1, "default": True}, [], 1),
+            ({"type": int, "flag_value": 1, "default": 42}, [], 42),
+            ({"type": int, "flag_value": "1", "default": True}, [], 1),
+            ({"type": int, "flag_value": "1", "default": 42}, [], 42),
+        ],
+    )
+    def test_custom_type_flag_value_standalone_option(runner, opt_params, args, expected):
+        """Test how the type and flag_value influence the returned value."""
+    
+        @click.command()
+        @click.option("--pro", **opt_params)
+        def scan(pro):
+            click.echo(repr(pro), nl=False)
+    
+        result = runner.invoke(scan, args)
+        if isinstance(expected, re.Pattern):
+            assert re.match(expected, result.output)
+        else:
+>           assert result.output == repr(expected)
+E           assert "'True'" == "'1'"
+E             
+E             - '1'
+E             + 'True'
+
+tests/test_options.py:2290: AssertionError
+_ test_custom_type_flag_value_standalone_option[opt_params22-args22-EngineType.OSS] _
+
+runner = <click.testing.CliRunner object at 0x794097fb1250>
+opt_params = {'default': True, 'flag_value': <EngineType.OSS: 1>, 'type': <class 'str'>}
+args = [], expected = 'EngineType.OSS'
+
+    @pytest.mark.parametrize(
+        ("opt_params", "args", "expected"),
+        [
+            # Check that the flag value is returned as-is when the option is passed, and
+            # not normalized to a boolean, even if it is explicitly declared as a flag.
+            ({"type": EngineType, "flag_value": None}, ["--pro"], None),
+            (
+                {"type": EngineType, "is_flag": True, "flag_value": None},
+                ["--pro"],
+                None,
+            ),
+            ({"type": EngineType, "flag_value": EngineType.OSS}, ["--pro"], EngineType.OSS),
+            (
+                {"type": EngineType, "is_flag": True, "flag_value": EngineType.OSS},
+                ["--pro"],
+                EngineType.OSS,
+            ),
+            (
+                {"type": EngineType, "is_flag": True, "default": EngineType.OSS},
+                ["--pro"],
+                EngineType.OSS,
+            ),
+            # The default value is returned as-is when the option is not passed, whatever
+            # the flag value.
+            ({"type": EngineType, "flag_value": None}, [], None),
+            ({"type": EngineType, "is_flag": True, "flag_value": None}, [], None),
+            ({"type": EngineType, "flag_value": EngineType.OSS}, [], None),
+            (
+                {"type": EngineType, "is_flag": True, "flag_value": EngineType.OSS},
+                [],
+                None,
+            ),
+            (
+                {"type": EngineType, "is_flag": True, "default": EngineType.OSS},
+                [],
+                EngineType.OSS,
+            ),
+            # The option has not enough parameters to be detected as flag-like, so it
+            # requires an argument.
+            (
+                {"type": EngineType, "default": EngineType.OSS},
+                ["--pro"],
+                re.compile(re.escape("Error: Option '--pro' requires an argument.\n")),
+            ),
+            ({"type": EngineType, "default": EngineType.OSS}, [], EngineType.OSS),
+            # If a flag value is set, it is returned instead of the default value.
+            (
+                {"type": EngineType, "flag_value": EngineType.OSS, "default": True},
+                ["--pro"],
+                EngineType.OSS,
+            ),
+            (
+                {"type": EngineType, "flag_value": EngineType.OSS, "default": True},
+                [],
+                EngineType.OSS,
+            ),
+            # Type is not specified. For string flag_value, STRING type is used and
+            # the default value is converted to string. For non-basic types (like
+            # enums), UNPROCESSED is used and values pass through unchanged.
+            ({"flag_value": "1", "default": True}, [], "1"),
+            ({"flag_value": "1", "default": 42}, [], "42"),
+            ({"flag_value": EngineType.OSS, "default": True}, [], EngineType.OSS),
+            ({"flag_value": EngineType.OSS, "default": 42}, [], 42),
+            # See: the result is the same if we force the type to be str.
+            ({"type": str, "flag_value": 1, "default": True}, [], "1"),
+            ({"type": str, "flag_value": 1, "default": 42}, [], "42"),
+            ({"type": str, "flag_value": "1", "default": True}, [], "1"),
+            ({"type": str, "flag_value": "1", "default": 42}, [], "42"),
+            (
+                {"type": str, "flag_value": EngineType.OSS, "default": True},
+                [],
+                "EngineType.OSS",
+            ),
+            ({"type": str, "flag_value": EngineType.OSS, "default": 42}, [], "42"),
+            # But having the flag value set to integer is automaticcally recognized by
+            # Click.
+            ({"flag_value": 1, "default": True}, [], 1),
+            ({"flag_value": 1, "default": 42}, [], 42),
+            ({"type": int, "flag_value": 1, "default": True}, [], 1),
+            ({"type": int, "flag_value": 1, "default": 42}, [], 42),
+            ({"type": int, "flag_value": "1", "default": True}, [], 1),
+            ({"type": int, "flag_value": "1", "default": 42}, [], 42),
+        ],
+    )
+    def test_custom_type_flag_value_standalone_option(runner, opt_params, args, expected):
+        """Test how the type and flag_value influence the returned value."""
+    
+        @click.command()
+        @click.option("--pro", **opt_params)
+        def scan(pro):
+            click.echo(repr(pro), nl=False)
+    
+        result = runner.invoke(scan, args)
+        if isinstance(expected, re.Pattern):
+            assert re.match(expected, result.output)
+        else:
+>           assert result.output == repr(expected)
+E           assert "'True'" == "'EngineType.OSS'"
+E             
+E             - 'EngineType.OSS'
+E             + 'True'
+
+tests/test_options.py:2290: AssertionError
+_ test_custom_type_flag_value_dual_options[opt1_params3-opt2_params3-args3-Class1] _
+
+runner = <click.testing.CliRunner object at 0x794097fb3ce0>
+opt1_params = {'default': True, 'flag_value': <class 'test_options.Class1'>}
+opt2_params = {'flag_value': <class 'test_options.Class2'>}, args = []
+expected = <class 'test_options.Class1'>
+
+    @pytest.mark.parametrize(
+        ("opt1_params", "opt2_params", "args", "expected"),
+        [
+            # Dual options sharing the same variable name, are not competitive, and the
+            # flag value is returned as-is. Especially when the type is force to be
+            # unprocessed.
+            (
+                {"flag_value": EngineType.OSS, "type": UNPROCESSED},
+                {"flag_value": EngineType.PRO, "type": UNPROCESSED},
+                [],
+                None,
+            ),
+            (
+                {"flag_value": EngineType.OSS, "type": UNPROCESSED},
+                {"flag_value": EngineType.PRO, "type": UNPROCESSED},
+                ["--opt1"],
+                EngineType.OSS,
+            ),
+            (
+                {"flag_value": EngineType.OSS, "type": UNPROCESSED},
+                {"flag_value": EngineType.PRO, "type": UNPROCESSED},
+                ["--opt2"],
+                EngineType.PRO,
+            ),
+            # Exotic flag values like classes are passed through unchanged when no explicit
+            # type is given (UNPROCESSED is auto-detected).
+            (
+                {"flag_value": Class1, "default": True},
+                {"flag_value": Class2},
+                [],
+                Class1,
+            ),
+            (
+                {"flag_value": Class1, "default": True},
+                {"flag_value": Class2},
+                ["--opt1"],
+                Class1,
+            ),
+            (
+                {"flag_value": Class1, "default": True},
+                {"flag_value": Class2},
+                ["--opt2"],
+                Class2,
+            ),
+            # String and None defaults pass through unchanged.
+            ({"flag_value": Class1, "default": "True"}, {"flag_value": Class2}, [], "True"),
+            ({"flag_value": Class1, "default": None}, {"flag_value": Class2}, [], None),
+            # An explicit ``type=UNPROCESSED`` gives the same result.
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": True},
+                {"flag_value": Class2, "type": UNPROCESSED},
+                [],
+                Class1,
+            ),
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": True},
+                {"flag_value": Class2, "type": UNPROCESSED},
+                ["--opt1"],
+                Class1,
+            ),
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": True},
+                {"flag_value": Class2, "type": UNPROCESSED},
+                ["--opt2"],
+                Class2,
+            ),
+            # Setting the default to a class, an instance of the class is returned instead
+            # of the class itself, because the default is allowed to be callable (and
+            # consumed). And this happens whatever the type is.
+            (
+                {"flag_value": Class1, "default": Class1},
+                {"flag_value": Class2},
+                [],
+                re.compile(r"<test_options.Class1 object at 0x[0-9A-Fa-f]+>"),
+            ),
+            (
+                {"flag_value": Class1, "default": Class2},
+                {"flag_value": Class2},
+                [],
+                re.compile(r"<test_options.Class2 object at 0x[0-9A-Fa-f]+>"),
+            ),
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": Class1},
+                {"flag_value": Class2, "type": UNPROCESSED},
+                [],
+                re.compile(r"<test_options.Class1 object at 0x[0-9A-Fa-f]+>"),
+            ),
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": Class2},
+                {"flag_value": Class2, "type": UNPROCESSED},
+                [],
+                re.compile(r"<test_options.Class2 object at 0x[0-9A-Fa-f]+>"),
+            ),
+            # Having the flag value set to integer is automaticcally recognized by Click.
+            (
+                {"flag_value": 1, "default": True},
+                {"flag_value": "1"},
+                [],
+                1,
+            ),
+            (
+                {"flag_value": 1, "type": int, "default": True},
+                {"flag_value": "1", "type": int},
+                [],
+                1,
+            ),
+        ],
+    )
+    def test_custom_type_flag_value_dual_options(
+        runner, opt1_params, opt2_params, args, expected
+    ):
+        """Test how flag values are processed with dual options competing for the same
+        variable name.
+        """
+    
+        @click.command()
+        @click.option("--opt1", "dual_option", **opt1_params)
+        @click.option("--opt2", "dual_option", **opt2_params)
+        def cli(dual_option):
+            click.echo(repr(dual_option), nl=False)
+    
+        result = runner.invoke(cli, args)
+        if isinstance(expected, re.Pattern):
+            assert re.match(expected, result.output)
+        else:
+>           assert result.output == repr(expected)
+E           assert 'True' == "<class 'test...ions.Class1'>"
+E             
+E             - <class 'test_options.Class1'>
+E             + True
+
+tests/test_options.py:2418: AssertionError
+_ test_custom_type_flag_value_dual_options[opt1_params8-opt2_params8-args8-Class1] _
+
+runner = <click.testing.CliRunner object at 0x794097f811c0>
+opt1_params = {'default': True, 'flag_value': <class 'test_options.Class1'>, 'type': UNPROCESSED}
+opt2_params = {'flag_value': <class 'test_options.Class2'>, 'type': UNPROCESSED}
+args = [], expected = <class 'test_options.Class1'>
+
+    @pytest.mark.parametrize(
+        ("opt1_params", "opt2_params", "args", "expected"),
+        [
+            # Dual options sharing the same variable name, are not competitive, and the
+            # flag value is returned as-is. Especially when the type is force to be
+            # unprocessed.
+            (
+                {"flag_value": EngineType.OSS, "type": UNPROCESSED},
+                {"flag_value": EngineType.PRO, "type": UNPROCESSED},
+                [],
+                None,
+            ),
+            (
+                {"flag_value": EngineType.OSS, "type": UNPROCESSED},
+                {"flag_value": EngineType.PRO, "type": UNPROCESSED},
+                ["--opt1"],
+                EngineType.OSS,
+            ),
+            (
+                {"flag_value": EngineType.OSS, "type": UNPROCESSED},
+                {"flag_value": EngineType.PRO, "type": UNPROCESSED},
+                ["--opt2"],
+                EngineType.PRO,
+            ),
+            # Exotic flag values like classes are passed through unchanged when no explicit
+            # type is given (UNPROCESSED is auto-detected).
+            (
+                {"flag_value": Class1, "default": True},
+                {"flag_value": Class2},
+                [],
+                Class1,
+            ),
+            (
+                {"flag_value": Class1, "default": True},
+                {"flag_value": Class2},
+                ["--opt1"],
+                Class1,
+            ),
+            (
+                {"flag_value": Class1, "default": True},
+                {"flag_value": Class2},
+                ["--opt2"],
+                Class2,
+            ),
+            # String and None defaults pass through unchanged.
+            ({"flag_value": Class1, "default": "True"}, {"flag_value": Class2}, [], "True"),
+            ({"flag_value": Class1, "default": None}, {"flag_value": Class2}, [], None),
+            # An explicit ``type=UNPROCESSED`` gives the same result.
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": True},
+                {"flag_value": Class2, "type": UNPROCESSED},
+                [],
+                Class1,
+            ),
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": True},
+                {"flag_value": Class2, "type": UNPROCESSED},
+                ["--opt1"],
+                Class1,
+            ),
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": True},
+                {"flag_value": Class2, "type": UNPROCESSED},
+                ["--opt2"],
+                Class2,
+            ),
+            # Setting the default to a class, an instance of the class is returned instead
+            # of the class itself, because the default is allowed to be callable (and
+            # consumed). And this happens whatever the type is.
+            (
+                {"flag_value": Class1, "default": Class1},
+                {"flag_value": Class2},
+                [],
+                re.compile(r"<test_options.Class1 object at 0x[0-9A-Fa-f]+>"),
+            ),
+            (
+                {"flag_value": Class1, "default": Class2},
+                {"flag_value": Class2},
+                [],
+                re.compile(r"<test_options.Class2 object at 0x[0-9A-Fa-f]+>"),
+            ),
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": Class1},
+                {"flag_value": Class2, "type": UNPROCESSED},
+                [],
+                re.compile(r"<test_options.Class1 object at 0x[0-9A-Fa-f]+>"),
+            ),
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": Class2},
+                {"flag_value": Class2, "type": UNPROCESSED},
+                [],
+                re.compile(r"<test_options.Class2 object at 0x[0-9A-Fa-f]+>"),
+            ),
+            # Having the flag value set to integer is automaticcally recognized by Click.
+            (
+                {"flag_value": 1, "default": True},
+                {"flag_value": "1"},
+                [],
+                1,
+            ),
+            (
+                {"flag_value": 1, "type": int, "default": True},
+                {"flag_value": "1", "type": int},
+                [],
+                1,
+            ),
+        ],
+    )
+    def test_custom_type_flag_value_dual_options(
+        runner, opt1_params, opt2_params, args, expected
+    ):
+        """Test how flag values are processed with dual options competing for the same
+        variable name.
+        """
+    
+        @click.command()
+        @click.option("--opt1", "dual_option", **opt1_params)
+        @click.option("--opt2", "dual_option", **opt2_params)
+        def cli(dual_option):
+            click.echo(repr(dual_option), nl=False)
+    
+        result = runner.invoke(cli, args)
+        if isinstance(expected, re.Pattern):
+            assert re.match(expected, result.output)
+        else:
+>           assert result.output == repr(expected)
+E           assert 'True' == "<class 'test...ions.Class1'>"
+E             
+E             - <class 'test_options.Class1'>
+E             + True
+
+tests/test_options.py:2418: AssertionError
+_____ test_callable_flag_value_not_instantiated[opt_params0-args0-Class1] ______
+
+runner = <click.testing.CliRunner object at 0x79409dc4a7b0>
+opt_params = {'default': True, 'flag_value': <class 'test_options.Class1'>, 'type': UNPROCESSED}
+args = [], expected = <class 'test_options.Class1'>
+
+    @pytest.mark.parametrize(
+        ("opt_params", "args", "expected"),
+        [
+            # Class flag_value with default=True and UNPROCESSED: the class itself is
+            # returned, NOT an instance.
+            ({"flag_value": Class1, "type": UNPROCESSED, "default": True}, [], Class1),
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": True},
+                ["--opt"],
+                Class1,
+            ),
+            # Without explicit UNPROCESSED, the class still passes through unchanged
+            # because UNPROCESSED is auto-detected for non-basic flag_value types.
+            ({"flag_value": Class1, "default": True}, [], Class1),
+            (
+                {"flag_value": Class1, "default": True},
+                ["--opt"],
+                Class1,
+            ),
+            # Explicit default=Class1 (not via default=True alignment): callable IS invoked,
+            # because the user explicitly set a callable as the default.
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": Class1},
+                [],
+                re.compile(r"<test_options.Class1 object at 0x[0-9A-Fa-f]+>"),
+            ),
+            # Explicit default=Class2, different from flag_value=Class1.
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": Class2},
+                [],
+                re.compile(r"<test_options.Class2 object at 0x[0-9A-Fa-f]+>"),
+            ),
+            # Non-callable flag_value with default=True: resolves to flag_value as usual.
+            ({"flag_value": "upper", "default": True}, [], "upper"),
+            ({"flag_value": "upper", "default": True}, ["--opt"], "upper"),
+        ],
+    )
+    def test_callable_flag_value_not_instantiated(runner, opt_params, args, expected):
+        """A callable ``flag_value`` like a class, with ``default=True`` should not be
+        invoked when resolving the default.
+        """
+    
+        @click.command()
+        @click.option("--opt", "value", **opt_params)
+        def cli(value):
+            click.echo(repr(value), nl=False)
+    
+        result = runner.invoke(cli, args)
+        assert result.exit_code == 0
+        if isinstance(expected, re.Pattern):
+            assert re.match(expected, result.output)
+        else:
+>           assert result.output == repr(expected)
+E           assert 'True' == "<class 'test...ions.Class1'>"
+E             
+E             - <class 'test_options.Class1'>
+E             + True
+
+tests/test_options.py:2473: AssertionError
+_____ test_callable_flag_value_not_instantiated[opt_params2-args2-Class1] ______
+
+runner = <click.testing.CliRunner object at 0x794097fb3260>
+opt_params = {'default': True, 'flag_value': <class 'test_options.Class1'>}
+args = [], expected = <class 'test_options.Class1'>
+
+    @pytest.mark.parametrize(
+        ("opt_params", "args", "expected"),
+        [
+            # Class flag_value with default=True and UNPROCESSED: the class itself is
+            # returned, NOT an instance.
+            ({"flag_value": Class1, "type": UNPROCESSED, "default": True}, [], Class1),
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": True},
+                ["--opt"],
+                Class1,
+            ),
+            # Without explicit UNPROCESSED, the class still passes through unchanged
+            # because UNPROCESSED is auto-detected for non-basic flag_value types.
+            ({"flag_value": Class1, "default": True}, [], Class1),
+            (
+                {"flag_value": Class1, "default": True},
+                ["--opt"],
+                Class1,
+            ),
+            # Explicit default=Class1 (not via default=True alignment): callable IS invoked,
+            # because the user explicitly set a callable as the default.
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": Class1},
+                [],
+                re.compile(r"<test_options.Class1 object at 0x[0-9A-Fa-f]+>"),
+            ),
+            # Explicit default=Class2, different from flag_value=Class1.
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": Class2},
+                [],
+                re.compile(r"<test_options.Class2 object at 0x[0-9A-Fa-f]+>"),
+            ),
+            # Non-callable flag_value with default=True: resolves to flag_value as usual.
+            ({"flag_value": "upper", "default": True}, [], "upper"),
+            ({"flag_value": "upper", "default": True}, ["--opt"], "upper"),
+        ],
+    )
+    def test_callable_flag_value_not_instantiated(runner, opt_params, args, expected):
+        """A callable ``flag_value`` like a class, with ``default=True`` should not be
+        invoked when resolving the default.
+        """
+    
+        @click.command()
+        @click.option("--opt", "value", **opt_params)
+        def cli(value):
+            click.echo(repr(value), nl=False)
+    
+        result = runner.invoke(cli, args)
+        assert result.exit_code == 0
+        if isinstance(expected, re.Pattern):
+            assert re.match(expected, result.output)
+        else:
+>           assert result.output == repr(expected)
+E           assert 'True' == "<class 'test...ions.Class1'>"
+E             
+E             - <class 'test_options.Class1'>
+E             + True
+
+tests/test_options.py:2473: AssertionError
+______ test_callable_flag_value_not_instantiated[opt_params6-args6-upper] ______
+
+runner = <click.testing.CliRunner object at 0x794097a71250>
+opt_params = {'default': True, 'flag_value': 'upper'}, args = []
+expected = 'upper'
+
+    @pytest.mark.parametrize(
+        ("opt_params", "args", "expected"),
+        [
+            # Class flag_value with default=True and UNPROCESSED: the class itself is
+            # returned, NOT an instance.
+            ({"flag_value": Class1, "type": UNPROCESSED, "default": True}, [], Class1),
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": True},
+                ["--opt"],
+                Class1,
+            ),
+            # Without explicit UNPROCESSED, the class still passes through unchanged
+            # because UNPROCESSED is auto-detected for non-basic flag_value types.
+            ({"flag_value": Class1, "default": True}, [], Class1),
+            (
+                {"flag_value": Class1, "default": True},
+                ["--opt"],
+                Class1,
+            ),
+            # Explicit default=Class1 (not via default=True alignment): callable IS invoked,
+            # because the user explicitly set a callable as the default.
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": Class1},
+                [],
+                re.compile(r"<test_options.Class1 object at 0x[0-9A-Fa-f]+>"),
+            ),
+            # Explicit default=Class2, different from flag_value=Class1.
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": Class2},
+                [],
+                re.compile(r"<test_options.Class2 object at 0x[0-9A-Fa-f]+>"),
+            ),
+            # Non-callable flag_value with default=True: resolves to flag_value as usual.
+            ({"flag_value": "upper", "default": True}, [], "upper"),
+            ({"flag_value": "upper", "default": True}, ["--opt"], "upper"),
+        ],
+    )
+    def test_callable_flag_value_not_instantiated(runner, opt_params, args, expected):
+        """A callable ``flag_value`` like a class, with ``default=True`` should not be
+        invoked when resolving the default.
+        """
+    
+        @click.command()
+        @click.option("--opt", "value", **opt_params)
+        def cli(value):
+            click.echo(repr(value), nl=False)
+    
+        result = runner.invoke(cli, args)
+        assert result.exit_code == 0
+        if isinstance(expected, re.Pattern):
+            assert re.match(expected, result.output)
+        else:
+>           assert result.output == repr(expected)
+E           assert "'True'" == "'upper'"
+E             
+E             - 'upper'
+E             + 'True'
+
+tests/test_options.py:2473: AssertionError
+____________________ test_callable_flag_value_show_default _____________________
+
+runner = <click.testing.CliRunner object at 0x794097a72db0>
+
+    def test_callable_flag_value_show_default(runner):
+        """Help text with ``show_default=True`` should display the class name, not
+        instantiate it.
+        """
+    
+        @click.command()
+        @click.option(
+            "--opt",
+            "value",
+            flag_value=Class1,
+            type=UNPROCESSED,
+            default=True,
+            show_default=True,
+        )
+        def cli(value):
+            pass
+    
+        result = runner.invoke(cli, ["--help"])
+        assert result.exit_code == 0
+>       assert "Class1" in result.output
+E       AssertionError: assert 'Class1' in 'Usage: cli [OPTIONS]\n\nOptions:\n  --opt   [default: True]\n  --help  Show this message and exit.\n'
+E        +  where 'Usage: cli [OPTIONS]\n\nOptions:\n  --opt   [default: True]\n  --help  Show this message and exit.\n' = <Result okay>.output
+
+tests/test_options.py:2522: AssertionError
+____ test_callable_flag_value_get_default_override[opt_params0-True-Class1] ____
+
+runner = <click.testing.CliRunner object at 0x794097a73230>
+opt_params = {'default': True, 'flag_value': <class 'test_options.Class1'>, 'type': UNPROCESSED}
+expected_default_attr = True
+expected_get_default = <class 'test_options.Class1'>
+
+    @pytest.mark.parametrize(
+        ("opt_params", "expected_default_attr", "expected_get_default"),
+        [
+            # default=True with callable flag_value: the attribute stays True
+            # (not eagerly aligned), but get_default() resolves to the flag_value.
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": True},
+                True,
+                Class1,
+            ),
+            # default=True with non-callable flag_value: same lazy resolution.
+            (
+                {"flag_value": "upper", "default": True},
+                True,
+                "upper",
+            ),
+            # Explicit default (not True): attribute and get_default() agree.
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": "custom"},
+                "custom",
+                "custom",
+            ),
+            # No default: attribute and get_default() are both UNSET.
+            (
+                {"flag_value": Class1, "type": UNPROCESSED},
+                UNSET,
+                UNSET,
+            ),
+        ],
+    )
+    def test_callable_flag_value_get_default_override(
+        runner, opt_params, expected_default_attr, expected_get_default
+    ):
+        """The ``default=True`` to ``flag_value`` alignment is resolved lazily in
+        ``get_default()`` rather than eagerly in ``__init__``. This means
+        ``option.default`` stays as ``True`` while ``get_default()`` returns the
+        ``flag_value``.
+    
+        A user subclass that reads ``self.default`` directly (bypassing
+        ``get_default()``) will see ``True`` instead of the ``flag_value``.
+        """
+    
+        @click.command()
+        @click.option("--opt", "value", **opt_params)
+        def cli(value):
+            pass
+    
+        opt = cli.params[0]
+    
+        # The raw attribute reflects what the user wrote.
+        assert opt.default is expected_default_attr
+    
+        # get_default() resolves the alignment lazily.
+        ctx = click.Context(cli)
+>       assert opt.get_default(ctx, call=True) is expected_get_default
+E       AssertionError: assert True is <class 'test_options.Class1'>
+E        +  where True = get_default(<click.core.Context object at 0x794097a70c20>, call=True)
+E        +    where get_default = <Option value>.get_default
+
+tests/test_options.py:2580: AssertionError
+____ test_callable_flag_value_get_default_override[opt_params1-True-upper] _____
+
+runner = <click.testing.CliRunner object at 0x794097a728a0>
+opt_params = {'default': True, 'flag_value': 'upper'}
+expected_default_attr = True, expected_get_default = 'upper'
+
+    @pytest.mark.parametrize(
+        ("opt_params", "expected_default_attr", "expected_get_default"),
+        [
+            # default=True with callable flag_value: the attribute stays True
+            # (not eagerly aligned), but get_default() resolves to the flag_value.
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": True},
+                True,
+                Class1,
+            ),
+            # default=True with non-callable flag_value: same lazy resolution.
+            (
+                {"flag_value": "upper", "default": True},
+                True,
+                "upper",
+            ),
+            # Explicit default (not True): attribute and get_default() agree.
+            (
+                {"flag_value": Class1, "type": UNPROCESSED, "default": "custom"},
+                "custom",
+                "custom",
+            ),
+            # No default: attribute and get_default() are both UNSET.
+            (
+                {"flag_value": Class1, "type": UNPROCESSED},
+                UNSET,
+                UNSET,
+            ),
+        ],
+    )
+    def test_callable_flag_value_get_default_override(
+        runner, opt_params, expected_default_attr, expected_get_default
+    ):
+        """The ``default=True`` to ``flag_value`` alignment is resolved lazily in
+        ``get_default()`` rather than eagerly in ``__init__``. This means
+        ``option.default`` stays as ``True`` while ``get_default()`` returns the
+        ``flag_value``.
+    
+        A user subclass that reads ``self.default`` directly (bypassing
+        ``get_default()``) will see ``True`` instead of the ``flag_value``.
+        """
+    
+        @click.command()
+        @click.option("--opt", "value", **opt_params)
+        def cli(value):
+            pass
+    
+        opt = cli.params[0]
+    
+        # The raw attribute reflects what the user wrote.
+        assert opt.default is expected_default_attr
+    
+        # get_default() resolves the alignment lazily.
+        ctx = click.Context(cli)
+>       assert opt.get_default(ctx, call=True) is expected_get_default
+E       AssertionError: assert True is 'upper'
+E        +  where True = get_default(<click.core.Context object at 0x794097a73770>, call=True)
+E        +    where get_default = <Option value>.get_default
+
+tests/test_options.py:2580: AssertionError
+_______________ test_flag_value_not_stringified_for_custom_types _______________
+
+runner = <click.testing.CliRunner object at 0x794097aac650>
+
+    def test_flag_value_not_stringified_for_custom_types(runner):
+        """Non-basic flag_value types are passed through unchanged without requiring
+        ``type=click.UNPROCESSED``.
+        """
+    
+        @click.command()
+        @click.option("--cls1", "config_cls", flag_value=Class1, default=True)
+        @click.option("--cls2", "config_cls", flag_value=Class2)
+        def cli(config_cls):
+            click.echo(repr(config_cls), nl=False)
+    
+        # Default activates --cls1 (default=True resolves to flag_value).
+        result = runner.invoke(cli, [])
+        assert result.exit_code == 0
+>       assert result.output == repr(Class1)
+E       assert 'True' == "<class 'test...ions.Class1'>"
+E         
+E         - <class 'test_options.Class1'>
+E         + True
+
+tests/test_options.py:2597: AssertionError
+_ test_flag_group_competition_non_boolean[string-default-true-substitutes-to-flag-value] _
+
+runner = <click.testing.CliRunner object at 0x794097a71670>
+opts = [('--upper', {'default': True, 'flag_value': 'upper'}), ('--lower', {'flag_value': 'lower'})]
+args = [], expected = 'upper'
+
+    @pytest.mark.parametrize(
+        ("opts", "args", "expected"),
+        [
+            # Non-boolean feature switch group: classic --upper/--lower pattern. The option
+            # with ``default=True`` acts as the default via the substitution rule for
+            # non-boolean ``flag_value``.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                "upper",
+                id="string-default-true-substitutes-to-flag-value",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--upper"],
+                "upper",
+                id="string-default-true-cmdline-positive",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--lower"],
+                "lower",
+                id="string-default-true-cmdline-overrides",
+            ),
+            # Explicit literal string default beats sibling's absent default.
+            # Confirms the explicit-beats-absent rule applies regardless of type.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": "lower"}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                "lower",
+                id="string-explicit-default-wins-over-absent",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--lower", {"flag_value": "lower", "default": "upper"}),
+                ],
+                [],
+                "upper",
+                id="string-explicit-default-wins-from-second-position",
+            ),
+            # Empty string as ``flag_value``: still a legal value, including
+            # under the ``default=True`` substitution rule.
+            pytest.param(
+                [
+                    ("--empty", {"flag_value": "", "default": True}),
+                    ("--filled", {"flag_value": "filled"}),
+                ],
+                [],
+                "",
+                id="empty-string-flag-value-default-true",
+            ),
+            pytest.param(
+                [
+                    ("--empty", {"flag_value": "", "default": True}),
+                    ("--filled", {"flag_value": "filled"}),
+                ],
+                ["--empty"],
+                "",
+                id="empty-string-flag-value-cmdline",
+            ),
+            # Empty string as ``default``: explicit empty string beats
+            # the sibling's absent default.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": ""}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                "",
+                id="empty-string-explicit-default",
+            ),
+            # ``flag_value=None`` is a legal flag value: when the option is
+            # activated, the function receives ``None``.
+            pytest.param(
+                [
+                    ("--none", {"flag_value": None, "default": "fallback"}),
+                    ("--other", {"flag_value": "other"}),
+                ],
+                [],
+                "fallback",
+                id="none-flag-value-default-fallback",
+            ),
+            pytest.param(
+                [
+                    ("--none", {"flag_value": None, "default": "fallback"}),
+                    ("--other", {"flag_value": "other"}),
+                ],
+                ["--none"],
+                None,
+                id="none-flag-value-cmdline-passes-none",
+            ),
+            pytest.param(
+                [
+                    ("--none", {"flag_value": None, "default": "fallback"}),
+                    ("--other", {"flag_value": "other"}),
+                ],
+                ["--other"],
+                "other",
+                id="none-flag-value-cmdline-passes-other",
+            ),
+            # Explicit ``default=None`` is a real value (not absence) and
+            # must beat a sibling's absent default. Three-state pattern for
+            # non-boolean flag groups.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": None}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                None,
+                id="explicit-default-none-three-state",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": None}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--upper"],
+                "upper",
+                id="explicit-default-none-cmdline-upper",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": None}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--lower"],
+                "lower",
+                id="explicit-default-none-cmdline-lower",
+            ),
+            # Passing ``default=UNSET`` explicitly is the same as not passing
+            # ``default`` at all, so the sibling's explicit default wins.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": UNSET}),
+                    ("--lower", {"flag_value": "lower", "default": "lower"}),
+                ],
+                [],
+                "lower",
+                id="unset-default-equivalent-to-absent",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": UNSET}),
+                    ("--lower", {"flag_value": "lower", "default": "lower"}),
+                ],
+                ["--upper"],
+                "upper",
+                id="unset-default-cmdline-still-works",
+            ),
+            # Neither option has a default: the slot resolves to ``None``
+            # because non-boolean flags do not auto-derive a default.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                None,
+                id="non-boolean-no-defaults-resolves-to-none",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--upper"],
+                "upper",
+                id="non-boolean-no-defaults-cmdline-still-works",
+            ),
+            # Three-flag string group: explicit default wins from any
+            # position in the decorator stack.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--mixed", {"flag_value": "MiXeD", "default": "MiXeD"}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                "MiXeD",
+                id="three-flags-explicit-default-in-middle",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--lower", {"flag_value": "lower"}),
+                    ("--default-choice", {"flag_value": "chosen", "default": True}),
+                ],
+                [],
+                "chosen",
+                id="three-flags-default-true-substitution-last",
+            ),
+            # Both options have explicit defaults: last-wins, so the option
+            # declared last keeps the slot, regardless of value type.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": "first"}),
+                    ("--lower", {"flag_value": "lower", "default": "second"}),
+                ],
+                [],
+                "second",
+                id="both-explicit-defaults-string-last-wins",
+            ),
+            # Mixed boolean and non-boolean ``flag_value`` in the same group is allowed.
+            # Both options here carry an explicit default, so last-wins picks the option
+            # declared last regardless of value type. The boolean ``default=False`` passes
+            # through literally, like the string default.
+            pytest.param(
+                [
+                    ("--bool-flag", {"flag_value": True, "default": False}),
+                    ("--str-flag", {"flag_value": "named", "default": "explicit"}),
+                ],
+                [],
+                "explicit",
+                id="mixed-bool-and-string-last-wins",
+            ),
+            pytest.param(
+                [
+                    ("--str-flag", {"flag_value": "named", "default": "explicit"}),
+                    ("--bool-flag", {"flag_value": True, "default": False}),
+                ],
+                [],
+                False,
+                id="mixed-bool-and-string-last-wins-swapped",
+            ),
+            # Empty string default coexisting with ``default=True``
+            # substitution: ``default=""`` is explicit, ``default=True`` is also
+            # explicit (and substitutes to the option's ``flag_value``). Last-wins
+            # picks the option declared last.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                    ("--blank", {"flag_value": "blank", "default": ""}),
+                ],
+                [],
+                "",
+                id="default-true-vs-empty-string-last-wins",
+            ),
+            pytest.param(
+                [
+                    ("--blank", {"flag_value": "blank", "default": ""}),
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                ],
+                [],
+                "upper",
+                id="default-true-vs-empty-string-last-wins-swapped",
+            ),
+        ],
+    )
+    def test_flag_group_competition_non_boolean(runner, opts, args, expected):
+        """Same arbitration rules as :func:`test_bool_flag_group_competition`,
+        but for feature-switch groups with non-boolean ``flag_value``.
+        """
+    
+        @click.command()
+        def cli(case):
+            click.echo(repr(case), nl=False)
+    
+        for opt_name, opt_kwargs in opts:
+            cli = click.option(opt_name, "case", **opt_kwargs)(cli)
+    
+        result = runner.invoke(cli, args)
+        assert result.exit_code == 0, result.output
+>       assert result.output == repr(expected)
+E       assert "'True'" == "'upper'"
+E         
+E         - 'upper'
+E         + 'True'
+
+tests/test_options.py:3341: AssertionError
+_ test_flag_group_competition_non_boolean[empty-string-flag-value-default-true] _
+
+runner = <click.testing.CliRunner object at 0x794097b06cf0>
+opts = [('--empty', {'default': True, 'flag_value': ''}), ('--filled', {'flag_value': 'filled'})]
+args = [], expected = ''
+
+    @pytest.mark.parametrize(
+        ("opts", "args", "expected"),
+        [
+            # Non-boolean feature switch group: classic --upper/--lower pattern. The option
+            # with ``default=True`` acts as the default via the substitution rule for
+            # non-boolean ``flag_value``.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                "upper",
+                id="string-default-true-substitutes-to-flag-value",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--upper"],
+                "upper",
+                id="string-default-true-cmdline-positive",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--lower"],
+                "lower",
+                id="string-default-true-cmdline-overrides",
+            ),
+            # Explicit literal string default beats sibling's absent default.
+            # Confirms the explicit-beats-absent rule applies regardless of type.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": "lower"}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                "lower",
+                id="string-explicit-default-wins-over-absent",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--lower", {"flag_value": "lower", "default": "upper"}),
+                ],
+                [],
+                "upper",
+                id="string-explicit-default-wins-from-second-position",
+            ),
+            # Empty string as ``flag_value``: still a legal value, including
+            # under the ``default=True`` substitution rule.
+            pytest.param(
+                [
+                    ("--empty", {"flag_value": "", "default": True}),
+                    ("--filled", {"flag_value": "filled"}),
+                ],
+                [],
+                "",
+                id="empty-string-flag-value-default-true",
+            ),
+            pytest.param(
+                [
+                    ("--empty", {"flag_value": "", "default": True}),
+                    ("--filled", {"flag_value": "filled"}),
+                ],
+                ["--empty"],
+                "",
+                id="empty-string-flag-value-cmdline",
+            ),
+            # Empty string as ``default``: explicit empty string beats
+            # the sibling's absent default.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": ""}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                "",
+                id="empty-string-explicit-default",
+            ),
+            # ``flag_value=None`` is a legal flag value: when the option is
+            # activated, the function receives ``None``.
+            pytest.param(
+                [
+                    ("--none", {"flag_value": None, "default": "fallback"}),
+                    ("--other", {"flag_value": "other"}),
+                ],
+                [],
+                "fallback",
+                id="none-flag-value-default-fallback",
+            ),
+            pytest.param(
+                [
+                    ("--none", {"flag_value": None, "default": "fallback"}),
+                    ("--other", {"flag_value": "other"}),
+                ],
+                ["--none"],
+                None,
+                id="none-flag-value-cmdline-passes-none",
+            ),
+            pytest.param(
+                [
+                    ("--none", {"flag_value": None, "default": "fallback"}),
+                    ("--other", {"flag_value": "other"}),
+                ],
+                ["--other"],
+                "other",
+                id="none-flag-value-cmdline-passes-other",
+            ),
+            # Explicit ``default=None`` is a real value (not absence) and
+            # must beat a sibling's absent default. Three-state pattern for
+            # non-boolean flag groups.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": None}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                None,
+                id="explicit-default-none-three-state",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": None}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--upper"],
+                "upper",
+                id="explicit-default-none-cmdline-upper",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": None}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--lower"],
+                "lower",
+                id="explicit-default-none-cmdline-lower",
+            ),
+            # Passing ``default=UNSET`` explicitly is the same as not passing
+            # ``default`` at all, so the sibling's explicit default wins.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": UNSET}),
+                    ("--lower", {"flag_value": "lower", "default": "lower"}),
+                ],
+                [],
+                "lower",
+                id="unset-default-equivalent-to-absent",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": UNSET}),
+                    ("--lower", {"flag_value": "lower", "default": "lower"}),
+                ],
+                ["--upper"],
+                "upper",
+                id="unset-default-cmdline-still-works",
+            ),
+            # Neither option has a default: the slot resolves to ``None``
+            # because non-boolean flags do not auto-derive a default.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                None,
+                id="non-boolean-no-defaults-resolves-to-none",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--upper"],
+                "upper",
+                id="non-boolean-no-defaults-cmdline-still-works",
+            ),
+            # Three-flag string group: explicit default wins from any
+            # position in the decorator stack.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--mixed", {"flag_value": "MiXeD", "default": "MiXeD"}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                "MiXeD",
+                id="three-flags-explicit-default-in-middle",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--lower", {"flag_value": "lower"}),
+                    ("--default-choice", {"flag_value": "chosen", "default": True}),
+                ],
+                [],
+                "chosen",
+                id="three-flags-default-true-substitution-last",
+            ),
+            # Both options have explicit defaults: last-wins, so the option
+            # declared last keeps the slot, regardless of value type.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": "first"}),
+                    ("--lower", {"flag_value": "lower", "default": "second"}),
+                ],
+                [],
+                "second",
+                id="both-explicit-defaults-string-last-wins",
+            ),
+            # Mixed boolean and non-boolean ``flag_value`` in the same group is allowed.
+            # Both options here carry an explicit default, so last-wins picks the option
+            # declared last regardless of value type. The boolean ``default=False`` passes
+            # through literally, like the string default.
+            pytest.param(
+                [
+                    ("--bool-flag", {"flag_value": True, "default": False}),
+                    ("--str-flag", {"flag_value": "named", "default": "explicit"}),
+                ],
+                [],
+                "explicit",
+                id="mixed-bool-and-string-last-wins",
+            ),
+            pytest.param(
+                [
+                    ("--str-flag", {"flag_value": "named", "default": "explicit"}),
+                    ("--bool-flag", {"flag_value": True, "default": False}),
+                ],
+                [],
+                False,
+                id="mixed-bool-and-string-last-wins-swapped",
+            ),
+            # Empty string default coexisting with ``default=True``
+            # substitution: ``default=""`` is explicit, ``default=True`` is also
+            # explicit (and substitutes to the option's ``flag_value``). Last-wins
+            # picks the option declared last.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                    ("--blank", {"flag_value": "blank", "default": ""}),
+                ],
+                [],
+                "",
+                id="default-true-vs-empty-string-last-wins",
+            ),
+            pytest.param(
+                [
+                    ("--blank", {"flag_value": "blank", "default": ""}),
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                ],
+                [],
+                "upper",
+                id="default-true-vs-empty-string-last-wins-swapped",
+            ),
+        ],
+    )
+    def test_flag_group_competition_non_boolean(runner, opts, args, expected):
+        """Same arbitration rules as :func:`test_bool_flag_group_competition`,
+        but for feature-switch groups with non-boolean ``flag_value``.
+        """
+    
+        @click.command()
+        def cli(case):
+            click.echo(repr(case), nl=False)
+    
+        for opt_name, opt_kwargs in opts:
+            cli = click.option(opt_name, "case", **opt_kwargs)(cli)
+    
+        result = runner.invoke(cli, args)
+        assert result.exit_code == 0, result.output
+>       assert result.output == repr(expected)
+E       assert "'True'" == "''"
+E         
+E         - ''
+E         + 'True'
+
+tests/test_options.py:3341: AssertionError
+_ test_flag_group_competition_non_boolean[three-flags-default-true-substitution-last] _
+
+runner = <click.testing.CliRunner object at 0x794097b05a00>
+opts = [('--upper', {'flag_value': 'upper'}), ('--lower', {'flag_value': 'lower'}), ('--default-choice', {'default': True, 'flag_value': 'chosen'})]
+args = [], expected = 'chosen'
+
+    @pytest.mark.parametrize(
+        ("opts", "args", "expected"),
+        [
+            # Non-boolean feature switch group: classic --upper/--lower pattern. The option
+            # with ``default=True`` acts as the default via the substitution rule for
+            # non-boolean ``flag_value``.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                "upper",
+                id="string-default-true-substitutes-to-flag-value",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--upper"],
+                "upper",
+                id="string-default-true-cmdline-positive",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--lower"],
+                "lower",
+                id="string-default-true-cmdline-overrides",
+            ),
+            # Explicit literal string default beats sibling's absent default.
+            # Confirms the explicit-beats-absent rule applies regardless of type.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": "lower"}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                "lower",
+                id="string-explicit-default-wins-over-absent",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--lower", {"flag_value": "lower", "default": "upper"}),
+                ],
+                [],
+                "upper",
+                id="string-explicit-default-wins-from-second-position",
+            ),
+            # Empty string as ``flag_value``: still a legal value, including
+            # under the ``default=True`` substitution rule.
+            pytest.param(
+                [
+                    ("--empty", {"flag_value": "", "default": True}),
+                    ("--filled", {"flag_value": "filled"}),
+                ],
+                [],
+                "",
+                id="empty-string-flag-value-default-true",
+            ),
+            pytest.param(
+                [
+                    ("--empty", {"flag_value": "", "default": True}),
+                    ("--filled", {"flag_value": "filled"}),
+                ],
+                ["--empty"],
+                "",
+                id="empty-string-flag-value-cmdline",
+            ),
+            # Empty string as ``default``: explicit empty string beats
+            # the sibling's absent default.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": ""}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                "",
+                id="empty-string-explicit-default",
+            ),
+            # ``flag_value=None`` is a legal flag value: when the option is
+            # activated, the function receives ``None``.
+            pytest.param(
+                [
+                    ("--none", {"flag_value": None, "default": "fallback"}),
+                    ("--other", {"flag_value": "other"}),
+                ],
+                [],
+                "fallback",
+                id="none-flag-value-default-fallback",
+            ),
+            pytest.param(
+                [
+                    ("--none", {"flag_value": None, "default": "fallback"}),
+                    ("--other", {"flag_value": "other"}),
+                ],
+                ["--none"],
+                None,
+                id="none-flag-value-cmdline-passes-none",
+            ),
+            pytest.param(
+                [
+                    ("--none", {"flag_value": None, "default": "fallback"}),
+                    ("--other", {"flag_value": "other"}),
+                ],
+                ["--other"],
+                "other",
+                id="none-flag-value-cmdline-passes-other",
+            ),
+            # Explicit ``default=None`` is a real value (not absence) and
+            # must beat a sibling's absent default. Three-state pattern for
+            # non-boolean flag groups.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": None}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                None,
+                id="explicit-default-none-three-state",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": None}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--upper"],
+                "upper",
+                id="explicit-default-none-cmdline-upper",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": None}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--lower"],
+                "lower",
+                id="explicit-default-none-cmdline-lower",
+            ),
+            # Passing ``default=UNSET`` explicitly is the same as not passing
+            # ``default`` at all, so the sibling's explicit default wins.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": UNSET}),
+                    ("--lower", {"flag_value": "lower", "default": "lower"}),
+                ],
+                [],
+                "lower",
+                id="unset-default-equivalent-to-absent",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": UNSET}),
+                    ("--lower", {"flag_value": "lower", "default": "lower"}),
+                ],
+                ["--upper"],
+                "upper",
+                id="unset-default-cmdline-still-works",
+            ),
+            # Neither option has a default: the slot resolves to ``None``
+            # because non-boolean flags do not auto-derive a default.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                None,
+                id="non-boolean-no-defaults-resolves-to-none",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--upper"],
+                "upper",
+                id="non-boolean-no-defaults-cmdline-still-works",
+            ),
+            # Three-flag string group: explicit default wins from any
+            # position in the decorator stack.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--mixed", {"flag_value": "MiXeD", "default": "MiXeD"}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                "MiXeD",
+                id="three-flags-explicit-default-in-middle",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--lower", {"flag_value": "lower"}),
+                    ("--default-choice", {"flag_value": "chosen", "default": True}),
+                ],
+                [],
+                "chosen",
+                id="three-flags-default-true-substitution-last",
+            ),
+            # Both options have explicit defaults: last-wins, so the option
+            # declared last keeps the slot, regardless of value type.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": "first"}),
+                    ("--lower", {"flag_value": "lower", "default": "second"}),
+                ],
+                [],
+                "second",
+                id="both-explicit-defaults-string-last-wins",
+            ),
+            # Mixed boolean and non-boolean ``flag_value`` in the same group is allowed.
+            # Both options here carry an explicit default, so last-wins picks the option
+            # declared last regardless of value type. The boolean ``default=False`` passes
+            # through literally, like the string default.
+            pytest.param(
+                [
+                    ("--bool-flag", {"flag_value": True, "default": False}),
+                    ("--str-flag", {"flag_value": "named", "default": "explicit"}),
+                ],
+                [],
+                "explicit",
+                id="mixed-bool-and-string-last-wins",
+            ),
+            pytest.param(
+                [
+                    ("--str-flag", {"flag_value": "named", "default": "explicit"}),
+                    ("--bool-flag", {"flag_value": True, "default": False}),
+                ],
+                [],
+                False,
+                id="mixed-bool-and-string-last-wins-swapped",
+            ),
+            # Empty string default coexisting with ``default=True``
+            # substitution: ``default=""`` is explicit, ``default=True`` is also
+            # explicit (and substitutes to the option's ``flag_value``). Last-wins
+            # picks the option declared last.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                    ("--blank", {"flag_value": "blank", "default": ""}),
+                ],
+                [],
+                "",
+                id="default-true-vs-empty-string-last-wins",
+            ),
+            pytest.param(
+                [
+                    ("--blank", {"flag_value": "blank", "default": ""}),
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                ],
+                [],
+                "upper",
+                id="default-true-vs-empty-string-last-wins-swapped",
+            ),
+        ],
+    )
+    def test_flag_group_competition_non_boolean(runner, opts, args, expected):
+        """Same arbitration rules as :func:`test_bool_flag_group_competition`,
+        but for feature-switch groups with non-boolean ``flag_value``.
+        """
+    
+        @click.command()
+        def cli(case):
+            click.echo(repr(case), nl=False)
+    
+        for opt_name, opt_kwargs in opts:
+            cli = click.option(opt_name, "case", **opt_kwargs)(cli)
+    
+        result = runner.invoke(cli, args)
+        assert result.exit_code == 0, result.output
+>       assert result.output == repr(expected)
+E       assert "'True'" == "'chosen'"
+E         
+E         - 'chosen'
+E         + 'True'
+
+tests/test_options.py:3341: AssertionError
+_ test_flag_group_competition_non_boolean[default-true-vs-empty-string-last-wins-swapped] _
+
+runner = <click.testing.CliRunner object at 0x794097ad8e00>
+opts = [('--blank', {'default': '', 'flag_value': 'blank'}), ('--upper', {'default': True, 'flag_value': 'upper'})]
+args = [], expected = 'upper'
+
+    @pytest.mark.parametrize(
+        ("opts", "args", "expected"),
+        [
+            # Non-boolean feature switch group: classic --upper/--lower pattern. The option
+            # with ``default=True`` acts as the default via the substitution rule for
+            # non-boolean ``flag_value``.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                "upper",
+                id="string-default-true-substitutes-to-flag-value",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--upper"],
+                "upper",
+                id="string-default-true-cmdline-positive",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--lower"],
+                "lower",
+                id="string-default-true-cmdline-overrides",
+            ),
+            # Explicit literal string default beats sibling's absent default.
+            # Confirms the explicit-beats-absent rule applies regardless of type.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": "lower"}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                "lower",
+                id="string-explicit-default-wins-over-absent",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--lower", {"flag_value": "lower", "default": "upper"}),
+                ],
+                [],
+                "upper",
+                id="string-explicit-default-wins-from-second-position",
+            ),
+            # Empty string as ``flag_value``: still a legal value, including
+            # under the ``default=True`` substitution rule.
+            pytest.param(
+                [
+                    ("--empty", {"flag_value": "", "default": True}),
+                    ("--filled", {"flag_value": "filled"}),
+                ],
+                [],
+                "",
+                id="empty-string-flag-value-default-true",
+            ),
+            pytest.param(
+                [
+                    ("--empty", {"flag_value": "", "default": True}),
+                    ("--filled", {"flag_value": "filled"}),
+                ],
+                ["--empty"],
+                "",
+                id="empty-string-flag-value-cmdline",
+            ),
+            # Empty string as ``default``: explicit empty string beats
+            # the sibling's absent default.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": ""}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                "",
+                id="empty-string-explicit-default",
+            ),
+            # ``flag_value=None`` is a legal flag value: when the option is
+            # activated, the function receives ``None``.
+            pytest.param(
+                [
+                    ("--none", {"flag_value": None, "default": "fallback"}),
+                    ("--other", {"flag_value": "other"}),
+                ],
+                [],
+                "fallback",
+                id="none-flag-value-default-fallback",
+            ),
+            pytest.param(
+                [
+                    ("--none", {"flag_value": None, "default": "fallback"}),
+                    ("--other", {"flag_value": "other"}),
+                ],
+                ["--none"],
+                None,
+                id="none-flag-value-cmdline-passes-none",
+            ),
+            pytest.param(
+                [
+                    ("--none", {"flag_value": None, "default": "fallback"}),
+                    ("--other", {"flag_value": "other"}),
+                ],
+                ["--other"],
+                "other",
+                id="none-flag-value-cmdline-passes-other",
+            ),
+            # Explicit ``default=None`` is a real value (not absence) and
+            # must beat a sibling's absent default. Three-state pattern for
+            # non-boolean flag groups.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": None}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                None,
+                id="explicit-default-none-three-state",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": None}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--upper"],
+                "upper",
+                id="explicit-default-none-cmdline-upper",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": None}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--lower"],
+                "lower",
+                id="explicit-default-none-cmdline-lower",
+            ),
+            # Passing ``default=UNSET`` explicitly is the same as not passing
+            # ``default`` at all, so the sibling's explicit default wins.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": UNSET}),
+                    ("--lower", {"flag_value": "lower", "default": "lower"}),
+                ],
+                [],
+                "lower",
+                id="unset-default-equivalent-to-absent",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": UNSET}),
+                    ("--lower", {"flag_value": "lower", "default": "lower"}),
+                ],
+                ["--upper"],
+                "upper",
+                id="unset-default-cmdline-still-works",
+            ),
+            # Neither option has a default: the slot resolves to ``None``
+            # because non-boolean flags do not auto-derive a default.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                None,
+                id="non-boolean-no-defaults-resolves-to-none",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                ["--upper"],
+                "upper",
+                id="non-boolean-no-defaults-cmdline-still-works",
+            ),
+            # Three-flag string group: explicit default wins from any
+            # position in the decorator stack.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--mixed", {"flag_value": "MiXeD", "default": "MiXeD"}),
+                    ("--lower", {"flag_value": "lower"}),
+                ],
+                [],
+                "MiXeD",
+                id="three-flags-explicit-default-in-middle",
+            ),
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper"}),
+                    ("--lower", {"flag_value": "lower"}),
+                    ("--default-choice", {"flag_value": "chosen", "default": True}),
+                ],
+                [],
+                "chosen",
+                id="three-flags-default-true-substitution-last",
+            ),
+            # Both options have explicit defaults: last-wins, so the option
+            # declared last keeps the slot, regardless of value type.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": "first"}),
+                    ("--lower", {"flag_value": "lower", "default": "second"}),
+                ],
+                [],
+                "second",
+                id="both-explicit-defaults-string-last-wins",
+            ),
+            # Mixed boolean and non-boolean ``flag_value`` in the same group is allowed.
+            # Both options here carry an explicit default, so last-wins picks the option
+            # declared last regardless of value type. The boolean ``default=False`` passes
+            # through literally, like the string default.
+            pytest.param(
+                [
+                    ("--bool-flag", {"flag_value": True, "default": False}),
+                    ("--str-flag", {"flag_value": "named", "default": "explicit"}),
+                ],
+                [],
+                "explicit",
+                id="mixed-bool-and-string-last-wins",
+            ),
+            pytest.param(
+                [
+                    ("--str-flag", {"flag_value": "named", "default": "explicit"}),
+                    ("--bool-flag", {"flag_value": True, "default": False}),
+                ],
+                [],
+                False,
+                id="mixed-bool-and-string-last-wins-swapped",
+            ),
+            # Empty string default coexisting with ``default=True``
+            # substitution: ``default=""`` is explicit, ``default=True`` is also
+            # explicit (and substitutes to the option's ``flag_value``). Last-wins
+            # picks the option declared last.
+            pytest.param(
+                [
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                    ("--blank", {"flag_value": "blank", "default": ""}),
+                ],
+                [],
+                "",
+                id="default-true-vs-empty-string-last-wins",
+            ),
+            pytest.param(
+                [
+                    ("--blank", {"flag_value": "blank", "default": ""}),
+                    ("--upper", {"flag_value": "upper", "default": True}),
+                ],
+                [],
+                "upper",
+                id="default-true-vs-empty-string-last-wins-swapped",
+            ),
+        ],
+    )
+    def test_flag_group_competition_non_boolean(runner, opts, args, expected):
+        """Same arbitration rules as :func:`test_bool_flag_group_competition`,
+        but for feature-switch groups with non-boolean ``flag_value``.
+        """
+    
+        @click.command()
+        def cli(case):
+            click.echo(repr(case), nl=False)
+    
+        for opt_name, opt_kwargs in opts:
+            cli = click.option(opt_name, "case", **opt_kwargs)(cli)
+    
+        result = runner.invoke(cli, args)
+        assert result.exit_code == 0, result.output
+>       assert result.output == repr(expected)
+E       assert "'True'" == "'upper'"
+E         
+E         - 'upper'
+E         + 'True'
+
+tests/test_options.py:3341: AssertionError
+_______ test_flag_value_prompt[--flag-opt_params75-args75---expected75] ________
+
+runner = <click.testing.CliRunner object at 0x79409821c380>
+opt_decls = '--flag'
+opt_params = {'default': True, 'flag_value': None, 'prompt': True}, args = []
+prompt = '', input = '', expected = <object object at 0x794098b68400>
+
+    @pytest.mark.parametrize(
+        ("opt_decls", "opt_params", "args", "prompt", "input", "expected"),
+        # Boolean flag prompt cases.
+        [("--flag/--no-flag", *case_params) for case_params in BOOLEAN_FLAG_PROMPT_CASES]
+        # Non-boolean flag prompt cases.
+        + [("--flag", *case_params) for case_params in FLAG_VALUE_PROMPT_CASES],
+    )
+    def test_flag_value_prompt(
+        runner, opt_decls, opt_params, args, prompt, input, expected
+    ):
+        """Check how flag value are prompted and handled by all combinations of ``prompt``,
+        ``default``, and ``flag_value`` parameters.
+        """
+    
+        @click.command()
+        @click.option(opt_decls, **opt_params)
+        def cli(flag):
+            click.echo(repr(flag))
+    
+        invoke_options = {"standalone_mode": False}
+        if input is not None:
+            assert isinstance(input, str)
+            invoke_options["input"] = f"{input}\n"
+    
+        result = runner.invoke(cli, args, **invoke_options)
+    
+        if expected in (MissingParameter, BadParameter):
+            assert isinstance(result.exception, expected)
+            assert not result.output
+            assert result.exit_code == 1
+    
+        else:
+            expected_output = ""
+            if prompt is not None:
+                # Build the expected prompt.
+                assert isinstance(prompt, str)
+                expected_prompt = f"Flag {prompt}: " if prompt else "Flag: "
+    
+                # Add the user input to the expected output.
+                assert isinstance(input, str)
+                expected_output += f"{expected_prompt}{input}\n"
+    
+                if expected is INVALID:
+                    expected_output += "Error: invalid input\n"
+    
+                # The prompt is expected to be repeated.
+                if expected in (REPEAT, INVALID):
+                    expected_output += expected_prompt
+    
+            if expected not in (REPEAT, INVALID):
+                expected_output += f"{expected!r}\n"
+    
+>           assert result.output == expected_output
+E           assert "Flag [True]: \n'True'\n" == 'Flag: \nFlag: '
+E             
+E             - Flag: 
+E             - Flag: 
+E             + Flag [True]: 
+E             + 'True'
+
+tests/test_termui.py:1717: AssertionError
+___________ test_flag_value_prompt[--flag-opt_params76-args76--y-y] ____________
+
+runner = <click.testing.CliRunner object at 0x79409821d190>
+opt_decls = '--flag'
+opt_params = {'default': True, 'flag_value': None, 'prompt': True}, args = []
+prompt = '', input = 'y', expected = 'y'
+
+    @pytest.mark.parametrize(
+        ("opt_decls", "opt_params", "args", "prompt", "input", "expected"),
+        # Boolean flag prompt cases.
+        [("--flag/--no-flag", *case_params) for case_params in BOOLEAN_FLAG_PROMPT_CASES]
+        # Non-boolean flag prompt cases.
+        + [("--flag", *case_params) for case_params in FLAG_VALUE_PROMPT_CASES],
+    )
+    def test_flag_value_prompt(
+        runner, opt_decls, opt_params, args, prompt, input, expected
+    ):
+        """Check how flag value are prompted and handled by all combinations of ``prompt``,
+        ``default``, and ``flag_value`` parameters.
+        """
+    
+        @click.command()
+        @click.option(opt_decls, **opt_params)
+        def cli(flag):
+            click.echo(repr(flag))
+    
+        invoke_options = {"standalone_mode": False}
+        if input is not None:
+            assert isinstance(input, str)
+            invoke_options["input"] = f"{input}\n"
+    
+        result = runner.invoke(cli, args, **invoke_options)
+    
+        if expected in (MissingParameter, BadParameter):
+            assert isinstance(result.exception, expected)
+            assert not result.output
+            assert result.exit_code == 1
+    
+        else:
+            expected_output = ""
+            if prompt is not None:
+                # Build the expected prompt.
+                assert isinstance(prompt, str)
+                expected_prompt = f"Flag {prompt}: " if prompt else "Flag: "
+    
+                # Add the user input to the expected output.
+                assert isinstance(input, str)
+                expected_output += f"{expected_prompt}{input}\n"
+    
+                if expected is INVALID:
+                    expected_output += "Error: invalid input\n"
+    
+                # The prompt is expected to be repeated.
+                if expected in (REPEAT, INVALID):
+                    expected_output += expected_prompt
+    
+            if expected not in (REPEAT, INVALID):
+                expected_output += f"{expected!r}\n"
+    
+>           assert result.output == expected_output
+E           assert "Flag [True]: y\n'y'\n" == "Flag: y\n'y'\n"
+E             
+E             - Flag: y
+E             + Flag [True]: y
+E               'y'
+
+tests/test_termui.py:1717: AssertionError
+___________ test_flag_value_prompt[--flag-opt_params77-args77--n-n] ____________
+
+runner = <click.testing.CliRunner object at 0x7940981ec590>
+opt_decls = '--flag'
+opt_params = {'default': True, 'flag_value': None, 'prompt': True}, args = []
+prompt = '', input = 'n', expected = 'n'
+
+    @pytest.mark.parametrize(
+        ("opt_decls", "opt_params", "args", "prompt", "input", "expected"),
+        # Boolean flag prompt cases.
+        [("--flag/--no-flag", *case_params) for case_params in BOOLEAN_FLAG_PROMPT_CASES]
+        # Non-boolean flag prompt cases.
+        + [("--flag", *case_params) for case_params in FLAG_VALUE_PROMPT_CASES],
+    )
+    def test_flag_value_prompt(
+        runner, opt_decls, opt_params, args, prompt, input, expected
+    ):
+        """Check how flag value are prompted and handled by all combinations of ``prompt``,
+        ``default``, and ``flag_value`` parameters.
+        """
+    
+        @click.command()
+        @click.option(opt_decls, **opt_params)
+        def cli(flag):
+            click.echo(repr(flag))
+    
+        invoke_options = {"standalone_mode": False}
+        if input is not None:
+            assert isinstance(input, str)
+            invoke_options["input"] = f"{input}\n"
+    
+        result = runner.invoke(cli, args, **invoke_options)
+    
+        if expected in (MissingParameter, BadParameter):
+            assert isinstance(result.exception, expected)
+            assert not result.output
+            assert result.exit_code == 1
+    
+        else:
+            expected_output = ""
+            if prompt is not None:
+                # Build the expected prompt.
+                assert isinstance(prompt, str)
+                expected_prompt = f"Flag {prompt}: " if prompt else "Flag: "
+    
+                # Add the user input to the expected output.
+                assert isinstance(input, str)
+                expected_output += f"{expected_prompt}{input}\n"
+    
+                if expected is INVALID:
+                    expected_output += "Error: invalid input\n"
+    
+                # The prompt is expected to be repeated.
+                if expected in (REPEAT, INVALID):
+                    expected_output += expected_prompt
+    
+            if expected not in (REPEAT, INVALID):
+                expected_output += f"{expected!r}\n"
+    
+>           assert result.output == expected_output
+E           assert "Flag [True]: n\n'n'\n" == "Flag: n\n'n'\n"
+E             
+E             - Flag: n
+E             + Flag [True]: n
+E               'n'
+
+tests/test_termui.py:1717: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_basic.py::test_flag_value_dual_options[True-args17-upper]
+FAILED tests/test_defaults.py::test_shared_param_prefers_first_default - Asse...
+FAILED tests/test_defaults.py::test_default_map_with_callable_flag_value[None-args0-_Marker]
+FAILED tests/test_options.py::test_flag_value_and_default[opt_params55-args55-False]
+FAILED tests/test_options.py::test_default_dual_option_callback[True-args17-js]
+FAILED tests/test_options.py::test_custom_type_flag_value_standalone_option[opt_params14-args14-1]
+FAILED tests/test_options.py::test_custom_type_flag_value_standalone_option[opt_params16-args16-EngineType.OSS]
+FAILED tests/test_options.py::test_custom_type_flag_value_standalone_option[opt_params18-args18-1]
+FAILED tests/test_options.py::test_custom_type_flag_value_standalone_option[opt_params20-args20-1]
+FAILED tests/test_options.py::test_custom_type_flag_value_standalone_option[opt_params22-args22-EngineType.OSS]
+FAILED tests/test_options.py::test_custom_type_flag_value_dual_options[opt1_params3-opt2_params3-args3-Class1]
+FAILED tests/test_options.py::test_custom_type_flag_value_dual_options[opt1_params8-opt2_params8-args8-Class1]
+FAILED tests/test_options.py::test_callable_flag_value_not_instantiated[opt_params0-args0-Class1]
+FAILED tests/test_options.py::test_callable_flag_value_not_instantiated[opt_params2-args2-Class1]
+FAILED tests/test_options.py::test_callable_flag_value_not_instantiated[opt_params6-args6-upper]
+FAILED tests/test_options.py::test_callable_flag_value_show_default - Asserti...
+FAILED tests/test_options.py::test_callable_flag_value_get_default_override[opt_params0-True-Class1]
+FAILED tests/test_options.py::test_callable_flag_value_get_default_override[opt_params1-True-upper]
+FAILED tests/test_options.py::test_flag_value_not_stringified_for_custom_types
+FAILED tests/test_options.py::test_flag_group_competition_non_boolean[string-default-true-substitutes-to-flag-value]
+FAILED tests/test_options.py::test_flag_group_competition_non_boolean[empty-string-flag-value-default-true]
+FAILED tests/test_options.py::test_flag_group_competition_non_boolean[three-flags-default-true-substitution-last]
+FAILED tests/test_options.py::test_flag_group_competition_non_boolean[default-true-vs-empty-string-last-wins-swapped]
+FAILED tests/test_termui.py::test_flag_value_prompt[--flag-opt_params75-args75---expected75]
+FAILED tests/test_termui.py::test_flag_value_prompt[--flag-opt_params76-args76--y-y]
+FAILED tests/test_termui.py::test_flag_value_prompt[--flag-opt_params77-args77--n-n]
+26 failed, 2408 passed, 24 skipped, 31000 deselected, 1 xfailed in 28.19s

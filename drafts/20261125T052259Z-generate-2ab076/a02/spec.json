@@ -1,0 +1,33 @@
+{
+  "task_id": "pass-meta-key-factory",
+  "title": "Let pass_meta_key create and store a missing meta value via meta_factory",
+  "description": "Add a keyword-only meta_factory parameter to click.decorators.pass_meta_key that creates, stores and passes a value when the meta key is missing.",
+  "goal": "`click.decorators.pass_meta_key(key)` builds a decorator that passes `ctx.meta[key]` as the first argument. Today the decorated callback fails with a bare `KeyError` if no earlier code has set that key. Plugins and shared resources (caches, HTTP sessions, registries) are usually created lazily, so every caller has to write a pre-seeding callback first. With the new keyword-only `meta_factory`, the decorator can create the value on first use. It stores the value in the shared `Context.meta` so that later callbacks in the same invocation reuse the same object.\n\n```python\nfrom click.decorators import pass_meta_key\n\npass_cache = pass_meta_key(\"myapp.cache\", meta_factory=dict)\n\n@click.group()\n@pass_cache\ndef cli(cache):\n    cache[\"seen\"] = 1\n\n@cli.command()\n@pass_cache\ndef show(cache):\n    click.echo(cache[\"seen\"])   # same dict as the group got -> prints 1\n```",
+  "api_sketch": "```python\n# src/click/decorators.py\ndef pass_meta_key(\n    key: str,\n    *,\n    doc_description: str | None = None,\n    meta_factory: t.Callable[[], t.Any] | None = None,\n) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]: ...\n```\n`meta_factory` is keyword-only and defaults to `None`. When it is `None`, the current behaviour is kept exactly. No new exports are added.",
+  "rules": [
+    {
+      "id": "R1",
+      "kind": "state",
+      "text": "For a callback decorated with `pass_meta_key(key, meta_factory=fn)` and run inside an invoked command, these cases apply:\n(a) If `key` is not in `ctx.meta`, the decorator calls `fn()` once with no arguments. It stores the result at `ctx.meta[key]` and passes that object as the callback's first argument. After the invocation, `ctx.meta[key]` is that same object (`is`-identical).\n(b) If `key` is already in `ctx.meta`, `fn` is not called and the existing value is passed unchanged. This includes a stored value of `None`.\n(c) `Context.meta` is shared between parent and child contexts. So when a group callback and a subcommand callback both use the same decorator in one invocation (`cli sub`), `fn` is called exactly once in total, and both callbacks receive the identical object.\n(d) If `fn()` raises, the exception propagates unchanged and `key` is not added to `ctx.meta`.\n(e) With `meta_factory=None` (the default), a missing key still raises `KeyError(key)` as before. A present key is passed through as before."
+    }
+  ],
+  "new_public_names": [
+    "click.decorators.pass_meta_key(meta_factory=)"
+  ],
+  "touch_points": [
+    "src/click/decorators.py::pass_meta_key",
+    "src/click/core.py::Context.meta"
+  ],
+  "guard_note": "If `meta_factory` is not given, `pass_meta_key` behaves exactly as it does now: it passes `ctx.meta[key]`, raises `KeyError` for a missing key, and keeps the `doc_description`-based docstring of the returned decorator.",
+  "difficulty": "easy",
+  "expert_time_estimate_min": 20,
+  "junior_time_estimate_min": 60,
+  "keywords": [
+    "pass_meta_key",
+    "meta_factory",
+    "Context.meta",
+    "lazy initialization",
+    "decorators",
+    "shared state"
+  ]
+}

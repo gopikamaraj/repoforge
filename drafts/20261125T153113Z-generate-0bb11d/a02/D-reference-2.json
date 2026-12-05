@@ -1,0 +1,83 @@
+{
+  "allowed_inputs": [
+    "anchor_source",
+    "api",
+    "api_facts",
+    "error",
+    "feedback",
+    "public_cases",
+    "rules"
+  ],
+  "attempt_id": "a02",
+  "backend": "ollama",
+  "candidate": 1,
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "error": "1 validation error for CodeDraft\nedits\n  Value error, edit 1 (insert_after_symbol src/click/shell_completion.py) 'new' is not valid Python: expected ':' at line 15 [type=value_error, input_value=[{'path': 'src/click/shel...word], words[cword]\\n'}], input_type=list]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "anchor_source": "fdb039387998482740cc6668eeaf900542b0a16136ec278efea82218979f1807",
+    "api": "e85b8206fa20d384e0553ba1e79e7e47bb1095f0009bfcf8db31964cb62f1342",
+    "api_facts": "a0d87880ce236d995dfd7ef97bcb383b8c3f41faddeec879a99aa6f6d6162c96",
+    "error": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "feedback": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "public_cases": "c15a64f598a85e5bf7b78d71e9c9906482aebd6db25aa4df6090522f5d6f558f",
+    "rules": "228ab0145393a275c69f8e7307e1e30553bf8198bbe87d48f2006dcfabd1607d"
+  },
+  "meta": {
+    "chunks": 1144,
+    "context": {
+      "estimated_prompt_tokens": 2833,
+      "num_ctx": 65536,
+      "output_tokens": 1145,
+      "prompt_chars": 8497,
+      "prompt_tokens": 2332,
+      "used_fraction": 0.0531
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 3917709000,
+    "first_token_s": 4.281,
+    "load_duration_ns": 5460800,
+    "max_gap_between_chunks_s": 4.281,
+    "server": "primary",
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 4273386200
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 2,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 6,
+    "stream": true,
+    "temperature": 0.7,
+    "think": false
+  },
+  "output_schema_sha256": "5a7a3acee5612f001c72ae736b6f1c30863f2ecabc5918f027aa167d66fe70e6",
+  "paid": false,
+  "prompt_file": "D-reference-2.prompt.txt",
+  "prompt_sha256": "d549a5d999e41bc222bb940c731873757034fdc97c2fe80b6afde281220606b5",
+  "raw_response": "{\n \"edits\": [\n  {\n   \"path\": \"src/click/shell_completion.py\",\n   \"op\": \"insert_after_symbol\",\n   \"symbol\": \"split_arg_string\",\n   \"new\": \"def parse_completion_args(\\n    words_str: str,\\n    cword_str: str,\\n) -> tuple[list[str], str]:\\n    \\\"\\\"\\\"Split a shell completion string into a list of preceding arguments and\\n    the current incomplete token.\\n\\n    :param words_str: The full command line string.\\n    :param cword_str: The index of the current word (as a string).\\n\\n    .. versionchanged:: 8.2\\n        Added this function.\\n    \\\"\\\"\\\"\\n    words = split_arg_string(words_str)\\n    try\\n    except ValueError:\\n        # This shouldn't happen with split_arg_string\\n        return [], \\\"\\\"\\n\\n    cword = int(cword_str)\\n\\n    if cword >= len(words):\\n        # If cword is beyond the current tokens, it means we are starting a new\\n        # token. But split_arg_string might have returned a partial token\\n        # as the last element if it was incomplete.\\n        # However, if cword is len(words), it means we are at the position of\\n        # a new token that hasn't been parsed into a full word yet.\\n        # We need to check if the last word was actually an incomplete one.\\n        # In split_arg_string, if it's incomplete, it's already in the list.\\n        # If cword is len(words), it means we want the next token.\\n\\n        # If the last word in 'words' was an incomplete token, it means\\n        # the shell is currently typing it. But if cword == len(words),\\n        # it means the shell thinks we are at a new word.\\n        return words[:-1] if len(words) > 0 else [], \\\"\\\"\\n\\n    # If cword is within bounds, the preceding arguments are all words before cword.\\n    # The current token is the word at cword.\\n    # BUT, if the word at cword is actually an incomplete one (e.g. partially\\n    # typed), split_arg_string might have already captured it.\\n\\n    # Wait, if cword is 2, and words are ['cmd', 'arg 1', 'arg2'],\\n    # then preceding are ['cmd', 'arg 1']? No, the rule says\\n    # R1: words_str='cmd \\\"arg 1\\\" arg2', cword_str='2' -> (['arg 1'], 'arg2')\\n    # Wait, the rule says 'arg 1' is the first element of the list. 'cmd' is skipped.\\n    # Let's look at R1 again: words_str='cmd \\\"arg 1\\\" arg2', cword_str='2' -> (['arg 1'], 'arg2')\\n    # This implies the 0-th element 'cmd' is NOT part of the preceding arguments.\\n    # Let's check R2: words_str='cmd', cword_str='1' -> ([], '')\\n    # If words_str='cmd', split_arg_string returns ['cmd']. len is 1. cword is 1.\\n    # cword == len(words), so it returns ([], ''). This matches R2.\\n    # If words_str='cmd \\\"arg 1\\\" arg2', split_arg_string returns ['cmd', 'arg 1', 'arg2'].\\n    # len is 3. cword is 2. cword < len(words).\\n    # Preceding: words[1:2] -> ['arg 1']. Current: words[2] -> 'arg2'.\\n    # This matches R1 if we skip the first word (the command).\\n\\n    # Let's refine the logic:\\n    # words = split_arg_string(words_str)\\n    # cword = int(cword_str)\\n    # if cword <= 0:\\n    #     return [], \\\"\\\"\\n    # if cword >= len(words):\\n    #     # If we are at the end of the string and it's an incomplete token,\\n    #     # split_arg_string already included it.\\n    #     # If cword == len(words), we are at a new empty token.\\n    #     return words[1:cword], \\\"\\\"\\n\\n    # Let's try to implement it simply to satisfy the rules.\\n    words = split_arg_string(words_str)\\n    cword = int(cword_str)\\n\\n    if cword >= len(words):\\n        return words[1:cword], \\\"\\\"\\n\\n    return words[1:cword], words[cword]\\n\"\n  }\n]\n}",
+  "role": "D-reference",
+  "run_id": "20261125T153113Z-generate-0bb11d",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 9.265,
+  "seed": 5,
+  "started_at": "2026-11-25T15:59:56.062206+00:00",
+  "status": "invalid_output",
+  "temperature": 0.7,
+  "timeout_s": 600.0,
+  "tokens_in": 2332,
+  "tokens_out": 1145,
+  "try": 1
+}

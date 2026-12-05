@@ -1,0 +1,61 @@
+# C5 (Step 2 §5): a real bug at the pin, based on upstream issue #3914.
+# Picked by the user on 2026-11-24. The instruction is written from this contract, not from the issue text.
+# repro.py shows the bug at the pin; the builder runs it and keeps its output in repoforge-build.json.
+schema_version = "repoforge-contract/1"
+instruction = "instruction.md"
+reference_patch = "reference.diff"
+feature_tests = "test_feature.py"
+reproduction = "repro.py"
+
+[repo]
+url = "https://github.com/pallets/click"
+tag = "8.5.1"
+commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+adapter = "click"
+
+[task]
+id = "envvar-error-hint"
+title = "Fix: error messages omit the env var derived from auto_envvar_prefix"
+type = "bugfix"
+description = "With show_envvar=True and auto_envvar_prefix, click's help names the derived env var but missing/invalid-value errors do not; make the errors name it"
+difficulty = "medium"
+expert_time_estimate_min = 30
+junior_time_estimate_min = 120
+keywords = ["click", "python", "cli", "bugfix", "envvar", "error-messages"]
+guard_note = "The 6 guards keep an explicit envvar (string or list) taking priority over the derived name, and keep error messages free of any env var hint when show_envvar is False, allow_from_autoenv is False, there is no prefix, or get_error_hint has no context, so a fix that names the variable too eagerly fails."
+
+[task.variation]
+area = "error-reporting"
+rule_kinds = ["error-format", "source-precedence", "cross-command"]
+api_surface = "changed-behaviour"
+
+[task.public_prior_attempt]
+# The issue is public; no pull request for it exists (searched 2026-11-24).
+kind = "none"
+issue = "https://github.com/pallets/click/issues/3914"
+urls = []
+
+[[wrong_patches]]
+id = "w1-ignores-allow-from-autoenv"
+path = "wrong/w1-ignores-allow-from-autoenv.diff"
+breaks = "Derives the name without checking allow_from_autoenv, so an option that never reads the variable names it"
+expect_failing = ["test_allow_from_autoenv_false_has_no_hint"]
+
+[[wrong_patches]]
+id = "w2-root-prefix-in-subcommands"
+path = "wrong/w2-root-prefix-in-subcommands.diff"
+breaks = "Uses the root context's prefix, so a subcommand reports MYAPP_PORT instead of MYAPP_SERVE_PORT"
+expect_failing = ["test_nested_group_uses_the_subcommand_prefix"]
+
+[[wrong_patches]]
+id = "w3-derived-name-without-show-envvar"
+path = "wrong/w3-derived-name-without-show-envvar.diff"
+breaks = "Names the derived variable even when show_envvar=False"
+expect_failing = ["test_show_envvar_false_has_no_hint"]
+
+[resources]
+cpus = 2
+memory_mb = 4096
+agent_timeout_sec = 1800
+verifier_timeout_sec = 600
+build_timeout_sec = 900

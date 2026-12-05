@@ -1,0 +1,51 @@
+{
+ "id": "a6e0d293",
+ "set": "E1",
+ "spec": "specs/click/p2-dev/a6e0d293.ir.yaml",
+ "commit": "a6e0d2936891030f5092c9869c7391104f6721d9",
+ "parent": "1a4d8c1bb1e8f8e214ede7223bd2c05dc2ce006a",
+ "truth": {
+  "binding": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.prompt_for_value",
+    "kind": "edit",
+    "lines": [
+     2806
+    ],
+    "code": [
+     "**({\"show_default\": self.show_default} if isinstance(self.show_default, bool) else {}),"
+    ],
+    "imports_only": false
+   }
+  ],
+  "upstream": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.prompt_for_value",
+    "kind": "edit",
+    "lines": [
+     2798,
+     2806
+    ],
+    "code": [
+     "prompt_kwargs: t.Any = {}",
+     "if isinstance(self.show_default, bool):",
+     "prompt_kwargs[\"show_default\"] = self.show_default",
+     "**prompt_kwargs,"
+    ],
+    "imports_only": false
+   }
+  ]
+ },
+ "binding": {
+  "rung": "deterministic",
+  "tried": 1,
+  "units": [
+   "prompt:show-default-bool"
+  ],
+  "unresolved": [],
+  "patch": "diff --git a/src/click/core.py b/src/click/core.py\nindex cc0d460..4e3c91d 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2803,6 +2803,7 @@ class Option(Parameter):\n             show_choices=self.show_choices,\n             confirmation_prompt=self.confirmation_prompt,\n             value_proc=lambda x: self.process_value(ctx, x),\n+        **({\"show_default\": self.show_default} if isinstance(self.show_default, bool) else {}),\n         )\n \n     def resolve_envvar_value(self, ctx: Context) -> str | None:\n"
+ },
+ "upstream_diff": "diff --git a/CHANGES.rst b/CHANGES.rst\nindex 097a79f..ad62712 100644\n--- a/CHANGES.rst\n+++ b/CHANGES.rst\n@@ -34,6 +34,8 @@ Unreleased\n -   Show the ``types.ParamType.name`` for ``types.Choice`` options within\n     ``--help`` message if ``show_choices=False`` is specified.\n     :issue:`2356`\n+-   Do not display default values in prompts when ``Option.show_default`` is\n+    ``False``. :pr:`2509`\n \n \n Version 8.1.8\ndiff --git a/src/click/core.py b/src/click/core.py\nindex cc0d460..66af779 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2795,6 +2795,12 @@ class Option(Parameter):\n         if self.is_bool_flag:\n             return confirm(self.prompt, default)\n \n+        # If show_default is set to True/False, provide this to `prompt` as well. For\n+        # non-bool values of `show_default`, we use `prompt`'s default behavior\n+        prompt_kwargs: t.Any = {}\n+        if isinstance(self.show_default, bool):\n+            prompt_kwargs[\"show_default\"] = self.show_default\n+\n         return prompt(\n             self.prompt,\n             default=default,\n@@ -2803,6 +2809,7 @@ class Option(Parameter):\n             show_choices=self.show_choices,\n             confirmation_prompt=self.confirmation_prompt,\n             value_proc=lambda x: self.process_value(ctx, x),\n+            **prompt_kwargs,\n         )\n \n     def resolve_envvar_value(self, ctx: Context) -> str | None:\n"
+}

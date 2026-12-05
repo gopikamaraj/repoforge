@@ -1,0 +1,64 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..4e2a8f7 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -3710,11 +3710,14 @@ class Argument(Parameter):
+ 
+     param_type_name = "argument"
+ 
++    show_envvar: bool
++
+     def __init__(
+         self,
+         param_decls: cabc.Sequence[str],
+         required: bool | None = None,
+         help: str | None = None,
++        show_envvar: bool = False,
+         **attrs: t.Any,
+     ) -> None:
+         # Auto-detect the requirement status of the argument if not explicitly set.
+@@ -3730,7 +3733,10 @@ class Argument(Parameter):
+         if "multiple" in attrs:
+             raise TypeError("__init__() got an unexpected keyword argument 'multiple'.")
+ 
+-        super().__init__(param_decls, required=required, help=help, **attrs)
++        super().__init__(
++            param_decls, required=required, help=help, **attrs
++        )
++        self.show_envvar = show_envvar
+ 
+     @property
+     def human_readable_name(self) -> str:
+@@ -3779,7 +3785,7 @@ class Argument(Parameter):
+     def get_usage_pieces(self, ctx: Context) -> list[str]:
+         return [self.make_metavar(ctx)]
+ 
+-    def get_help_record(self, ctx: Context) -> tuple[str, str]:
++    def get_help_record(self, ctx: Context) -> tuple[str, str] | None:
+         """Returns the argument's help row: its metavar and its help text.
+ 
+         Unlike :meth:`Option.get_help_record`, this never returns ``None``. An
+@@ -3790,7 +3796,22 @@ class Argument(Parameter):
+             Always returns a tuple. It used to return ``None`` when ``help`` was
+             not set.
+         """
+-        return self.make_metavar(ctx), self.help or ""
++        help_text = self.help or ""
++
++        if self.show_envvar:
++            envvar = self.envvar
++            if envvar:
++                if isinstance(envvar, str):
++                    envvar_str = envvar
++                else:
++                    envvar_str = ", ".join(str(d) for d in envvar)
++
++                if help_text:
++                    help_text += f"  [env var: {envvar_str}]"
++                else:
++                    help_text = f"[env var: {envvar_str}]"
++
++        return self.make_metavar(ctx), help_text
+ 
+     def get_error_hint(self, ctx: Context | None) -> str:
+         if ctx is not None:

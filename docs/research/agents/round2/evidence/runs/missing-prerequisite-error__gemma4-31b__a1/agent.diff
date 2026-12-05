@@ -1,0 +1,59 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..c70eb11 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -37,6 +37,7 @@ from .exceptions import MissingParameter as MissingParameter
+ from .exceptions import NoSuchCommand as NoSuchCommand
+ from .exceptions import NoSuchOption as NoSuchOption
+ from .exceptions import UsageError as UsageError
++from .exceptions import MissingPrerequisite as MissingPrerequisite
+ from .formatting import HelpFormatter as HelpFormatter
+ from .formatting import wrap_text as wrap_text
+ from .globals import get_current_context as get_current_context
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..e71fba1 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -329,6 +329,42 @@ class BadArgumentUsage(UsageError):
+     """
+ 
+ 
++
++class MissingPrerequisite(UsageError):
++    """Raised if a parameter is supplied but its prerequisites are missing."""
++
++    param_name: str
++    prerequisites: tuple[str, ...]
++
++    def __init__(
++        self,
++        param_name: str,
++        prerequisites: str | cabc.Sequence[str],
++        message: str | None = None,
++        ctx: Context | None = None,
++    ) -> None:
++        if isinstance(prerequisites, str):
++            if not prerequisites:
++                raise ValueError("At least one prerequisite must be provided.")
++            self.prerequisites = (prerequisites,)
++        elif isinstance(prerequisites, cabc.Sequence):
++            if not prerequisites:
++                raise ValueError("At least one prerequisite must be provided.")
++            self.prerequisites = tuple(prerequisites)
++        else:
++            raise TypeError("prerequisites must be a string or a sequence of strings")
++
++        self.param_name = param_name
++
++        if message is None:
++            formatted_prereqs = ", ".join(self.prerequisites)
++            message = f"Missing prerequisite for '{param_name}': {formatted_prereqs}"
++
++        super().__init__(message, ctx)
++
++    def format_message(self) -> str:
++        return self.message
++
+ class NoArgsIsHelpError(UsageError):
+     ctx: Context
+ 

@@ -1,0 +1,124 @@
+schema_version: repoforge-ir/1
+id: max-uses-rename
+kind: feature
+title: Limit how often a multiple option may be used (zq1_m / zq0_m)
+summary: Options with multiple=True gain zq0_m and zq1_m. Explicit uses (command-line
+  occurrences, or the items of an environment variable) above zq0_m are a usage error;
+  fewer than zq1_m values, from any source including the default, are an invalid value.
+provenance: human-authored
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+api:
+- kind: new_parameter
+  owner: Option
+  name: zq0_m
+  signature: click.Option(..., zq0_m=None)
+  value_type: int
+  default: null
+  info_dict: true
+  binds: accumulate.max_count
+  doc: Largest number of values the option accepts from the command line or the environment.
+    None means no limit.
+- kind: new_parameter
+  owner: Option
+  name: zq1_m
+  signature: click.Option(..., zq1_m=None)
+  value_type: int
+  default: null
+  info_dict: true
+  binds: length.min
+  doc: Smallest number of values the option must end up with, from whatever source.
+    None means no minimum.
+command:
+  name: cli
+  params:
+  - name: zq3_t
+    decls:
+    - -t
+    - --zq3_t
+    kind: option
+    type: str
+    multiple: true
+    envvar: APP_TAGS
+    api_args:
+      zq0_m: 3
+      zq1_m: 2
+  - name: zq2_n
+    decls:
+    - --zq2_n
+    kind: option
+    type: str
+ops:
+- id: tag_cli
+  op: read_source
+  param: zq3_t
+  source: cli
+- id: tag_env
+  op: read_source
+  param: zq3_t
+  source: env
+- id: tag_cfg
+  op: read_source
+  param: zq3_t
+  source: config
+- id: tag_def
+  op: read_source
+  param: zq3_t
+  source: default
+- id: tag_src
+  op: resolve_precedence
+  param: zq3_t
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - tag_cli
+  - tag_env
+  - tag_cfg
+  - tag_def
+- id: tag_uses
+  op: accumulate
+  param: zq3_t
+  policy: append
+  max_count: 3
+  inclusive: true
+  count_sources:
+  - cli
+  - env
+  after:
+  - tag_src
+  on_error: too_many_msg
+- id: tag_min
+  op: validate
+  param: zq3_t
+  after:
+  - tag_uses
+  on_error: too_few_msg
+  predicate:
+    kind: length
+    min: 2
+    min_inclusive: true
+    applies_to: items
+    skip_when_default: false
+- id: too_many_msg
+  op: format_error
+  error_class: usage
+  template: Option {option} was used {count} times; at most {limit} are allowed.
+  fields:
+    option: param.opts
+    count: count
+    limit: limit
+- id: too_few_msg
+  op: format_error
+  error_class: bad_parameter
+  template: got {count} values, but at least {limit} are required.
+  fields:
+    count: count
+    limit: limit
+unexpressed:
+- rule: zq0_m / zq1_m on an option without multiple=True
+  why: Declaration-time behaviour; not specified and not tested.

@@ -1,0 +1,177 @@
+[system]
+You write black-box pytest tests for a feature contract in a Python repository. You see only the contract,
+not any implementation. Write ONE complete test module.
+
+Requirements:
+- Import only pytest, the standard library and the package under test, and use only its PUBLIC API.
+- The new API does not exist yet when the tests are first run. Never import a NEW name at module level
+  ('from pkg import new_thing' makes the whole module fail to import); write 'import pkg' and use
+  pkg.new_thing inside each test, so each test fails on its own.
+- Copy the `rule` function from <harness> into the module after the imports (do not import it from
+  anywhere; there is no harness module), then decorate EVERY test with
+  @rule("<rule id>", "<case kind>") (one or more), using the rule ids and kinds from <required_cases>.
+  Every required (rule, kind) pair must be covered by at least one test. Guard tests use @rule("*", "guard")
+  and check existing behaviour that must NOT change; they must pass before and after the change.
+- Each test asserts exact values or exact messages from the contract. No test may pass when the feature is
+  missing, except guard tests.
+- Guard tests may only rely on existing behaviour you can be sure of from <public_api> (signatures and
+  docstrings at the current version). Keep them simple: the existing API called WITHOUT the new feature
+  behaves as before. If you are not sure what the current output is, compare two calls instead of
+  hard-coding an exact string.
+- Prefer many small tests (10-25) with descriptive names. Plain functions only, no classes.
+- Deterministic: no network, no sleeping, no randomness, no files outside tmp_path.
+- If a CLI is involved, use the package's own test runner.
+- Only assert what the contract states. If the contract does not fix a detail, do not test it.
+
+Notes for this repository:
+- Drive commands with click.testing.CliRunner().invoke(cli, [args]).
+- A command's return value is NOT printed; a command must call click.echo(...) to produce output.
+- With CliRunner, a click.ClickException (or subclass) sets exit_code 1 (UsageError/BadParameter: 2) and its message appears in result.output; any other exception is caught and stored in result.exception with exit_code 1, and its message is NOT in result.output.
+- Prefer calling public functions and methods directly where the contract allows it.
+
+[user]
+<contract>
+{
+ "title": "Change default value display in help output to include type name",
+ "task_type": "change",
+ "instruction": "# Change default value display in help output to include type name\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\nModify the help formatting logic so that when a default value is displayed, it is prefixed with its type name in parentheses, providing more clarity to the user about the expected type of the default value.\n\n## Public API\n\nThe change affects the output of `click.Command.get_help()` and `click.Command.get_usage()` when `show_default=True` is active on parameters.\n\n## Rules\n\n- **R1.** When an `Option` has `show_default=True` and a `type` defined (e.g., `click.INT`), the help text for that option must format the default part as `[default: 10 (int)]` instead of `[default: 10]`.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "output-format",
+   "text": "When an `Option` has `show_default=True` and a `type` defined (e.g., `click.INT`), the help text for that option must format the default part as `[default: 10 (int)]` instead of `[default: 10]`."
+  }
+ ],
+ "api_sketch": "The change affects the output of `click.Command.get_help()` and `click.Command.get_usage()` when `show_default=True` is active on parameters."
+}
+</contract>
+
+<required_cases>
+[
+ {
+  "rule": "R1",
+  "kind": "normal"
+ },
+ {
+  "rule": "R1",
+  "kind": "boundary"
+ },
+ {
+  "rule": "*",
+  "kind": "guard"
+ }
+]
+</required_cases>
+
+<public_api>
+Area `core-parsing`: files ['src/click/core.py', 'src/click/parser.py']
+
+## module click.core (src/click/core.py)
+class ParameterSource(enum.IntEnum): This is an :class:`~enum.IntEnum` that indicates the source of a parameter's value.
+class Context: The context is a special internal object that holds state relevant for the script execution at every single level.  It's normally invisible to commands unless they opt-in to getting access to it.
+    def __init__(self, command: Command, parent: Context | None=None, info_name: str | None=None, obj: t.Any | None=None, auto_envvar_prefix: str | None=None, default_map: cabc.MutableMapping[str, t.Any] | None=None, terminal_width: int | None=None, max_content_width: int | None=None, resilient_parsing: bool=False, allow_extra_args: bool | None=None, allow_interspersed_args: bool | None=None, ignore_unknown_options: bool | None=None, help_option_names: list[str] | None=None, token_normalize_func: t.Callable[[str], str] | None=None, color: bool | None=None, show_default: bool | None=None) -> None
+    def protected_args(self) -> list[str]
+    def to_info_dict(self) -> dict[str, t.Any]  # Gather information that could be useful for a tool generating user-facing documentation. This traver
+    def scope(self, cleanup: bool=True) -> cabc.Generator[Context]  # This helper method can be used with the context object to promote it to the current thread local (se
+    def meta(self) -> dict[str, t.Any]  # This is a dictionary which is shared with all the contexts that are nested.  It exists so that click
+    def make_formatter(self) -> HelpFormatter  # Creates the :class:`~click.HelpFormatter` for the help and usage output.
+    def with_resource(self, context_manager: AbstractContextManager[V]) -> V  # Register a resource as if it were used in a ``with`` statement. The resource will be cleaned up when
+    def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]  # Register a function to be called when the context tears down.
+    def close(self) -> None  # Invoke all close callbacks registered with :meth:`call_on_close`, and exit all context managers ente
+    def command_path(self) -> str  # The computed command path.  This is used for the ``usage`` information on the help page.  It's autom
+    def find_root(self) -> Context  # Finds the outermost context.
+    def find_object(self, object_type: type[V]) -> V | None  # Finds the closest object of a given type.
+    def ensure_object(self, object_type: type[V]) -> V  # Like :meth:`find_object` but sets the innermost object to a new instance of `object_type` if it does
+    def lookup_default(self, name: str, call: bool=True) -> t.Any | None  # Get the default for a parameter from :attr:`default_map`.
+    def fail(self, message: str) -> t.NoReturn  # Aborts the execution of the program with a specific error message.
+    def abort(self) -> t.NoReturn  # Aborts the script.
+    def exit(self, code: int=0) -> t.NoReturn  # Exits the application with a given exit code.
+    def get_usage(self) -> str  # Helper method to get formatted usage string for the current context and command.
+    def get_help(self) -> str  # Helper method to get formatted help page for the current context and command.
+    def invoke(self, callback: Command | t.Callable[..., V], /, *args: t.Any, **kwargs: t.Any) -> t.Any | V  # Invokes a command callback in exactly the way it expects.  There are two ways to invoke this method:
+    def forward(self, cmd: Command, /, *args: t.Any, **kwargs: t.Any) -> t.Any  # Similar to :meth:`invoke` but fills in default keyword arguments from the current context if the oth
+    def set_parameter_source(self, name: str, source: ParameterSource) -> None  # Set the source of a parameter. This indicates the location from which the value of the parameter was
+    def get_parameter_source(self, name: str) -> ParameterSource | None  # Get the source of a parameter. This indicates the location from which the value of the parameter was
+class Command: Commands are the basic building block of command line interfaces in Click.  A basic command handles command line parsing and might dispatch more parsing to commands nested below it.
+    def __init__(self, name: str | None, context_settings: cabc.MutableMapping[str, t.Any] | None=None, callback: t.Callable[..., t.Any] | None=None, params: list[Parameter] | None=None, help: str | None=None, epilog: str | None=None, short_help: str | None=None, options_metavar: str | None='[OPTIONS]', add_help_option: bool=True, no_args_is_help: bool=False, hidden: bool=False, deprecated: bool | str=False) -> None
+    def to_info_dict(self, ctx: Context) -> dict[str, t.Any]
+    def get_usage(self, ctx: Context) -> str  # Formats the usage line into a string and returns it.
+    def get_params(self, ctx: Context) -> list[Parameter]
+    def format_usage(self, ctx: Context, formatter: HelpFormatter) -> None  # Writes the usage line into the formatter.
+    def collect_usage_pieces(self, ctx: Context) -> list[str]  # Returns all the pieces that go into the usage line and returns it as a list of strings.
+    def get_help_option_names(self, ctx: Context) -> list[str]  # Returns the names for the help option.
+    def get_help_option(self, ctx: Context) -> Option | None  # Returns the help option object.
+    def make_parser(self, ctx: Context) -> _OptionParser  # Creates the underlying option parser for this command.
+    def get_help(self, ctx: Context) -> str  # Formats the help into a string and returns it.
+    def get_short_help_str(self, limit: int=45) -> str  # Gets short help for the command or makes it by shortening the long help string.
+    def format_help(self, ctx: Context, formatter: HelpFormatter) -> None  # Writes the help into the formatter if it exists.
+    def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None  # Writes the help text to the formatter if it exists.
+    def format_options(self, ctx: Context, formatter: HelpFormatter) -> None  # Writes all the options into the formatter if they exist.
+    def format_arguments(self, ctx: Context, formatter: HelpFormatter) -> None  # Writes all arguments into the formatter, if at least one is documented.
+    def format_epilog(self, ctx: Context, formatter: HelpFormatter) -> None  # Writes the epilog into the formatter if it exists.
+    def make_context(self, info_name: str | None, args: list[str], parent: Context | None=None, **extra: t.Any) -> Context  # This function when given an info name and arguments will kick off the parsing and create a new :clas
+    def parse_args(self, ctx: Context, args: list[str]) -> list[str]
+    def invoke(self, ctx: Context) -> t.Any  # Given a context, this invokes the attached callback (if it exists) in the right way.
+    def shell_complete(self, ctx: Context, incomplete: str) -> list[CompletionItem]  # Return a list of completions for the incomplete value. Looks at the names of options and chained mul
+    def main(self, args: cabc.Sequence[str] | None=None, prog_name: str | None=None, complete_var: str | None=None, standalone_mode: bool=True, windows_expand_args: bool=True, **extra: t.Any) -> t.Any  # This is the way to invoke a script with all the bells and whistles as a command line application.  T
+class Group(Command): A group is a command that nests other commands (or more groups).
+    def __init__(self, name: str | None=None, commands: cabc.MutableMapping[str, Command] | cabc.Sequence[Command] | None=None, invoke_without_command: bool=False, no_args_is_help: bool | None=None, subcommand_metavar: str | None=None, chain: bool=False, result_callback: t.Callable[..., t.Any] | None=None, **kwargs: t.Any) -> None
+    def to_info_dict(self, ctx: Context) -> dict[str, t.Any]
+    def add_command(self, cmd: Command, name: str | None=None) -> None  # Registers another :class:`Command` with this group.  If the name is not provided, the name of the co
+    def command(self, *args: t.Any, **kwargs: t.Any) -> t.Callable[[t.Callable[..., t.Any]], Command] | Command  # A shortcut decorator for declaring and attaching a command to the group. This takes the same argumen
+    def group(self, *args: t.Any, **kwargs: t.Any) -> t.Callable[[t.Callable[..., t.Any]], Group] | Group  # A shortcut decorator for declaring and attaching a group to the group. This takes the same arguments
+    def result_callback(self, replace: bool=False) -> t.Callable[[F], F]  # Adds a result callback to the command.  By default if a result callback is already registered this w
+    def get_command(self, ctx: Context, cmd_name: str) -> Command | None  # Given a context and a command name, this returns a :class:`Command` object if it exists or returns `
+    def list_commands(self, ctx: Context) -> list[str]  # Returns a list of subcommand names in the order they should appear.
+    def collect_usage_pieces(self, ctx: Context) -> list[str]
+    def format_options(self, ctx: Context, formatter: HelpFormatter) -> None
+    def format_commands(self, ctx: Context, formatter: HelpFormatter) -> None  # Extra format methods for multi methods that adds all the commands after the options.
+    def parse_args(self, ctx: Context, args: list[str]) -> list[str]
+    def invoke(self, ctx: Context) -> t.Any
+    def resolve_command(self, ctx: Context, args: list[str]) -> tuple[str | None, Command | None, list[str]]
+    def shell_complete(self, ctx: Context, incomplete: str) -> list[CompletionItem]  # Return a list of completions for the incomplete value. Looks at the names of options, subcommands, a
+class CommandCollection(Group): A :class:`Group` that looks up subcommands on other groups. If a command is not found on this group, each registered source is checked in order. Parameters on a source are not added to this group, and a source's callback is not invoked whe…
+    def __init__(self, name: str | None=None, sources: list[Group] | None=None, **kwargs: t.Any) -> None
+    def add_source(self, group: Group) -> None  # Add a group as a source of commands.
+    def get_command(self, ctx: Context, cmd_name: str) -> Command | None
+    def list_commands(self, ctx: Context) -> list[str]
+class Parameter(ABC): A parameter to a command comes in two versions: they are either :class:`Option`\s or :class:`Argument`\s.  Other subclasses are currently not supported by design as some of the internals for parsing are intentionally not finalized.
+    def __init__(self, param_decls: cabc.Sequence[str] | None=None, type: types.ParamType[t.Any] | t.Any | None=None, required: bool=False, default: t.Any | t.Callable[[], t.Any] | None=UNSET, callback: t.Callable[[Context, Parameter, t.Any], t.Any] | None=None, nargs: int | None=None, multiple: bool=False, metavar: str | None=None, expose_value: bool=True, is_eager: bool=False, envvar: str | cabc.Sequence[str] | None=None, shell_complete: t.Callable[[Context, Parameter, str], list[CompletionItem] | list[str]] | None=None, deprecated: bool | str=False, help: str | None=None) -> None
+    def to_info_dict(self) -> dict[str, t.Any]  # Gather information that could be useful for a tool generating user-facing documentation.
+    def human_readable_name(self) -> str  # Returns the human readable name of this parameter.  This is the same as the name for options, but th
+    def make_metavar(self, ctx: Context) -> str
+    def get_default(self, ctx: Context, call: bool=True) -> t.Any | t.Callable[[], t.Any] | None  # Get the default for the parameter. Tries :meth:`Context.lookup_default` first, then the local defaul
+    def add_to_parser(self, parser: _OptionParser, ctx: Context) -> None
+    def consume_value(self, ctx: Context, opts: cabc.Mapping[str, t.Any]) -> tuple[t.Any, ParameterSource]  # Returns the parameter value produced by the parser.
+    def type_cast_value(self, ctx: Context, value: t.Any) -> t.Any  # Convert and validate a value against the parameter's :attr:`type`, :attr:`multiple`, and :attr:`narg
+    def value_is_missing(self, value: t.Any) -> bool  # A value is considered missing if:
+    def process_value(self, ctx: Context, value: t.Any) -> t.Any  # Process the value of this parameter:
+    def resolve_envvar_value(self, ctx: Context) -> str | None  # Returns the value found in the environment variable(s) attached to this parameter.
+    def value_from_envvar(self, ctx: Context) -> str | cabc.Sequence[str] | None  # Process the raw environment variable string for this parameter.
+    def handle_parse_result(self, ctx: Context, opts: cabc.Mapping[str, t.Any], args: list[str]) -> tuple[t.Any, list[str]]  # Process the value produced by the parser from user input.
+    def get_help_record(self, ctx: Context) -> tuple[str, str] | None
+    def get_usage_pieces(self, ctx: Context) -> list[str]
+    def get_error_hint(self, ctx: Context | None) -> str  # Get a stringified version of the param for use in error messages to indicate which param caused the 
+    def shell_complete(self, ctx: Context, incomplete: str) -> list[CompletionItem]  # Return a list of completions for the incomplete value. If a ``shell_complete`` function was given du
+class Option(Parameter): Options are usually optional values on the command line and have some extra features that arguments don't have.
+    def __init__(self, param_decls: cabc.Sequence[str] | None=None, show_default: bool | str | None=None, prompt: bool | str=False, confirmation_prompt: bool | str=False, prompt_required: bool=True, hide_input: bool=False, is_flag: bool | None=None, flag_value: t.Any=UNSET, multiple: bool=False, count: bool=False, allow_from_autoenv: bool=True, type: types.ParamType[t.Any] | t.Any | None=None, help: str | None=None, hidden: bool=False, show_choices: bool=True, show_envvar: bool=False, deprecated: bool | str=False, **attrs: t.Any) -> None
+    def is_bool_flag(self) -> bool  # ``True`` when this option is a flag with a boolean type.
+    def flag_activation_value(self) -> t.Any  # Value the function receives when this flag is activated on the command line.
+    
+… (excerpt truncated)
+
+</public_api>
+
+<harness>
+def rule(rule_id, kind):
+    """RepoForge coverage tag: the contract rule and case kind this test pins (checked statically)."""
+
+    def tag(fn):
+        fn.repoforge_rules = getattr(fn, "repoforge_rules", ()) + ((rule_id, kind),)
+        return fn
+
+    return tag
+
+</harness>
+
+Answer with one JSON object matching the response schema. No prose outside it.

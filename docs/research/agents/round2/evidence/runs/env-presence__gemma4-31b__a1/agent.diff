@@ -1,0 +1,54 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..95e8c7d 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2998,6 +2998,7 @@ class Option(Parameter):
+         hidden: bool = False,
+         show_choices: bool = True,
+         show_envvar: bool = False,
++        env_presence: bool = False,
+         deprecated: bool | str = False,
+         **attrs: t.Any,
+     ) -> None:
+@@ -3055,6 +3056,9 @@ class Option(Parameter):
+         self.show_envvar = show_envvar
+ 
+         # Phase 5: validate. Raises on illegal kwarg combinations.
++        self.env_presence = env_presence
++        if self.env_presence and not self.envvar:
++            raise TypeError(f"'{self.opts[0]}' env_presence={self.env_presence} requires 'envvar' to be set.")
+         self._validate(prompt, deprecated)
+ 
+     @property
+@@ -3077,7 +3081,7 @@ class Option(Parameter):
+         """
+         if self.flag_value is UNSET:
+             return True if self.is_flag else None
+-        return self.flag_value
++        return self.flag_activation_value
+ 
+     def _infer_flag_kind(
+         self, is_flag: bool | None, flag_value: t.Any
+@@ -3598,6 +3602,8 @@ class Option(Parameter):
+         # Non-boolean flags are more liberal in what they accept. But a flag being a
+         # flag, its envvar value still needs to be analyzed to determine if the flag is
+         # activated or not.
++        if self.is_flag and self.env_presence:
++            return self.flag_activation_value
+         if self.is_flag and not self.is_bool_flag:
+             # An exact match against ``flag_value`` (a non-bool flag always has one
+             # explicitly set) returns it directly. Otherwise the value is analyzed as a
+@@ -3607,11 +3613,11 @@ class Option(Parameter):
+             # :meth:`consume_value` no longer has to repeat it in a source-checked
+             # branch.
+             if rv == self.flag_value:
+-                return self.flag_value
++                return self.flag_activation_value
+             parsed = types.BoolParamType.str_to_bool(rv)
+             if parsed is None:
+                 return None
+-            return self.flag_value if parsed else False
++            return self.flag_activation_value if parsed else False
+ 
+         # Split the envvar value if it is allowed to be repeated.
+         value_depth = (self.nargs != 1) + bool(self.multiple)

@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="13" skipped="0" tests="18" time="0.491" timestamp="2026-11-30T08:38:29.626371+00:00" hostname="7c5b73b03554"><testcase classname="" name="test_invoke_member_is_ordered_between_environment_and_default_map" time="0.005"><failure message="AttributeError: type object 'ParameterSource' has no attribute 'INVOKE'">def test_invoke_member_is_ordered_between_environment_and_default_map():
+&gt;       assert click.ParameterSource.INVOKE is PS.INVOKE
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: type object 'ParameterSource' has no attribute 'INVOKE'
+
+/tests/test_feature.py:49: AttributeError</failure></testcase><testcase classname="" name="test_invoke_keyword_argument_reports_invoke" time="0.004"><failure message="AttributeError: type object 'ParameterSource' has no attribute 'INVOKE'">def test_invoke_keyword_argument_reports_invoke():
+        cli, seen = make_cli(lambda ctx, t: ctx.invoke(t, count=42))
+        run(cli, ["dist"])
+&gt;       assert seen == [(42, PS.INVOKE, "x", PS.DEFAULT)]
+                             ^^^^^^^^^
+E       AttributeError: type object 'ParameterSource' has no attribute 'INVOKE'
+
+/tests/test_feature.py:61: AttributeError</failure></testcase><testcase classname="" name="test_invoke_keyword_argument_ignores_the_callers_own_source" time="0.003"><failure message="AttributeError: type object 'ParameterSource' has no attribute 'INVOKE'">def test_invoke_keyword_argument_ignores_the_callers_own_source():
+        cli, seen = make_cli(lambda ctx, t: ctx.invoke(t, count=42))
+        run(cli, ["dist", "--count", "5"])
+&gt;       assert seen[0][:2] == (42, PS.INVOKE)
+                                   ^^^^^^^^^
+E       AttributeError: type object 'ParameterSource' has no attribute 'INVOKE'
+
+/tests/test_feature.py:67: AttributeError</failure></testcase><testcase classname="" name="test_invoke_keyword_argument_equal_to_default_still_reports_invoke" time="0.003"><failure message="AttributeError: type object 'ParameterSource' has no attribute 'INVOKE'">def test_invoke_keyword_argument_equal_to_default_still_reports_invoke():
+        cli, seen = make_cli(lambda ctx, t: ctx.invoke(t, count=1, name="x"))
+        run(cli, ["dist"])
+&gt;       assert seen == [(1, PS.INVOKE, "x", PS.INVOKE)]
+                            ^^^^^^^^^
+E       AttributeError: type object 'ParameterSource' has no attribute 'INVOKE'
+
+/tests/test_feature.py:73: AttributeError</failure></testcase><testcase classname="" name="test_invoke_arguments_too" time="0.002"><failure message="AttributeError: type object 'ParameterSource' has no attribute 'INVOKE'">def test_invoke_arguments_too():
+        seen = []
+    
+        @click.command()
+        @click.argument("src", default="a")
+        @click.argument("dst", required=False)
+        @click.pass_context
+        def copy(ctx, src, dst):
+            seen.append((ctx.get_parameter_source("src"), ctx.get_parameter_source("dst")))
+    
+        @click.command()
+        @click.pass_context
+        def main(ctx):
+            ctx.invoke(copy, dst="b")
+    
+        run(main, [])
+&gt;       assert seen == [(PS.DEFAULT, PS.INVOKE)]
+                                     ^^^^^^^^^
+E       AttributeError: type object 'ParameterSource' has no attribute 'INVOKE'
+
+/tests/test_feature.py:92: AttributeError</failure></testcase><testcase classname="" name="test_invoke_filled_default_reports_default" time="0.004"><failure message="AssertionError: assert [(1, None, 'x', None)] == [(1, &lt;Paramet....DEFAULT: 5&gt;)]&#10;  &#10;  At index 0 diff: (1, None, 'x', None) != (1, &lt;ParameterSource.DEFAULT: 5&gt;, 'x', &lt;ParameterSource.DEFAULT: 5&gt;)&#10;  Use -v to get more diff">def test_invoke_filled_default_reports_default():
+        cli, seen = make_cli(lambda ctx, t: ctx.invoke(t))
+        run(cli, ["dist"])
+&gt;       assert seen == [(1, PS.DEFAULT, "x", PS.DEFAULT)]
+E       AssertionError: assert [(1, None, 'x', None)] == [(1, &lt;Paramet....DEFAULT: 5&gt;)]
+E         
+E         At index 0 diff: (1, None, 'x', None) != (1, &lt;ParameterSource.DEFAULT: 5&gt;, 'x', &lt;ParameterSource.DEFAULT: 5&gt;)
+E         Use -v to get more diff
+
+/tests/test_feature.py:101: AssertionError</failure></testcase><testcase classname="" name="test_invoke_filled_from_default_map_reports_default_map" time="0.003"><failure message="AssertionError: assert [(7, None, 'x', None)] == [(7, &lt;Paramet....DEFAULT: 5&gt;)]&#10;  &#10;  At index 0 diff: (7, None, 'x', None) != (7, &lt;ParameterSource.DEFAULT_MAP: 4&gt;, 'x', &lt;ParameterSource.DEFAULT: 5&gt;)&#10;  Use -v to get more diff">def test_invoke_filled_from_default_map_reports_default_map():
+        cli, seen = make_cli(lambda ctx, t: ctx.invoke(t))
+        run(cli, ["dist"], default_map={"dist": {"target": {"count": 7}}})
+&gt;       assert seen == [(7, PS.DEFAULT_MAP, "x", PS.DEFAULT)]
+E       AssertionError: assert [(7, None, 'x', None)] == [(7, &lt;Paramet....DEFAULT: 5&gt;)]
+E         
+E         At index 0 diff: (7, None, 'x', None) != (7, &lt;ParameterSource.DEFAULT_MAP: 4&gt;, 'x', &lt;ParameterSource.DEFAULT: 5&gt;)
+E         Use -v to get more diff
+
+/tests/test_feature.py:107: AssertionError</failure></testcase><testcase classname="" name="test_forward_copies_commandline_source" time="0.002"><failure message="assert (5, None) == (5, &lt;Paramete...MMANDLINE: 2&gt;)&#10;  &#10;  At index 1 diff: None != &lt;ParameterSource.COMMANDLINE: 2&gt;&#10;  Use -v to get more diff">def test_forward_copies_commandline_source():
+        cli, seen = make_cli(lambda ctx, t: ctx.forward(t))
+        run(cli, ["dist", "--count", "5"])
+&gt;       assert seen[0][:2] == (5, PS.COMMANDLINE)
+E       assert (5, None) == (5, &lt;Paramete...MMANDLINE: 2&gt;)
+E         
+E         At index 1 diff: None != &lt;ParameterSource.COMMANDLINE: 2&gt;
+E         Use -v to get more diff
+
+/tests/test_feature.py:116: AssertionError</failure></testcase><testcase classname="" name="test_forward_copies_default_source" time="0.003"><failure message="AssertionError: assert [(1, None, 'x', None)] == [(1, &lt;Paramet....DEFAULT: 5&gt;)]&#10;  &#10;  At index 0 diff: (1, None, 'x', None) != (1, &lt;ParameterSource.DEFAULT: 5&gt;, 'x', &lt;ParameterSource.DEFAULT: 5&gt;)&#10;  Use -v to get more diff">def test_forward_copies_default_source():
+        cli, seen = make_cli(lambda ctx, t: ctx.forward(t))
+        run(cli, ["dist"])
+&gt;       assert seen == [(1, PS.DEFAULT, "x", PS.DEFAULT)]
+E       AssertionError: assert [(1, None, 'x', None)] == [(1, &lt;Paramet....DEFAULT: 5&gt;)]
+E         
+E         At index 0 diff: (1, None, 'x', None) != (1, &lt;ParameterSource.DEFAULT: 5&gt;, 'x', &lt;ParameterSource.DEFAULT: 5&gt;)
+E         Use -v to get more diff
+
+/tests/test_feature.py:122: AssertionError</failure></testcase><testcase classname="" name="test_forward_copies_environment_and_default_map_sources" time="0.004"><failure message="assert (9, None) == (9, &lt;Paramete...VIRONMENT: 3&gt;)&#10;  &#10;  At index 1 diff: None != &lt;ParameterSource.ENVIRONMENT: 3&gt;&#10;  Use -v to get more diff">def test_forward_copies_environment_and_default_map_sources():
+        cli, seen = make_cli(lambda ctx, t: ctx.forward(t), envvar="DIST_COUNT")
+        run(cli, ["dist"], env={"DIST_COUNT": "9"})
+&gt;       assert seen[0][:2] == (9, PS.ENVIRONMENT)
+E       assert (9, None) == (9, &lt;Paramete...VIRONMENT: 3&gt;)
+E         
+E         At index 1 diff: None != &lt;ParameterSource.ENVIRONMENT: 3&gt;
+E         Use -v to get more diff
+
+/tests/test_feature.py:128: AssertionError</failure></testcase><testcase classname="" name="test_forward_keyword_argument_reports_invoke" time="0.007"><failure message="AttributeError: type object 'ParameterSource' has no attribute 'INVOKE'">def test_forward_keyword_argument_reports_invoke():
+        cli, seen = make_cli(lambda ctx, t: ctx.forward(t, count=8))
+        run(cli, ["dist", "--count", "5"])
+&gt;       assert seen[0][:2] == (8, PS.INVOKE)
+                                  ^^^^^^^^^
+E       AttributeError: type object 'ParameterSource' has no attribute 'INVOKE'
+
+/tests/test_feature.py:137: AttributeError</failure></testcase><testcase classname="" name="test_forward_value_without_a_recorded_source_reports_invoke" time="0.002"><failure message="AttributeError: type object 'ParameterSource' has no attribute 'INVOKE'">def test_forward_value_without_a_recorded_source_reports_invoke():
+        def body(ctx, t):
+            ctx.params["count"] = 11  # set by code, not by any click parameter of dist
+            ctx.forward(t)
+    
+        cli, seen = make_cli(body, dist_option=False)
+        run(cli, ["dist"])
+&gt;       assert seen == [(11, PS.INVOKE, "x", PS.DEFAULT)]
+                             ^^^^^^^^^
+E       AttributeError: type object 'ParameterSource' has no attribute 'INVOKE'
+
+/tests/test_feature.py:147: AttributeError</failure></testcase><testcase classname="" name="test_forward_after_invoke_keeps_invoke" time="0.002"><failure message="AttributeError: type object 'ParameterSource' has no attribute 'INVOKE'">def test_forward_after_invoke_keeps_invoke():
+        seen = []
+    
+        @click.group()
+        def cli():
+            pass
+    
+        @cli.command()
+        @click.option("--count", type=int, default=1)
+        @click.pass_context
+        def target(ctx, count):
+            seen.append((count, ctx.get_parameter_source("count")))
+    
+        @cli.command()
+        @click.option("--count", type=int, default=1)
+        @click.pass_context
+        def middle(ctx, count):
+            ctx.forward(target)
+    
+        @cli.command()
+        @click.pass_context
+        def top(ctx):
+            ctx.invoke(middle, count=42)
+            ctx.invoke(middle)
+    
+        run(cli, ["top"])
+&gt;       assert seen == [(42, PS.INVOKE), (1, PS.DEFAULT)]
+                             ^^^^^^^^^
+E       AttributeError: type object 'ParameterSource' has no attribute 'INVOKE'
+
+/tests/test_feature.py:176: AttributeError</failure></testcase><testcase classname="" name="test_calling_context_sources_are_not_changed" time="0.002" /><testcase classname="" name="test_names_that_are_not_exposed_parameters_have_no_source" time="0.002" /><testcase classname="" name="test_invoking_a_plain_callback_does_not_record_sources" time="0.002" /><testcase classname="" name="test_command_line_parsing_unchanged" time="0.002" /><testcase classname="" name="test_invoke_and_forward_values_unchanged" time="0.002" /></testsuite></testsuites>

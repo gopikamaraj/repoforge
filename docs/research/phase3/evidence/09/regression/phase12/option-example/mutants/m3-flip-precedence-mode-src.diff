@@ -1,0 +1,50 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..8967871 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2528,6 +2528,20 @@ class Parameter(ABC):
+ 
+         :meta private:
+         """
++        if getattr(self, 'example', None):
++            value = self.value_from_envvar(ctx)
++            if value is not None:
++                return value, ParameterSource.ENVIRONMENT
++            value = opts.get(self.name, UNSET)
++            if value is not UNSET:
++                return value, ParameterSource.COMMANDLINE
++            value = ctx.lookup_default(self.name)
++            if value is not None or ctx._default_map_has(self.name):
++                return value, ParameterSource.DEFAULT_MAP
++            value = self.get_default(ctx)
++            if value is not UNSET:
++                return value, ParameterSource.DEFAULT
++            return UNSET, ParameterSource.DEFAULT
+         # Collect from the parse the value passed by the user to the CLI.
+         value = opts.get(self.name, UNSET)
+         # If the value is set, it means it was sourced from the command line by the
+@@ -2999,6 +3013,7 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        example: str | None = None,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3009,6 +3024,7 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        self.example: str | None = example
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+@@ -3413,6 +3429,8 @@ class Option(Parameter):
+             extra_items.append(extra["range"])
+         if "required" in extra:
+             extra_items.append(_(extra["required"]))
++        if getattr(self, 'example', None) and self.example is not None:
++            extra_items.append('e.g. {value}'.format(value=self.example))
+ 
+         if extra_items:
+             extra_str = "; ".join(extra_items)

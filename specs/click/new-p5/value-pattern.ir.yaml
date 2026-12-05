@@ -1,0 +1,40 @@
+# Phase 5 Stage 4: new task (human-authored by this session). Pin click 8.5.1. A new keyword on the Parameter base
+# class, so options and arguments both take it (here an option declares it; the argument and the other option do
+# not); the pattern check applies to every source of the value.
+schema_version: repoforge-ir/1
+id: value-pattern
+kind: feature
+title: Options and arguments can require their value to match a pattern
+summary: >-
+  click.Parameter gains value_pattern=, so both click.Option and click.Argument accept it. A parameter declared with
+  value_pattern=P rejects a value that does not match the regular expression P as a whole, whichever source the
+  value came from (command line, environment variable, default map or default); the error quotes the value as
+  given. Parameters without it accept any value, as before.
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}
+provenance: human-authored
+api:
+  - {kind: new_parameter, owner: Parameter, name: value_pattern, value_type: str,
+     signature: "click.Option(..., value_pattern=None) / click.Argument(..., value_pattern=None)",
+     doc: "A regular expression the parameter's whole value must match. None means any value."}
+command:
+  name: cli
+  params:
+    - {name: code, decls: ["--code"], default: abc, envvar: APP_CODE, api_args: {value_pattern: "[a-z]+"}}
+    - {name: ref, kind: argument, default: main}
+    - {name: note, decls: ["--note"], default: "x!"}
+ops:
+  - {id: c_cli, op: read_source, param: code, source: cli}
+  - {id: c_env, op: read_source, param: code, source: env}
+  - {id: c_cfg, op: read_source, param: code, source: config}
+  - {id: c_def, op: read_source, param: code, source: default}
+  - {id: c_src, op: resolve_precedence, param: code, order: [cli, env, config, default], after: [c_cli, c_env, c_cfg, c_def]}
+  - {id: c_pat, op: validate, param: code, after: [c_src], on_error: no_match_msg, predicate: {kind: regex, pattern: "[a-z]+"}}
+  - {id: r_cli, op: read_source, param: ref, source: cli}
+  - {id: r_cfg, op: read_source, param: ref, source: config}
+  - {id: r_def, op: read_source, param: ref, source: default}
+  - {id: no_match_msg, op: format_error, error_class: bad_parameter,
+     template: "{value} does not match the required pattern.", fields: {value: raw.repr}}
+  - {id: n_cli, op: read_source, param: note, source: cli}
+  - {id: n_cfg, op: read_source, param: note, source: config}
+  - {id: n_def, op: read_source, param: note, source: default}
+unexpressed: []

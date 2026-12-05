@@ -1,0 +1,2886 @@
+[
+ {
+  "cell": "other x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:restrict-string-to-alphanumeric-characters",
+   "gap_ids": [
+    "scn:restrict-string-to-alphanumeric-characters:27af3e00"
+   ],
+   "kind": "spec",
+   "scenario": "A developer needs to ensure that a username or ID provided via CLI contains only letters and numbers, preventing special characters from reaching the backend.",
+   "spec": {
+    "api": [
+     {
+      "doc": "If True, restricts the input to alphanumeric characters only.",
+      "kind": "new_parameter",
+      "name": "alphanumeric",
+      "owner": "Option",
+      "signature": "Option(..., alphanumeric=True)",
+      "value_type": "bool"
+     }
+    ],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "alphanumeric": true
+       },
+       "decls": [
+        "--username"
+       ],
+       "kind": "option",
+       "name": "username",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "restrict-alphanumeric",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "u_cli",
+      "op": "read_source",
+      "param": "username",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "u_cli"
+      ],
+      "id": "u_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "username"
+     },
+     {
+      "after": [
+       "u_src"
+      ],
+      "id": "u_val",
+      "on_error": "u_err",
+      "op": "validate",
+      "param": "username",
+      "predicate": {
+       "kind": "regex",
+       "pattern": "^[a-zA-Z0-9]*$"
+      }
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "value": "raw.repr"
+      },
+      "id": "u_err",
+      "op": "format_error",
+      "template": "Value {value} must be alphanumeric."
+     }
+    ],
+    "summary": "Ensures that the input value contains only alphanumeric characters (a-z, A-Z, 0-9).",
+    "title": "Restrict string to alphanumeric characters"
+   },
+   "target_cell": {
+    "family": "other",
+    "interacting_rules": "1"
+   },
+   "title": "Restrict string to alphanumeric characters",
+   "why_not_variant": "Unlike the existing regex or length checks, this specifically targets alphanumeric constraints as a first-class validation requirement for identity fields."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r1-01",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:required-value-enforcement",
+   "gap_ids": [
+    "scn:required-value-enforcement:64b76755"
+   ],
+   "kind": "spec",
+   "scenario": "A developer wants to ensure that a critical configuration flag is not just present, but contains a non-empty value when provided.",
+   "spec": {
+    "api": [
+     {
+      "doc": "If True, the parameter must be provided.",
+      "kind": "new_parameter",
+      "name": "required",
+      "owner": "Option",
+      "signature": "Option(..., required=True)",
+      "value_type": "bool"
+     }
+    ],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "required": true
+       },
+       "decls": [
+        "--api-key"
+       ],
+       "kind": "option",
+       "name": "api_key",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "required-value-enforcement",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "k_cli",
+      "op": "read_source",
+      "param": "api_key",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "k_cli"
+      ],
+      "id": "k_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "api_key"
+     },
+     {
+      "after": [
+       "k_src"
+      ],
+      "id": "k_req",
+      "on_error": "k_err",
+      "op": "validate",
+      "param": "api_key",
+      "predicate": {
+       "kind": "required"
+      }
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "param": "param.opts"
+      },
+      "id": "k_err",
+      "op": "format_error",
+      "template": "The parameter --api-key is required."
+     }
+    ],
+    "summary": "Ensures that a parameter is provided and not undefined.",
+    "title": "Required value enforcement"
+   },
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "1"
+   },
+   "title": "Enforce required value for basic types",
+   "why_not_variant": "This focuses on the enforcement of presence for basic types (strings/numbers) rather than complex object structures."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r1-02",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "bound-length x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:bound-length",
+   "gap_ids": [],
+   "kind": "spec",
+   "scenario": "A developer needs to ensure a password or token is between 8 and 32 characters long for security compliance.",
+   "spec": {
+    "api": [
+     {
+      "doc": "Minimum allowed length of the string.",
+      "kind": "new_parameter",
+      "name": "min_len",
+      "owner": "Option",
+      "signature": "Option(..., min_len=8)",
+      "value_type": "int"
+     },
+     {
+      "doc": "Maximum allowed length of the string.",
+      "kind": "new_parameter",
+      "name": "max_len",
+      "owner": "Option",
+      "signature": "Option(..., max_len=32)",
+      "value_type": "int"
+     }
+    ],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "max_len": 32,
+        "min_len": 8
+       },
+       "decls": [
+        "--token"
+       ],
+       "kind": "option",
+       "name": "token",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "string-length-range",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "t_cli",
+      "op": "read_source",
+      "param": "token",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "t_cli"
+      ],
+      "id": "t_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "token"
+     },
+     {
+      "after": [
+       "t_src"
+      ],
+      "id": "t_len",
+      "on_error": "t_err",
+      "op": "validate",
+      "param": "token",
+      "predicate": {
+       "kind": "length",
+       "max": 32,
+       "min": 8
+      }
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "limit": "limit"
+      },
+      "id": "t_err",
+      "op": "format_error",
+      "template": "Token length must be between {limit} characters."
+     }
+    ],
+    "summary": "Validates that a string's length falls within a specified minimum and maximum range.",
+    "title": "Restrict string length range"
+   },
+   "target_cell": {
+    "family": "bound-length",
+    "interacting_rules": "1"
+   },
+   "title": "Restrict string length range",
+   "why_not_variant": "This implements a dual-bound (min and max) length check on a single string, which differs from the existing duration range checks."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r1-03",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "choice x 2",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:choice",
+   "gap_ids": [],
+   "kind": "spec",
+   "scenario": "A developer wants to restrict a parameter to a set of options (e.g., 'debug', 'info', 'warn') regardless of the case used by the user.",
+   "spec": {
+    "api": [
+     {
+      "doc": "Allowed values for the parameter.",
+      "kind": "new_parameter",
+      "name": "choices",
+      "owner": "Option",
+      "signature": "Option(..., choices=['debug', 'info'])",
+      "value_type": "list[str]"
+     }
+    ],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "choices": [
+         "debug",
+         "info",
+         "warn",
+         "error"
+        ]
+       },
+       "decls": [
+        "--log-level"
+       ],
+       "kind": "option",
+       "name": "loglevel",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "case-insensitive-choice",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "l_cli",
+      "op": "read_source",
+      "param": "loglevel",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "l_cli"
+      ],
+      "id": "l_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "loglevel"
+     },
+     {
+      "after": [
+       "l_src"
+      ],
+      "fn": {
+       "kind": "lower"
+      },
+      "id": "l_low",
+      "op": "transform",
+      "param": "loglevel"
+     },
+     {
+      "after": [
+       "l_low"
+      ],
+      "id": "l_val",
+      "on_error": "l_err",
+      "op": "validate",
+      "param": "loglevel",
+      "predicate": {
+       "case_sensitive": false,
+       "kind": "one_of",
+       "values": [
+        "debug",
+        "info",
+        "warn",
+        "error"
+       ]
+      }
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "choices": "choices"
+      },
+      "id": "l_err",
+      "op": "format_error",
+      "template": "Invalid log level. Choose from: {choices}"
+     }
+    ],
+    "summary": "Restricts input to a specific set of values, ignoring case.",
+    "title": "Case-insensitive value restriction"
+   },
+   "target_cell": {
+    "family": "choice",
+    "interacting_rules": "2"
+   },
+   "title": "Case-insensitive value restriction",
+   "why_not_variant": "This combines a transformation (lower) with a choice validation, creating a case-insensitive set check."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r1-04",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "collection x 2",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:json-parsing-and-serialisation:collection",
+   "gap_ids": [],
+   "kind": "spec",
+   "scenario": "A developer wants to allow a list of servers to be defined in the environment as a comma-separated string, but overridden by individual CLI flags.",
+   "spec": {
+    "api": [
+     {
+      "doc": "Separator used when parsing the environment variable as a list.",
+      "kind": "new_parameter",
+      "name": "env_separator",
+      "owner": "Option",
+      "signature": "Option(..., env_separator=',')",
+      "value_type": "string"
+     }
+    ],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "env_separator": ","
+       },
+       "decls": [
+        "--server"
+       ],
+       "dest": "server_list",
+       "kind": "option",
+       "multiple": true,
+       "name": "servers",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "env-list-precedence",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "s_cli",
+      "op": "read_source",
+      "param": "servers",
+      "source": "cli"
+     },
+     {
+      "id": "s_env",
+      "op": "read_source",
+      "param": "servers",
+      "source": "env"
+     },
+     {
+      "after": [
+       "s_cli",
+       "s_env"
+      ],
+      "id": "s_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli",
+       "env"
+      ],
+      "param": "servers"
+     },
+     {
+      "after": [
+       "s_src"
+      ],
+      "grammar": {
+       "kind": "list_with_separator",
+       "separator": ",",
+       "sources": [
+        "env"
+       ],
+       "strip_items": true
+      },
+      "id": "s_parse",
+      "on_error": "s_err",
+      "op": "parse",
+      "param": "servers"
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "value": "raw.repr"
+      },
+      "id": "s_err",
+      "op": "format_error",
+      "template": "Invalid list format for servers: {value}"
+     }
+    ],
+    "summary": "Allows comma-separated lists in env vars to be parsed and prioritized against CLI inputs.",
+    "title": "Environment variable precedence for lists"
+   },
+   "target_cell": {
+    "family": "collection",
+    "interacting_rules": "2"
+   },
+   "title": "Environment variable precedence for lists",
+   "why_not_variant": "This focuses on the interaction between a list parser and environment variable precedence, specifically for collection types."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r1-05",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "bound-range x 1",
+  "cell_computed": true,
+  "item": {
+   "capability_id": "cap:schema-data-validation:bound-range",
+   "gap_ids": [],
+   "kind": "spec",
+   "scenario": "A developer needs to ensure a port number is strictly within the valid TCP range (1-65535) and fails immediately if out of bounds.",
+   "spec": {
+    "api": [
+     {
+      "doc": "The allowed range for the port number.",
+      "kind": "new_parameter",
+      "name": "port_range",
+      "owner": "Option",
+      "signature": "Option(..., port_range=(1, 65535))",
+      "value_type": "tuple[int, int]"
+     }
+    ],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "port_range": [
+         1,
+         65535
+        ]
+       },
+       "decls": [
+        "--port"
+       ],
+       "kind": "option",
+       "name": "port",
+       "type": "int"
+      }
+     ]
+    },
+    "id": "strict-numeric-range",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "p_cli",
+      "op": "read_source",
+      "param": "port",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "p_cli"
+      ],
+      "id": "p_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "port"
+     },
+     {
+      "after": [
+       "p_src"
+      ],
+      "id": "p_val",
+      "on_error": "p_err",
+      "op": "validate",
+      "param": "port",
+      "predicate": {
+       "kind": "range",
+       "max": 65535,
+       "max_inclusive": true,
+       "min": 1,
+       "min_inclusive": true
+      }
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "bound": "bound",
+       "value": "value.str"
+      },
+      "id": "p_err",
+      "op": "format_error",
+      "template": "Port {value} is out of range ({bound})."
+     }
+    ],
+    "summary": "Validates that an integer value is within a specific inclusive range.",
+    "title": "Strict numeric range validation"
+   },
+   "target_cell": {
+    "family": "bound-range",
+    "interacting_rules": "1"
+   },
+   "title": "Strict numeric range validation",
+   "why_not_variant": "This is a pure numeric range check on a parsed integer, distinct from the unit-based duration ranges."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r1-06",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "cross-field x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:conflict",
+   "gap_ids": [],
+   "kind": "spec",
+   "scenario": "A developer has two flags, --verbose and --quiet, that should never be used together as they are contradictory.",
+   "spec": {
+    "api": [],
+    "command": {
+     "params": [
+      {
+       "api_args": {},
+       "decls": [
+        "--verbose"
+       ],
+       "kind": "flag",
+       "name": "verbose",
+       "type": "bool"
+      },
+      {
+       "api_args": {},
+       "decls": [
+        "--quiet"
+       ],
+       "kind": "flag",
+       "name": "quiet",
+       "type": "bool"
+      }
+     ]
+    },
+    "id": "flag-conflict",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "v_cli",
+      "op": "read_source",
+      "param": "verbose",
+      "source": "cli"
+     },
+     {
+      "id": "q_cli",
+      "op": "read_source",
+      "param": "quiet",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "v_cli"
+      ],
+      "id": "v_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "verbose"
+     },
+     {
+      "after": [
+       "q_cli"
+      ],
+      "id": "q_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "quiet"
+     },
+     {
+      "explicit_sources": [
+       "cli"
+      ],
+      "id": "conf_vq",
+      "op": "conflict",
+      "params": [
+       "verbose",
+       "quiet"
+      ],
+      "symmetric": true
+     },
+     {
+      "error_class": "usage",
+      "fields": {
+       "first": "first.opts",
+       "second": "second.opts"
+      },
+      "id": "conf_err",
+      "op": "format_error",
+      "template": "Cannot use {first.opts} and {second.opts} together."
+     }
+    ],
+    "summary": "Prevents two conflicting parameters from being provided simultaneously.",
+    "title": "Mutual exclusivity for configuration flags"
+   },
+   "target_cell": {
+    "family": "cross-field",
+    "interacting_rules": "1"
+   },
+   "title": "Mutual exclusivity for configuration flags",
+   "why_not_variant": "This implements a conflict check between two boolean flags, which is a cross-field interaction not present in the existing specs."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r1-07",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 2",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:require_together",
+   "gap_ids": [],
+   "kind": "spec",
+   "scenario": "A developer requires that if a user provides --username, they must also provide --password to authenticate.",
+   "spec": {
+    "api": [],
+    "command": {
+     "params": [
+      {
+       "api_args": {},
+       "decls": [
+        "--username"
+       ],
+       "kind": "option",
+       "name": "username",
+       "type": "string"
+      },
+      {
+       "api_args": {},
+       "decls": [
+        "--password"
+       ],
+       "kind": "option",
+       "name": "password",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "required-pair",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "u_cli",
+      "op": "read_source",
+      "param": "username",
+      "source": "cli"
+     },
+     {
+      "id": "p_cli",
+      "op": "read_source",
+      "param": "password",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "u_cli"
+      ],
+      "id": "u_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "username"
+     },
+     {
+      "after": [
+       "p_cli"
+      ],
+      "id": "p_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "password"
+     },
+     {
+      "explicit_sources": [
+       "cli"
+      ],
+      "id": "req_up",
+      "op": "require_together",
+      "params": [
+       "username",
+       "password"
+      ]
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "given": "given.opts",
+       "missing": "missing.opts"
+      },
+      "id": "req_err",
+      "op": "format_error",
+      "template": "Since {given.opts} was provided, {missing.opts} is also required."
+     }
+    ],
+    "summary": "Ensures that if one parameter is provided, another must also be present.",
+    "title": "Required pair of parameters"
+   },
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "2"
+   },
+   "title": "Required pair of parameters",
+   "why_not_variant": "This is a conditional presence check (A implies B), which differs from simple required fields or mutual exclusivity."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r1-08",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "normalise-trim x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:normalise-trim",
+   "gap_ids": [],
+   "kind": "spec",
+   "scenario": "A developer wants to accept 'TRUE', 'True', or 'true' for a configuration flag and treat them all as the same value.",
+   "spec": {
+    "api": [
+     {
+      "doc": "If True, converts the input value to lowercase.",
+      "kind": "new_parameter",
+      "name": "lowercase",
+      "owner": "Option",
+      "signature": "Option(..., lowercase=True)",
+      "value_type": "bool"
+     }
+    ],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "lowercase": true
+       },
+       "decls": [
+        "--mode"
+       ],
+       "kind": "option",
+       "name": "mode",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "normalize-lowercase",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "m_cli",
+      "op": "read_source",
+      "param": "mode",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "m_cli"
+      ],
+      "id": "m_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "mode"
+     },
+     {
+      "after": [
+       "m_src"
+      ],
+      "fn": {
+       "kind": "lower"
+      },
+      "id": "m_low",
+      "op": "transform",
+      "param": "mode"
+     }
+    ],
+    "summary": "Transforms all input characters to lowercase to ensure consistency during validation.",
+    "title": "Normalize input to lowercase before validation"
+   },
+   "target_cell": {
+    "family": "normalise-trim",
+    "interacting_rules": "1"
+   },
+   "title": "Normalize input to lowercase before validation",
+   "why_not_variant": "This focuses on the normalization step (lowercase) as a prerequisite for subsequent operations, unlike the existing trim-value spec."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r1-09",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "coercion x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:merge",
+   "gap_ids": [],
+   "kind": "spec",
+   "scenario": "A developer wants to allow a timeout value to be set in either the config file or an environment variable, with the environment variable taking precedence.",
+   "spec": {
+    "api": [],
+    "command": {
+     "params": [
+      {
+       "api_args": {},
+       "decls": [
+        "--timeout"
+       ],
+       "dest": "final_timeout",
+       "kind": "option",
+       "name": "timeout_env",
+       "type": "int"
+      },
+      {
+       "api_args": {},
+       "decls": [
+        "--timeout-config"
+       ],
+       "dest": "final_timeout",
+       "kind": "option",
+       "name": "timeout_cfg",
+       "type": "int"
+      }
+     ]
+    },
+    "id": "merge-env-config",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "te_cli",
+      "op": "read_source",
+      "param": "timeout_env",
+      "source": "env"
+     },
+     {
+      "id": "tc_cfg",
+      "op": "read_source",
+      "param": "timeout_cfg",
+      "source": "config"
+     },
+     {
+      "after": [
+       "te_cli"
+      ],
+      "id": "te_src",
+      "op": "resolve_precedence",
+      "order": [
+       "env"
+      ],
+      "param": "timeout_env"
+     },
+     {
+      "after": [
+       "tc_cfg"
+      ],
+      "id": "tc_src",
+      "op": "resolve_precedence",
+      "order": [
+       "config"
+      ],
+      "param": "timeout_cfg"
+     },
+     {
+      "dest": "final_timeout",
+      "id": "m_timeout",
+      "op": "merge",
+      "params": [
+       "timeout_env",
+       "timeout_cfg"
+      ],
+      "policy": "first-wins"
+     }
+    ],
+    "summary": "Merges values from different sources into one destination using a specific priority policy.",
+    "title": "Merge environment and config for a single value"
+   },
+   "target_cell": {
+    "family": "coercion",
+    "interacting_rules": "1"
+   },
+   "title": "Merge environment and config for a single value",
+   "why_not_variant": "This uses the merge operation to consolidate two different sources into a single destination variable, which is distinct from resolve_precedence."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r1-10",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "other x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:restrict-string-to-alphanumeric-characters",
+   "gap_ids": [
+    "scn:restrict-string-to-alphanumeric-characters:27af3e00"
+   ],
+   "kind": "spec",
+   "scenario": "A developer needs to ensure that a username or ID provided via CLI contains only letters and numbers. This prevents special characters from being passed to downstream systems.",
+   "spec": {
+    "api": [
+     {
+      "doc": "If True, restricts the input to alphanumeric characters only.",
+      "kind": "new_parameter",
+      "name": "alphanumeric",
+      "owner": "Option",
+      "signature": "Option(..., alphanumeric=True)",
+      "value_type": "bool"
+     }
+    ],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "alphanumeric": true
+       },
+       "decls": [
+        "--username"
+       ],
+       "kind": "option",
+       "name": "username",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "alphanumeric-restriction",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "u_cli",
+      "op": "read_source",
+      "param": "username",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "u_cli"
+      ],
+      "id": "u_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "username"
+     },
+     {
+      "after": [
+       "u_src"
+      ],
+      "id": "u_val",
+      "on_error": "u_err",
+      "op": "validate",
+      "param": "username",
+      "predicate": {
+       "kind": "regex",
+       "pattern": "^[a-zA-Z0-9]*$"
+      }
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "value": "raw.repr"
+      },
+      "id": "u_err",
+      "op": "format_error",
+      "template": "Value {value} must be alphanumeric."
+     }
+    ],
+    "summary": "Ensures that input strings contain only alphanumeric characters (a-z, A-Z, 0-9).",
+    "title": "Restrict string to alphanumeric characters"
+   },
+   "target_cell": {
+    "family": "other",
+    "interacting_rules": "1"
+   },
+   "title": "Restrict string to alphanumeric characters",
+   "why_not_variant": "Unlike existing regex or length checks, this specifically targets the alphanumeric character set as a first-class validation requirement."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r2-01",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:required-value-enforcement",
+   "gap_ids": [
+    "scn:required-value-enforcement:64b76755"
+   ],
+   "kind": "spec",
+   "scenario": "A developer wants to ensure that a critical configuration flag is not just present, but contains a non-empty value. This prevents the application from starting with undefined essential settings.",
+   "spec": {
+    "api": [
+     {
+      "doc": "If True, the parameter must be provided.",
+      "kind": "new_parameter",
+      "name": "required",
+      "owner": "Option",
+      "signature": "Option(..., required=True)",
+      "value_type": "bool"
+     }
+    ],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "required": true
+       },
+       "decls": [
+        "--api-key"
+       ],
+       "kind": "option",
+       "name": "api_key",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "required-value-enforcement",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "k_cli",
+      "op": "read_source",
+      "param": "api_key",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "k_cli"
+      ],
+      "id": "k_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "api_key"
+     },
+     {
+      "after": [
+       "k_src"
+      ],
+      "id": "k_val",
+      "on_error": "k_err",
+      "op": "validate",
+      "param": "api_key",
+      "predicate": {
+       "kind": "required"
+      }
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "param": "param.opts"
+      },
+      "id": "k_err",
+      "op": "format_error",
+      "template": "The parameter --api-key is required."
+     }
+    ],
+    "summary": "Ensures that a parameter is provided and not undefined/empty.",
+    "title": "Required value enforcement"
+   },
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "1"
+   },
+   "title": "Enforce required value for basic types",
+   "why_not_variant": "This focuses on the enforcement of value presence for basic types rather than complex object structures or optional propagation."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r2-02",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "pattern x 2",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:sequential-value-transformation-during-casting",
+   "gap_ids": [],
+   "kind": "spec",
+   "scenario": "A user provides a string that needs to be stripped of whitespace and then converted to lowercase before being validated. This ensures data consistency regardless of input formatting.",
+   "spec": {
+    "api": [],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "transform_chain": [
+         "strip",
+         "lower"
+        ]
+       },
+       "decls": [
+        "--env"
+       ],
+       "kind": "option",
+       "name": "env_name",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "sequential-transform",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "e_cli",
+      "op": "read_source",
+      "param": "env_name",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "e_cli"
+      ],
+      "id": "e_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "env_name"
+     },
+     {
+      "after": [
+       "e_src"
+      ],
+      "fn": {
+       "kind": "strip"
+      },
+      "id": "e_strip",
+      "op": "transform",
+      "param": "env_name"
+     },
+     {
+      "after": [
+       "e_strip"
+      ],
+      "fn": {
+       "kind": "lower"
+      },
+      "id": "e_lower",
+      "op": "transform",
+      "param": "env_name"
+     }
+    ],
+    "summary": "Allows multiple transformations to be applied in sequence to an input value.",
+    "title": "Sequential value transformation during casting"
+   },
+   "target_cell": {
+    "family": "pattern",
+    "interacting_rules": "2"
+   },
+   "title": "Sequential value transformation for casting",
+   "why_not_variant": "This implements a chain of transformations (Strip -> Lower) before validation, creating a pipeline that differs from single-op transforms."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r2-03",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:enforce-base64-padding-requirement",
+   "gap_ids": [
+    "scn:enforce-base64-padding-requirement:4831b6cb"
+   ],
+   "kind": "spec",
+   "scenario": "A system requires strict Base64 strings with correct '=' padding for decoding. The validator must reject any string that lacks the necessary padding characters.",
+   "spec": {
+    "api": [
+     {
+      "doc": "If True, ensures the string is properly Base64 padded.",
+      "kind": "new_parameter",
+      "name": "strict_base64",
+      "owner": "Option",
+      "signature": "Option(..., strict_base64=True)",
+      "value_type": "bool"
+     }
+    ],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "strict_base64": true
+       },
+       "decls": [
+        "--token"
+       ],
+       "kind": "option",
+       "name": "token",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "base64-padding-check",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "t_cli",
+      "op": "read_source",
+      "param": "token",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "t_cli"
+      ],
+      "id": "t_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "token"
+     },
+     {
+      "after": [
+       "t_src"
+      ],
+      "id": "t_pad",
+      "on_error": "t_err",
+      "op": "validate",
+      "param": "token",
+      "predicate": {
+       "kind": "regex",
+       "pattern": "^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
+      }
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "value": "raw.repr"
+      },
+      "id": "t_err",
+      "op": "format_error",
+      "template": "The value {value} is not a properly padded Base64 string."
+     }
+    ],
+    "summary": "Validates that a Base64 encoded string has correct '=' padding.",
+    "title": "Enforce base64 padding requirement"
+   },
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "1"
+   },
+   "title": "Enforce Base64 padding requirement",
+   "why_not_variant": "This is a specific structural check on the end of a string, distinct from general regex or length checks."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r2-04",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:validate-object-types",
+   "gap_ids": [],
+   "kind": "spec",
+   "scenario": "A developer wants to validate that a provided input matches one of several predefined 'type' strings, effectively acting as a type-switch for the validator.",
+   "spec": {
+    "api": [
+     {
+      "doc": "A list of permitted type strings.",
+      "kind": "new_parameter",
+      "name": "allowed_types",
+      "owner": "Option",
+      "signature": "Option(..., allowed_types=['json', 'yaml', 'xml'])",
+      "value_type": "list[string]"
+     }
+    ],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "allowed_types": [
+         "json",
+         "yaml",
+         "xml"
+        ]
+       },
+       "decls": [
+        "--format"
+       ],
+       "kind": "option",
+       "name": "format",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "object-type-validation",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "f_cli",
+      "op": "read_source",
+      "param": "format",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "f_cli"
+      ],
+      "id": "f_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "format"
+     },
+     {
+      "after": [
+       "f_src"
+      ],
+      "id": "f_val",
+      "on_error": "f_err",
+      "op": "validate",
+      "param": "format",
+      "predicate": {
+       "kind": "one_of",
+       "values": [
+        "json",
+        "yaml",
+        "xml"
+       ]
+      }
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "choices": "choices",
+       "value": "raw.repr"
+      },
+      "id": "f_err",
+      "op": "format_error",
+      "template": "Invalid format {value}. Allowed types are: {choices}."
+     }
+    ],
+    "summary": "Ensures the input matches one of the allowed type identifiers.",
+    "title": "Validate object types"
+   },
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "1"
+   },
+   "title": "Validate object types via custom mapping",
+   "why_not_variant": "This uses a set of allowed type identifiers to control validation, differing from simple value lists by acting as a schema-level type check."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r2-05",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:combine-two-schemas-into-one",
+   "gap_ids": [],
+   "kind": "spec",
+   "scenario": "A developer has a set of common options and a set of specific options. They want to merge these into a single configuration object where the specific options override the common ones.",
+   "spec": {
+    "api": [],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "dest": "final_cfg"
+       },
+       "decls": [
+        "--common"
+       ],
+       "kind": "option",
+       "name": "common_cfg",
+       "type": "string"
+      },
+      {
+       "api_args": {
+        "dest": "final_cfg"
+       },
+       "decls": [
+        "--specific"
+       ],
+       "kind": "option",
+       "name": "spec_cfg",
+       "type": "string"
+      },
+      {
+       "api_args": {
+        "internal": true
+       },
+       "decls": [],
+       "kind": "argument",
+       "name": "final_cfg",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "schema-combination",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "c_cli",
+      "op": "read_source",
+      "param": "common_cfg",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "c_cli"
+      ],
+      "id": "c_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "common_cfg"
+     },
+     {
+      "id": "s_cli",
+      "op": "read_source",
+      "param": "spec_cfg",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "s_cli"
+      ],
+      "id": "s_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "spec_cfg"
+     },
+     {
+      "by_source": false,
+      "dest": "final_cfg",
+      "id": "m_final",
+      "op": "merge",
+      "params": [
+       "common_cfg",
+       "spec_cfg"
+      ],
+      "policy": "last-wins"
+     }
+    ],
+    "summary": "Merges values from multiple parameters into a single target parameter.",
+    "title": "Combine two schemas into one"
+   },
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "1"
+   },
+   "title": "Combine two schemas into one via merge",
+   "why_not_variant": "This uses the `merge` operation to combine multiple parameters into a single destination, which is different from simple precedence resolution."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r2-06",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "pattern x 2",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:transform-input-values-during-validation",
+   "gap_ids": [],
+   "kind": "spec",
+   "scenario": "A user provides a comma-separated list of tags. The system needs to split these into a list and then strip whitespace from each tag before the final value is used.",
+   "spec": {
+    "api": [],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "separator": ","
+       },
+       "decls": [
+        "--tags"
+       ],
+       "kind": "option",
+       "name": "tags",
+       "type": "list[string]"
+      }
+     ]
+    },
+    "id": "validation-transform-pipeline",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "t_cli",
+      "op": "read_source",
+      "param": "tags",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "t_cli"
+      ],
+      "id": "t_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "tags"
+     },
+     {
+      "after": [
+       "t_src"
+      ],
+      "grammar": {
+       "drop_empty": true,
+       "kind": "list_with_separator",
+       "separator": ",",
+       "strip_items": true
+      },
+      "id": "t_parse",
+      "on_error": "t_err",
+      "op": "parse",
+      "param": "tags"
+     },
+     {
+      "after": [
+       "t_parse"
+      ],
+      "fn": {
+       "kind": "lower"
+      },
+      "id": "t_trans",
+      "op": "transform",
+      "param": "tags"
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "value": "raw.repr"
+      },
+      "id": "t_err",
+      "op": "format_error",
+      "template": "Invalid tags list: {value}."
+     }
+    ],
+    "summary": "Applies parsing and transformation to raw inputs before they reach the application logic.",
+    "title": "Transform input values during validation"
+   },
+   "target_cell": {
+    "family": "pattern",
+    "interacting_rules": "2"
+   },
+   "title": "Transform input values during validation pipeline",
+   "why_not_variant": "This combines a `parse` operation (ListWithSeparator) with subsequent transformations, creating a data-type conversion pipeline."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r2-07",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "structure x 1",
+  "cell_computed": true,
+  "item": {
+   "capability_id": "cap:schema-data-validation:restrict-json-schema-input-type-mode",
+   "gap_ids": [],
+   "kind": "spec",
+   "scenario": "A developer wants to restrict a parameter so that it only accepts specific types of inputs (e.g., strictly an integer) and fails immediately if a string is provided, even if the string looks like a number.",
+   "spec": {
+    "api": [
+     {
+      "doc": "If True, prevents automatic type coercion of the input.",
+      "kind": "new_parameter",
+      "name": "strict_type",
+      "owner": "Option",
+      "signature": "Option(..., strict_type=True)",
+      "value_type": "bool"
+     }
+    ],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "strict_type": true
+       },
+       "decls": [
+        "--port"
+       ],
+       "kind": "option",
+       "name": "port",
+       "type": "int"
+      }
+     ]
+    },
+    "id": "strict-type-mode",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "p_cli",
+      "op": "read_source",
+      "param": "port",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "p_cli"
+      ],
+      "id": "p_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "port"
+     },
+     {
+      "after": [
+       "p_src"
+      ],
+      "grammar": {
+       "kind": "number_with_units",
+       "units": [
+        [
+         "1",
+         1
+        ]
+       ]
+      },
+      "id": "p_parse",
+      "on_error": "p_err",
+      "op": "parse",
+      "param": "port"
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "param": "param.opts"
+      },
+      "id": "p_err",
+      "op": "format_error",
+      "template": "Parameter {param} must be a strict integer."
+     }
+    ],
+    "summary": "Enforces strict type checking on the raw input before parsing.",
+    "title": "Restrict json schema input type mode"
+   },
+   "target_cell": {
+    "family": "error-reporting",
+    "interacting_rules": "1"
+   },
+   "title": "Restrict JSON schema input type mode",
+   "why_not_variant": "This focuses on the strictness of the input type before any coercion or parsing occurs, which is a different layer than value validation."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r2-08",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "structure x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:immutability-through-schema-cloning",
+   "gap_ids": [],
+   "kind": "spec",
+   "scenario": "A developer wants to create a base set of options and then derive specialized versions for different environments without mutating the original base configuration.",
+   "spec": {
+    "api": [],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "clone_to": [
+         "derived_opt"
+        ]
+       },
+       "decls": [
+        "--base"
+       ],
+       "kind": "option",
+       "name": "base_opt",
+       "type": "string"
+      },
+      {
+       "api_args": {
+        "base": "base_opt"
+       },
+       "decls": [
+        "--derived"
+       ],
+       "kind": "option",
+       "name": "derived_opt",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "schema-cloning",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "b_cli",
+      "op": "read_source",
+      "param": "base_opt",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "b_cli"
+      ],
+      "id": "b_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "base_opt"
+     },
+     {
+      "id": "d_cli",
+      "op": "read_source",
+      "param": "derived_opt",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "d_cli"
+      ],
+      "id": "d_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "derived_opt"
+     }
+    ],
+    "summary": "Allows creating a copy of a parameter configuration to avoid mutation of the original.",
+    "title": "Immutability through schema cloning"
+   },
+   "target_cell": {
+    "family": "structure",
+    "interacting_rules": "1"
+   },
+   "title": "Immutability through schema cloning",
+   "why_not_variant": "This is about the structural replication of parameter definitions rather than the values they hold."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r2-09",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "error-reporting x 1",
+  "cell_computed": true,
+  "item": {
+   "capability_id": "cap:schema-data-validation:return-error-type-for-validation-results",
+   "gap_ids": [
+    "scn:return-error-type-for-validation-results:885624e9"
+   ],
+   "kind": "spec",
+   "scenario": "A developer needs the validator to return a structured error object instead of just raising an exception, allowing them to handle errors programmatically within their application flow.",
+   "spec": {
+    "api": [
+     {
+      "doc": "If True, validation failures return an error object.",
+      "kind": "new_parameter",
+      "name": "return_error",
+      "owner": "Option",
+      "signature": "Option(..., return_error=True)",
+      "value_type": "bool"
+     }
+    ],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "return_error": true
+       },
+       "decls": [
+        "--timeout"
+       ],
+       "kind": "option",
+       "name": "timeout",
+       "type": "int"
+      }
+     ]
+    },
+    "id": "validation-error-return",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "t_cli",
+      "op": "read_source",
+      "param": "timeout",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "t_cli"
+      ],
+      "id": "t_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "timeout"
+     },
+     {
+      "after": [
+       "t_src"
+      ],
+      "id": "t_val",
+      "on_error": "t_err",
+      "op": "validate",
+      "param": "timeout",
+      "predicate": {
+       "kind": "range",
+       "max": 60,
+       "min": 1
+      }
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "value": "raw.repr"
+      },
+      "id": "t_err",
+      "op": "format_error",
+      "template": "Timeout {value} is out of range."
+     }
+    ],
+    "summary": "Configures the validator to return an error object upon failure instead of raising a system exception.",
+    "title": "Return error type for validation results"
+   },
+   "target_cell": {
+    "family": "error-reporting",
+    "interacting_rules": "1"
+   },
+   "title": "Return error type for validation results",
+   "why_not_variant": "This changes the output of the validation process from a side-effect (raising error) to a return value (error type)."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r2-10",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "pattern x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:restrict-string-to-alphanumeric-characters",
+   "gap_ids": [
+    "scn:restrict-string-to-alphanumeric-characters:27af3e00"
+   ],
+   "kind": "spec",
+   "scenario": "A developer needs to ensure that a username or ID provided via CLI contains only letters and numbers, preventing special characters from reaching the backend.",
+   "spec": {
+    "api": [
+     {
+      "doc": "If True, restricts the input to alphanumeric characters only.",
+      "kind": "new_parameter",
+      "name": "alphanumeric",
+      "owner": "Option",
+      "signature": "Option(..., alphanumeric=True)",
+      "value_type": "bool"
+     }
+    ],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "alphanumeric": true
+       },
+       "decls": [
+        "--username"
+       ],
+       "kind": "option",
+       "name": "username",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "alphanumeric-validation",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "u_cli",
+      "op": "read_source",
+      "param": "username",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "u_cli"
+      ],
+      "id": "u_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "username"
+     },
+     {
+      "after": [
+       "u_src"
+      ],
+      "id": "u_val",
+      "on_error": "u_err",
+      "op": "validate",
+      "param": "username",
+      "predicate": {
+       "kind": "regex",
+       "pattern": "^[a-zA-Z0-9]*$"
+      }
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "value": "raw.repr"
+      },
+      "id": "u_err",
+      "op": "format_error",
+      "template": "Value {value} must be alphanumeric."
+     }
+    ],
+    "summary": "Ensures that input strings contain only alphanumeric characters (a-z, A-Z, 0-9).",
+    "title": "Alphanumeric String Restriction"
+   },
+   "target_cell": {
+    "family": "pattern",
+    "interacting_rules": "1"
+   },
+   "title": "Restrict string to alphanumeric characters",
+   "why_not_variant": "Unlike existing regex or length checks, this specifically targets the alphanumeric character set as a first-class validation pattern."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r3-01",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:required-value-enforcement",
+   "gap_ids": [
+    "scn:required-value-enforcement:64b76755"
+   ],
+   "kind": "spec",
+   "scenario": "A developer wants to ensure that a critical configuration flag is not just present, but contains a non-undefined value when the application starts.",
+   "spec": {
+    "api": [
+     {
+      "doc": "If True, the parameter must be provided.",
+      "kind": "new_parameter",
+      "name": "required",
+      "owner": "Option",
+      "signature": "Option(..., required=True)",
+      "value_type": "bool"
+     }
+    ],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "required": true
+       },
+       "decls": [
+        "--api-key"
+       ],
+       "kind": "option",
+       "name": "api_key",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "required-value-enforcement",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "k_cli",
+      "op": "read_source",
+      "param": "api_key",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "k_cli"
+      ],
+      "id": "k_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "api_key"
+     },
+     {
+      "after": [
+       "k_src"
+      ],
+      "id": "k_req",
+      "on_error": "k_err",
+      "op": "validate",
+      "param": "api_key",
+      "predicate": {
+       "kind": "required"
+      }
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "param": "param.opts"
+      },
+      "id": "k_err",
+      "op": "format_error",
+      "template": "The parameter --api-key is required."
+     }
+    ],
+    "summary": "Ensures that a parameter is explicitly provided and not left as undefined.",
+    "title": "Required Value Enforcement"
+   },
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "1"
+   },
+   "title": "Enforce required value for basic types",
+   "why_not_variant": "This focuses on the enforcement of value presence for basic types rather than complex object requirements."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r3-02",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 2",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:enforce-base64-padding-requirement",
+   "gap_ids": [
+    "scn:enforce-base64-padding-requirement:4831b6cb"
+   ],
+   "kind": "spec",
+   "scenario": "A developer is integrating with a strict decoder that fails if the base64 string provided via environment variables lacks proper '=' padding.",
+   "spec": {
+    "api": [
+     {
+      "doc": "Enforces that base64 strings are properly padded.",
+      "kind": "new_parameter",
+      "name": "strict_padding",
+      "owner": "Option",
+      "signature": "Option(..., strict_padding=True)",
+      "value_type": "bool"
+     }
+    ],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "strict_padding": true
+       },
+       "decls": [
+        "--token"
+       ],
+       "kind": "option",
+       "name": "token",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "base64-padding",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "t_cli",
+      "op": "read_source",
+      "param": "token",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "t_cli"
+      ],
+      "id": "t_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "token"
+     },
+     {
+      "after": [
+       "t_src"
+      ],
+      "id": "t_pad",
+      "on_error": "t_err",
+      "op": "validate",
+      "param": "token",
+      "predicate": {
+       "kind": "regex",
+       "pattern": "^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
+      }
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "value": "raw.repr"
+      },
+      "id": "t_err",
+      "op": "format_error",
+      "template": "Base64 string {value} is missing required padding."
+     }
+    ],
+    "summary": "Validates that a base64 encoded string has correct padding characters at the end.",
+    "title": "Base64 Padding Enforcement"
+   },
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "2"
+   },
+   "title": "Enforce Base64 padding requirement",
+   "why_not_variant": "This is a specific structural check on the string format (padding) rather than just checking if it's valid base64."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r3-03",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "pattern x 3",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:sequential-value-transformation-during-casting",
+   "gap_ids": [],
+   "kind": "spec",
+   "scenario": "A developer needs to strip whitespace from a string and then convert it to lowercase before validating it against a set of allowed values.",
+   "spec": {
+    "api": [],
+    "command": {
+     "params": [
+      {
+       "api_args": {},
+       "decls": [
+        "--mode"
+       ],
+       "kind": "option",
+       "name": "mode",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "sequential-transform",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "m_cli",
+      "op": "read_source",
+      "param": "mode",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "m_cli"
+      ],
+      "id": "m_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "mode"
+     },
+     {
+      "after": [
+       "m_src"
+      ],
+      "fn": {
+       "kind": "strip"
+      },
+      "id": "m_strip",
+      "op": "transform",
+      "param": "mode"
+     },
+     {
+      "after": [
+       "m_strip"
+      ],
+      "fn": {
+       "kind": "lower"
+      },
+      "id": "m_lower",
+      "op": "transform",
+      "param": "mode"
+     },
+     {
+      "after": [
+       "m_lower"
+      ],
+      "id": "m_val",
+      "on_error": "m_err",
+      "op": "validate",
+      "param": "mode",
+      "predicate": {
+       "kind": "one_of",
+       "values": [
+        "fast",
+        "slow"
+       ]
+      }
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "value": "raw.repr"
+      },
+      "id": "m_err",
+      "op": "format_error",
+      "template": "Invalid mode {value}. Allowed: fast, slow."
+     }
+    ],
+    "summary": "Applies multiple transformations in sequence before final validation.",
+    "title": "Sequential Transformation Pipeline"
+   },
+   "target_cell": {
+    "family": "pattern",
+    "interacting_rules": "3"
+   },
+   "title": "Sequential value transformation for casting",
+   "why_not_variant": "This demonstrates a chain of transformations (Strip -> Lower) followed by validation, creating a pipeline."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r3-04",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 2",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:combine-two-schemas-into-one",
+   "gap_ids": [],
+   "kind": "spec",
+   "scenario": "A developer has a set of common options and a set of specific options, and wants to merge them such that the specific ones override the common ones.",
+   "spec": {
+    "api": [],
+    "command": {
+     "params": [
+      {
+       "api_args": {},
+       "decls": [
+        "--common"
+       ],
+       "kind": "option",
+       "name": "common_cfg",
+       "type": "string"
+      },
+      {
+       "api_args": {},
+       "decls": [
+        "--specific"
+       ],
+       "kind": "option",
+       "name": "spec_cfg",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "schema-combination",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "c_cli",
+      "op": "read_source",
+      "param": "common_cfg",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "c_cli"
+      ],
+      "id": "c_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "common_cfg"
+     },
+     {
+      "id": "s_cli",
+      "op": "read_source",
+      "param": "spec_cfg",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "s_cli"
+      ],
+      "id": "s_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "spec_cfg"
+     },
+     {
+      "by_source": false,
+      "dest": "final_cfg",
+      "id": "merge_cfg",
+      "op": "merge",
+      "params": [
+       "common_cfg",
+       "spec_cfg"
+      ],
+      "policy": "last-wins"
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {},
+      "id": "merge_err",
+      "op": "format_error",
+      "template": "Error merging configurations."
+     }
+    ],
+    "summary": "Merges multiple input parameters into one final value using a precedence policy.",
+    "title": "Schema Combination via Merge"
+   },
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "2"
+   },
+   "title": "Combine two schemas into one via merge",
+   "why_not_variant": "This uses the `merge` operation to combine values from different parameters into a single destination, simulating schema composition."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r3-05",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "other x 1",
+  "cell_computed": true,
+  "item": {
+   "capability_id": "cap:schema-data-validation:restrict-json-schema-input-type-mode",
+   "gap_ids": [
+    "scn:restrict-json-schema-input-type-mode"
+   ],
+   "kind": "spec",
+   "scenario": "A developer wants to ensure that a parameter is strictly an integer and should not be coerced from a string, even if the string looks like a number.",
+   "spec": {
+    "api": [
+     {
+      "doc": "If True, disables type coercion.",
+      "kind": "new_parameter",
+      "name": "strict_type",
+      "owner": "Option",
+      "signature": "Option(..., strict_type=True)",
+      "value_type": "bool"
+     }
+    ],
+    "command": {
+     "params": [
+      {
+       "api_args": {
+        "strict_type": true
+       },
+       "decls": [
+        "--port"
+       ],
+       "kind": "option",
+       "name": "port",
+       "type": "int"
+      }
+     ]
+    },
+    "id": "strict-type-mode",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "p_cli",
+      "op": "read_source",
+      "param": "port",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "p_cli"
+      ],
+      "id": "p_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "port"
+     },
+     {
+      "after": [
+       "p_src"
+      ],
+      "grammar": {
+       "kind": "number_with_units",
+       "units": [
+        [
+         "1",
+         1
+        ]
+       ]
+      },
+      "id": "p_parse",
+      "on_error": "p_err",
+      "op": "parse",
+      "param": "port"
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "value": "raw.repr"
+      },
+      "id": "p_err",
+      "op": "format_error",
+      "template": "Value {value} must be a strict integer."
+     }
+    ],
+    "summary": "Prevents automatic type coercion during parsing to ensure strict type adherence.",
+    "title": "Strict Input Type Mode"
+   },
+   "target_cell": {
+    "family": "error-reporting",
+    "interacting_rules": "1"
+   },
+   "title": "Restrict JSON schema input type mode",
+   "why_not_variant": "This focuses on the failure of coercion, ensuring that only a specific raw type is accepted."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r3-06",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "collection x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:custom-input-type-for-json-schema",
+   "gap_ids": [
+    "scn:custom-input-type-for-json-schema:c4c39f15"
+   ],
+   "kind": "spec",
+   "scenario": "A developer needs to validate a custom 'Email' type that has different internal representation than the raw string input.",
+   "spec": {
+    "api": [],
+    "command": {
+     "params": [
+      {
+       "api_args": {},
+       "decls": [
+        "--email"
+       ],
+       "kind": "option",
+       "name": "email",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "custom-input-type",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "e_cli",
+      "op": "read_source",
+      "param": "email",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "e_cli"
+      ],
+      "id": "e_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "email"
+     },
+     {
+      "args": {
+       "strict": true
+      },
+      "ext": "email_validator",
+      "id": "e_ext",
+      "op": "extension",
+      "param": "email"
+     }
+    ],
+    "summary": "Allows defining custom input types via extensions for specialized validation.",
+    "title": "Custom Input Type Validation"
+   },
+   "target_cell": {
+    "family": "collection",
+    "interacting_rules": "1"
+   },
+   "title": "Custom input type for JSON schema via extension",
+   "why_not_variant": "This uses the `extension` operation to introduce a custom validation logic not covered by standard predicates."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r3-07",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "structure x 2",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:immutability-through-schema-cloning",
+   "gap_ids": [],
+   "kind": "spec",
+   "scenario": "A developer wants to capture the exact state of a parameter at a specific point in the pipeline to ensure subsequent transformations don't mutate the original reference.",
+   "spec": {
+    "api": [],
+    "command": {
+     "params": [
+      {
+       "api_args": {},
+       "decls": [
+        "--config"
+       ],
+       "kind": "option",
+       "name": "config_path",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "schema-immutability",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "c_cli",
+      "op": "read_source",
+      "param": "config_path",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "c_cli"
+      ],
+      "id": "c_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "config_path"
+     },
+     {
+      "expose": "parameter_source",
+      "id": "c_snap",
+      "op": "record_state",
+      "param": "config_path"
+     },
+     {
+      "after": [
+       "c_snap"
+      ],
+      "fn": {
+       "kind": "strip"
+      },
+      "id": "c_trans",
+      "op": "transform",
+      "param": "config_path"
+     }
+    ],
+    "summary": "Records the state of a parameter to ensure immutability of the source value during processing.",
+    "title": "Value State Snapshotting"
+   },
+   "target_cell": {
+    "family": "structure",
+    "interacting_rules": "2"
+   },
+   "title": "Immutability through schema cloning via record state",
+   "why_not_variant": "This uses `record_state` to create a snapshot of the value, ensuring that the original input is preserved for auditing."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r3-08",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "pattern x 1",
+  "cell_computed": true,
+  "item": {
+   "capability_id": "cap:schema-data-validation:return-error-type-for-validation-results",
+   "gap_ids": [
+    "scn:return-error-type-for-validation-results:885624e9"
+   ],
+   "kind": "spec",
+   "scenario": "A developer needs the validation process to return a structured error object that can be passed directly to an API response handler.",
+   "spec": {
+    "api": [],
+    "command": {
+     "params": [
+      {
+       "api_args": {},
+       "decls": [
+        "--timeout"
+       ],
+       "kind": "option",
+       "name": "timeout",
+       "type": "int"
+      }
+     ]
+    },
+    "id": "validation-error-type",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "t_cli",
+      "op": "read_source",
+      "param": "timeout",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "t_cli"
+      ],
+      "id": "t_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "timeout"
+     },
+     {
+      "after": [
+       "t_src"
+      ],
+      "id": "t_val",
+      "on_error": "t_err",
+      "op": "validate",
+      "param": "timeout",
+      "predicate": {
+       "kind": "range",
+       "max": 60,
+       "min": 1
+      }
+     },
+     {
+      "error_class": "bad_parameter",
+      "exit_code": 1,
+      "fields": {
+       "bound": "bound",
+       "value": "value.str"
+      },
+      "id": "t_err",
+      "op": "format_error",
+      "template": "ERROR_TYPE: VALUE_OUT_OF_RANGE | Value: {value} | Bound: {bound}"
+     }
+    ],
+    "summary": "Maps validation failures to structured error formats for consistent application handling.",
+    "title": "Structured Validation Error Return"
+   },
+   "target_cell": {
+    "family": "error-reporting",
+    "interacting_rules": "1"
+   },
+   "title": "Return error type for validation results via format_error",
+   "why_not_variant": "This focuses on the mapping of a validation failure to a specific `format_error` output that mimics an error type."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r3-09",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "other x 2",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:schema-data-validation:use-aliases-for-function-parameters",
+   "gap_ids": [
+    "scn:use-aliases-for-function-parameters"
+   ],
+   "kind": "spec",
+   "scenario": "A developer wants to allow a user to provide either `--api-key` or `--token`, treating them as aliases for the same internal parameter.",
+   "spec": {
+    "api": [],
+    "command": {
+     "params": [
+      {
+       "api_args": {},
+       "decls": [
+        "--api-key"
+       ],
+       "kind": "option",
+       "name": "key_primary",
+       "type": "string"
+      },
+      {
+       "api_args": {},
+       "decls": [
+        "--token"
+       ],
+       "kind": "option",
+       "name": "key_alias",
+       "type": "string"
+      }
+     ]
+    },
+    "id": "parameter-aliasing",
+    "kind": "feature",
+    "ops": [
+     {
+      "id": "kp_cli",
+      "op": "read_source",
+      "param": "key_primary",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "kp_cli"
+      ],
+      "id": "kp_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "key_primary"
+     },
+     {
+      "id": "ka_cli",
+      "op": "read_source",
+      "param": "key_alias",
+      "source": "cli"
+     },
+     {
+      "after": [
+       "ka_cli"
+      ],
+      "id": "ka_src",
+      "op": "resolve_precedence",
+      "order": [
+       "cli"
+      ],
+      "param": "key_alias"
+     },
+     {
+      "by_source": false,
+      "dest": "internal_key",
+      "id": "merge_keys",
+      "op": "merge",
+      "params": [
+       "key_primary",
+       "key_alias"
+      ],
+      "policy": "first-wins"
+     },
+     {
+      "error_class": "bad_parameter",
+      "fields": {
+       "first": "first.opts",
+       "second": "second.opts"
+      },
+      "id": "merge_err",
+      "op": "format_error",
+      "template": "Conflict between --api-key and --token."
+     }
+    ],
+    "summary": "Allows multiple different parameters to map to a single internal value.",
+    "title": "Parameter Aliasing via Merge"
+   },
+   "target_cell": {
+    "family": "other",
+    "interacting_rules": "2"
+   },
+   "title": "Use aliases for function parameters via merge",
+   "why_not_variant": "This uses `merge` to consolidate two distinct input options into one internal destination, effectively creating an alias."
+  },
+  "kind": "spec",
+  "pid": "zod-specs-r3-10",
+  "round": 3,
+  "schema_problem": null
+ }
+]

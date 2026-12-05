@@ -1,0 +1,52 @@
+# Candidate intent-r3-05 (intent); counted = false. Do not edit: regenerate.
+schema_version: repoforge-ir/1
+id: hexcolor
+kind: feature
+title: 'HexColor: new parameter type'
+summary: 'New API HexColor (a NEW parameter type, used by an option): reject a value that does not fully match a
+  pattern.'
+provenance: search
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}
+api:
+- {kind: new_type, owner: click, name: HexColor, signature: click.HexColor(), metavar: HEXCOLOR, value_type: hexcolor,
+  doc: 'A parameter type that does the following: reject a value that does not fully match a pattern.'}
+command:
+  name: cli
+  params:
+  - name: spec
+    kind: option
+    type: HexColor
+    envvar: APP_SPEC
+    decls: [--spec]
+  - name: name
+    decls: [--name]
+ops:
+- {id: spec_cli, op: read_source, param: spec, source: cli}
+- {id: name_cli, op: read_source, param: name, source: cli}
+- {id: spec_env, op: read_source, param: spec, source: env}
+- {id: spec_con, op: read_source, param: spec, source: config}
+- {id: spec_def, op: read_source, param: spec, source: default}
+- {id: name_con, op: read_source, param: name, source: config}
+- {id: name_def, op: read_source, param: name, source: default}
+- id: spec_src
+  op: resolve_precedence
+  param: spec
+  order: [cli, env, config, default]
+  after: [spec_cli, spec_env, spec_con, spec_def]
+- id: name_src
+  op: resolve_precedence
+  param: name
+  order: [cli, config, default]
+  after: [name_cli, name_con, name_def]
+- id: spec_pattern
+  op: validate
+  param: spec
+  after: [spec_src]
+  on_error: spec_pattern_msg
+  predicate: {kind: regex, pattern: '[a-z0-9]+'}
+- id: spec_pattern_msg
+  op: format_error
+  error_class: bad_parameter
+  template: '{value} is not in the expected format.'
+  fields: {value: raw.repr}
+unexpressed: []

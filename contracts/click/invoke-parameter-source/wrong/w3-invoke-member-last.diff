@@ -1,0 +1,126 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..ded4c86 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -187,6 +187,10 @@ class ParameterSource(enum.IntEnum):
+         if source < click.ParameterSource.DEFAULT_MAP:
+             ...  # value was explicitly set
+ 
++    .. versionchanged:: 8.6
++        Added the ``INVOKE`` value, ordered between ``ENVIRONMENT`` and
++        ``DEFAULT_MAP``.
++
+     .. versionchanged:: 8.3.3
+         Use :class:`~enum.IntEnum` and reorder members from most to
+         least explicit. Supports comparison operators.
+@@ -208,6 +212,9 @@ class ParameterSource(enum.IntEnum):
+     """Used a default provided by :attr:`Context.default_map`."""
+     DEFAULT = enum.auto()
+     """Used the default specified by the parameter."""
++    INVOKE = enum.auto()
++    """The value was passed as a keyword argument to :meth:`Context.invoke`
++    or :meth:`Context.forward`."""
+ 
+ 
+ class Context:
+@@ -871,6 +878,14 @@ class Context:
+             (options and click arguments) must be keyword arguments and Click
+             will fill in defaults.
+ 
++        When a command is invoked, the new context records the source of
++        each of its parameters: :attr:`ParameterSource.INVOKE` for values
++        passed as keyword arguments, :attr:`ParameterSource.DEFAULT_MAP` or
++        :attr:`ParameterSource.DEFAULT` for values filled in.
++
++        .. versionchanged:: 8.6
++            Parameter sources are recorded for the invoked command.
++
+         .. versionchanged:: 8.0
+             All ``kwargs`` are tracked in :attr:`params` so they will be
+             passed if :meth:`forward` is called at multiple levels.
+@@ -878,6 +893,21 @@ class Context:
+         .. versionchanged:: 3.2
+             A new context is created, and missing arguments use default values.
+         """
++        return self._invoke(callback, args, kwargs, {})
++
++    def _invoke(
++        self,
++        callback: Command | t.Callable[..., V],
++        args: tuple[t.Any, ...],
++        kwargs: dict[str, t.Any],
++        inherited_sources: dict[str, ParameterSource | None],
++    ) -> t.Any | V:
++        """Implementation of :meth:`invoke`. ``inherited_sources`` maps the
++        keyword arguments that :meth:`forward` copied from this context to
++        the source this context recorded for them.
++
++        :meta private:
++        """
+         if isinstance(callback, Command):
+             other_cmd = callback
+ 
+@@ -891,7 +921,17 @@ class Context:
+             ctx = self._make_sub_context(other_cmd)
+ 
+             for param in other_cmd.params:
+-                if param.name not in kwargs and param.expose_value:
++                if not param.expose_value or param.name is None:
++                    continue
++
++                if param.name in kwargs:
++                    # Copied by forward(): keep this context's source. Passed by
++                    # the caller: the calling code chose the value.
++                    source = inherited_sources.get(param.name)
++
++                    if source is None:
++                        source = ParameterSource.INVOKE
++                else:
+                     default_value = param.get_default(ctx)
+                     # We explicitly hide the :attr:`UNSET` value to the user, as we
+                     # choose to make it an implementation detail. And because ``invoke``
+@@ -900,6 +940,13 @@ class Context:
+                     if default_value is UNSET:
+                         default_value = None
+                     kwargs[param.name] = param.type_cast_value(ctx, default_value)
++                    source = (
++                        ParameterSource.DEFAULT_MAP
++                        if ctx._default_map_has(param.name)
++                        else ParameterSource.DEFAULT
++                    )
++
++                ctx.set_parameter_source(param.name, source)
+ 
+             # Track all kwargs as params, so that forward() will pass
+             # them on in subsequent calls.
+@@ -915,6 +962,14 @@ class Context:
+         arguments from the current context if the other command expects
+         it.  This cannot invoke callbacks directly, only other commands.
+ 
++        A value copied from the current context keeps the source this
++        context recorded for it (:attr:`ParameterSource.INVOKE` if it has
++        none). Values passed as keyword arguments report
++        :attr:`ParameterSource.INVOKE`.
++
++        .. versionchanged:: 8.6
++            Parameter sources are recorded for the invoked command.
++
+         .. versionchanged:: 8.0
+             All ``kwargs`` are tracked in :attr:`params` so they will be
+             passed if ``forward`` is called at multiple levels.
+@@ -923,11 +978,14 @@ class Context:
+         if not isinstance(cmd, Command):
+             raise TypeError("Callback is not a command.")
+ 
++        inherited_sources: dict[str, ParameterSource | None] = {}
++
+         for param in self.params:
+             if param not in kwargs:
+                 kwargs[param] = self.params[param]
++                inherited_sources[param] = self.get_parameter_source(param)
+ 
+-        return self.invoke(cmd, *args, **kwargs)
++        return self._invoke(cmd, args, kwargs, inherited_sources)
+ 
+     def set_parameter_source(self, name: str, source: ParameterSource) -> None:
+         """Set the source of a parameter. This indicates the location

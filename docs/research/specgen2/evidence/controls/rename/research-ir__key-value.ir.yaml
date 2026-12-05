@@ -1,0 +1,103 @@
+schema_version: repoforge-ir/1
+id: key-value-rename
+kind: feature
+title: Add a click.zq0_K parameter type (NAME=VALUE pairs, comma-separated in the
+  environment)
+summary: A parameter type that turns NAME=VALUE text into a (name, value) tuple. In
+  an environment variable, several pairs are separated by commas. Command-line values
+  replace environment values entirely, and the command can see which source supplied
+  the pairs.
+provenance: human-authored
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+api:
+- kind: new_type
+  owner: click
+  name: zq0_K
+  signature: click.zq0_K()
+  value_type: key_value
+  metavar: NAME=VALUE
+  doc: A click.ParamType named "key_value" that converts NAME=VALUE text into a (name,
+    value) tuple of strings.
+command:
+  name: cli
+  params:
+  - name: zq1_d
+    decls:
+    - -D
+    - --zq1_d
+    kind: option
+    type: zq0_K
+    multiple: true
+    envvar: APP_DEFINE
+ops:
+- id: def_cli
+  op: read_source
+  param: zq1_d
+  source: cli
+- id: def_env
+  op: read_source
+  param: zq1_d
+  source: env
+- id: def_cfg
+  op: read_source
+  param: zq1_d
+  source: config
+- id: def_dflt
+  op: read_source
+  param: zq1_d
+  source: default
+- id: def_src
+  op: resolve_precedence
+  param: zq1_d
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - def_cli
+  - def_env
+  - def_cfg
+  - def_dflt
+- id: def_split
+  op: parse
+  param: zq1_d
+  after:
+  - def_src
+  on_error: pair_msg
+  grammar:
+    kind: list_with_separator
+    separator: ','
+    strip_items: true
+    drop_empty: true
+    sources:
+    - env
+- id: def_pair
+  op: parse
+  param: zq1_d
+  after:
+  - def_split
+  on_error: pair_msg
+  grammar:
+    kind: key_value
+    separator: '='
+    key_pattern: '[A-Za-z_][A-Za-z0-9_]*'
+    strip: true
+- id: def_state
+  op: record_state
+  param: zq1_d
+  after:
+  - def_pair
+- id: pair_msg
+  op: format_error
+  error_class: bad_parameter
+  template: '{value} is not a valid NAME=VALUE pair.'
+  fields:
+    value: raw.repr
+unexpressed:
+- rule: A (name, value) tuple given as a default is used as is
+  why: Typed (non-text) inputs are outside the invocation model; click binding convention
+    (pass-through).

@@ -1,0 +1,36 @@
+# Research candidate zod-specs-r2-01 (llm-specs); counted = false. Do not edit: regenerate from the decision log.
+schema_version: repoforge-ir/1
+api:
+- {doc: 'If True, restricts the input to alphanumeric characters only.', kind: new_parameter, name: alphanumeric,
+  owner: Option, signature: 'Option(..., alphanumeric=True)', value_type: bool}
+command:
+  params:
+  - api_args: {alphanumeric: true}
+    decls: [--username]
+    kind: option
+    name: username
+    type: string
+id: alphanumeric-restriction
+kind: feature
+ops:
+- {id: u_cli, op: read_source, param: username, source: cli}
+- after: [u_cli]
+  id: u_src
+  op: resolve_precedence
+  order: [cli]
+  param: username
+- after: [u_src]
+  id: u_val
+  on_error: u_err
+  op: validate
+  param: username
+  predicate: {kind: regex, pattern: '^[a-zA-Z0-9]*$'}
+- error_class: bad_parameter
+  fields: {value: raw.repr}
+  id: u_err
+  op: format_error
+  template: Value {value} must be alphanumeric.
+summary: Ensures that input strings contain only alphanumeric characters (a-z, A-Z, 0-9).
+title: Restrict string to alphanumeric characters
+provenance: search
+repo: {adapter: zod, commit: b500a2ee95134f81d74da7911d7378dd2853d042, tag: ''}

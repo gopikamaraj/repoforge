@@ -1,0 +1,174 @@
+schema_version: repoforge-ir/1
+id: envvar-default-rename
+kind: feature
+title: A flag's environment variable can act as its default
+summary: 'Option gains zq0_e=. For a flag with zq0_e=True the environment variable
+  supplies the default: the command line and the default map win over it, any non-empty
+  value activates the flag, and the help record ends with ''default from <ENVVAR>''.'
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+provenance: human-authored
+api:
+- kind: new_parameter
+  owner: Option
+  name: zq0_e
+  value_type: bool
+  signature: click.Option(..., zq0_e=False)
+  doc: When True on a flag, its environment variable supplies the default (below the
+    command line and the default map) and activates the flag by presence.
+command:
+  name: cli
+  params:
+  - name: zq1_c
+    decls:
+    - --zq1_c
+    kind: flag
+    flag_value: always
+    envvar: APP_COLOR
+    attrs:
+      help: Colour output.
+    api_args:
+      zq0_e: true
+  - name: zq2_p
+    decls:
+    - --zq2_p
+    kind: flag
+    envvar: APP_PAGER
+    api_args:
+      zq0_e: true
+  - name: zq3_f
+    decls:
+    - --zq3_f
+    kind: flag
+    envvar: APP_FAST
+    attrs:
+      help: Go zq3_f.
+ops:
+- id: color_cli
+  op: read_source
+  param: zq1_c
+  source: cli
+- id: color_env
+  op: read_source
+  param: zq1_c
+  source: env
+- id: color_con
+  op: read_source
+  param: zq1_c
+  source: config
+- id: color_def
+  op: read_source
+  param: zq1_c
+  source: default
+- id: color_src
+  op: resolve_precedence
+  param: zq1_c
+  order:
+  - cli
+  - config
+  - env
+  - default
+  after:
+  - color_cli
+  - color_con
+  - color_env
+  - color_def
+- id: color_act
+  op: activate
+  param: zq1_c
+  env: flag_value_if_set
+  after:
+  - color_cli
+- id: pager_cli
+  op: read_source
+  param: zq2_p
+  source: cli
+- id: pager_env
+  op: read_source
+  param: zq2_p
+  source: env
+- id: pager_con
+  op: read_source
+  param: zq2_p
+  source: config
+- id: pager_def
+  op: read_source
+  param: zq2_p
+  source: default
+- id: pager_src
+  op: resolve_precedence
+  param: zq2_p
+  order:
+  - cli
+  - config
+  - env
+  - default
+  after:
+  - pager_cli
+  - pager_con
+  - pager_env
+  - pager_def
+- id: pager_act
+  op: activate
+  param: zq2_p
+  env: flag_value_if_set
+  after:
+  - pager_cli
+- id: fast_cli
+  op: read_source
+  param: zq3_f
+  source: cli
+- id: fast_env
+  op: read_source
+  param: zq3_f
+  source: env
+- id: fast_con
+  op: read_source
+  param: zq3_f
+  source: config
+- id: fast_def
+  op: read_source
+  param: zq3_f
+  source: default
+- id: fast_src
+  op: resolve_precedence
+  param: zq3_f
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - fast_cli
+  - fast_env
+  - fast_con
+  - fast_def
+- id: help_names
+  op: help_fragment
+  slot: names
+  params:
+  - zq1_c
+  - zq2_p
+  - zq3_f
+- id: help_text
+  op: help_fragment
+  slot: help
+  params:
+  - zq1_c
+  - zq2_p
+  - zq3_f
+- id: help_env_default
+  op: help_fragment
+  slot: extra
+  key: attr
+  attr: envvar
+  template: default from {value}
+  params:
+  - zq1_c
+  - zq2_p
+  - zq3_f
+  when:
+  - attr: zq0_e
+unexpressed: []

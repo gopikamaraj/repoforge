@@ -1,0 +1,34 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..1a8b414 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -3715,6 +3715,7 @@ class Argument(Parameter):
+         param_decls: cabc.Sequence[str],
+         required: bool | None = None,
+         help: str | None = None,
++        units_label: str | None = None,
+         **attrs: t.Any,
+     ) -> None:
+         # Auto-detect the requirement status of the argument if not explicitly set.
+@@ -3731,6 +3732,7 @@ class Argument(Parameter):
+             raise TypeError("__init__() got an unexpected keyword argument 'multiple'.")
+ 
+         super().__init__(param_decls, required=required, help=help, **attrs)
++        self.units_label = units_label
+ 
+     @property
+     def human_readable_name(self) -> str:
+@@ -3790,7 +3792,12 @@ class Argument(Parameter):
+             Always returns a tuple. It used to return ``None`` when ``help`` was
+             not set.
+         """
+-        return self.make_metavar(ctx), self.help or ""
++        help = self.help or ""
++        if self.units_label:
++            extra = f"unit: {self.units_label}"
++            help = f"{help}  [{extra}]" if help else f"[{extra}]"
++
++        return self.make_metavar(ctx), help
+ 
+     def get_error_hint(self, ctx: Context | None) -> str:
+         if ctx is not None:

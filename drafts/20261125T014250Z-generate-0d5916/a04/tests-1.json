@@ -1,0 +1,64 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a04",
+  "backend": "ollama",
+  "chain": [
+    "ollama",
+    "gemini"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "dc9f1e9424e5b99991fdf7c1832bb38920d70e22e6c30641e6e6ea34a9949ebb",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "5cccae9f9599101a71c7da37dfbf0a609b694fecfc0568d7e1c7bfddf5a35f6a"
+  },
+  "meta": {
+    "chunks": 1366,
+    "done_reason": "stop",
+    "eval_duration_ns": 4049568000,
+    "first_token_s": 0.593,
+    "load_duration_ns": 6427500,
+    "max_gap_between_chunks_s": 0.593,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 4275209900
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 1,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "5b12e487963e8d11f32cce8bc3c1c24c917bc4c86cfd1630c096eac37921699a",
+  "raw_response": "{\n  \"test_source\": \"import pytest\\nimport click\\nimport io\\nfrom contextlib import redirect_stdout\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_secho_strip_ansi_removes_existing_color(capsys):\\n    # \\u001b[31m is red\\n    message = \\\"\\\\u001b[31mhello\\\\u001b[0m\\\"\\n    # We want to apply bold to the stripped message\\n    click.termui.secho(message, fg=\\\"green\\\", strip_ansi=True)\\n    out, err = capsys.read()\\n    # Should contain green code but NOT red code\\n    assert \\\"\\\\u001b[32m\\\" in out\\n    assert \\\"\\\\u001b[31m\\\" not in out\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_secho_strip_ansi_with_no_ansi_in_message(capsys):\\n    message = \\\"plain text\\\"\\n    click.termui.secho(message, fg=\\\"blue\\\", strip_ansi=True)\\n    out, err = capsys.read()\\n    assert \\\"\\\\u001b[34m\\\" in out\\n    assert \\\"plain text\\\" in out\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_secho_strip_ansi_with_only_ansi_message(capsys):\\n    message = \\\"\\\\u001b[31m\\\\u001b[0m\\\"\\n    click.termui.secho(message, fg=\\\"yellow\\\", strip_ansi=True)\\n    out, err = capsys.read()\\n    # The message content is empty after stripping, but the style is applied\\n    assert \\\"\\\\u001b[33m\\\" in out\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_secho_strip_ansi_preserves_new_styles(capsys):\\n    message = \\\"\\\\u001b[1mbold\\\\u001b[0m\\\"\\n    # strip_ansi=True should remove the existing bold, then secho applies fg='red'\\n    click.termui.secho(message, fg=\\\"red\\\", strip_ansi=True)\\n    out, err = capsys.read()\\n    assert \\\"\\\\u001b[31m\\\" in out\\n    # The original bold code \\\\u001b[1m should be gone if it was part of the message\\n    # However, secho applies styles via kwargs. If we don't pass bold=True, \\n    # the stripped message is just 'bold'.\\n    assert \\\"bold\\\" in out\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_secho_strip_ansi_with_bytes(capsys):\\n    message = b\\\"\\\\u001b[31mhello\\\\u001b[0m\\\"\\n    click.termui.secho(message, fg=\\\"cyan\\\", strip_ansi=True)\\n    out, err = capsys.read()\\n    assert \\\"\\\\u001b[36m\\\" in out\\n    assert \\\"\\\\u001b[31m\\\" not in out\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_secho_strip_ansi_raises_typeerror_on_int(capsys):\\n    with pytest.raises(TypeError) as excinfo:\\n        click.termui.secho(123, strip_ansi=True)\\n    assert str(excinfo.value) == \\\"The strip_ansi parameter requires a string or bytes-like message\\\"\\n\\n@rule(\\\"R2\\\", \\\"invalid\\\")\\ndef test_secho_strip_ansi_raises_typeerror_on_none(capsys):\\n    with pytest.raises(TypeError) as excinfo:\\n        click.termui.secho(None, strip_ansi=True)\\n    assert str(excinfo.value) == \\\"The strip_ansi parameter requires a string or bytes-like message\\\"\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_secho_strip_ansi_raises_typeerror_on_list(capsys):\\n    with pytest.raises(TypeError) as excinfo:\\n        click.termui.secho([\\\"not\\\", \\\"a\\\", \\\"string\\\"], strip_ansi=True)\\n    assert str(excinfo.value) == \\\"The strip_ansi parameter requires a string or bytes-like message\\\"\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_secho_strip_ansi_raises_typeerror_on_dict(capsys):\\n    with pytest.raises(TypeError) as excinfo:\\n        click.termui.secho({\\\"key\\\": \\\"val\\\"}, strip_ansi=True)\\n    assert str(excinfo.value) == \\\"The strip_ansi parameter requires a string or bytes-like message\\\"\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_secho_default_behavior_no_strip(capsys):\\n    # Ensure that by default strip_ansi=False, ANSI codes are preserved\\n    message = \\\"\\\\u001b[31mred\\\\u001b[0m\\\"\\n    click.termui.secho(message)\\n    out, err = capsys.read()\\n    assert \\\"\\\\u001b[31mred\\\\u001b[0m\\\" in out\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T014250Z-generate-0d5916",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 4.64,
+  "seed": 1,
+  "started_at": "2026-11-25T01:45:04.373724+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1404,
+  "tokens_out": 1366,
+  "try": 1
+}

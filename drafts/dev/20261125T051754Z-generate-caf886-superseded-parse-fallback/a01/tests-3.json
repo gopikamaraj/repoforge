@@ -1,0 +1,80 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "feedback",
+    "harness",
+    "public_api",
+    "required_cases",
+    "style_examples"
+  ],
+  "attempt_id": "a01",
+  "backend": "ollama",
+  "candidate": 0,
+  "chain": [
+    "ollama",
+    "claude-cli"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "5d29beed422bdcbd2ffc26add72bf88347ec75a878f10945029f59ae733cee38",
+    "feedback": "a5b0f992c5733a14a61c73780e17e64fbf6015bce9a24422db7484deb946c160",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "public_api": "caa1636146d80bfa752d1a6ed47283c754154c8eb396966a2af7e20b367e512d",
+    "required_cases": "c72f79c837653538f313ca961811728e7f88f6b9b8f43ffca5629948580a2e89",
+    "style_examples": "ddd5e14d42858862010537713fd92245551b74dc3fa43c3f8e03327e67fe7ba3"
+  },
+  "meta": {
+    "chunks": 1691,
+    "context": {
+      "estimated_prompt_tokens": 5777,
+      "num_ctx": 65536,
+      "output_tokens": 1691,
+      "prompt_chars": 17330,
+      "prompt_tokens": 4833,
+      "used_fraction": 0.0995
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 5078434000,
+    "first_token_s": 1.562,
+    "load_duration_ns": 7639800,
+    "max_gap_between_chunks_s": 1.562,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 5495817800
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 3,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 3,
+    "stream": true,
+    "temperature": 0.0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-3.prompt.txt",
+  "prompt_sha256": "7ad1579b008fcb6dc07ec279846c2e82f74b4884089748472fdce6dca78c623b",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\nfrom click.shell_completion import ShellComplete, CompletionItem\\n\\ndef rule(rule_id, kind):\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@pytest.fixture\\ndef complex_cli():\\n    # cli: Group('cli', chain=True, commands=[Command('set', params=[Option(['-y'])]), Command('start'), Group('get', commands=[Command('full')]), Command('secret', hidden=True)])\\n    set_cmd = click.Command(\\\"set\\\", params=[click.Option([\\\"-y\\\"])])\\n    start_cmd = click.Command(\\\"start\\\")\\n    get_group = click.Group(\\\"get\\\", commands=[click.Command(\\\"full\\\")])\\n    secret_cmd = click.Command(\\\"secret\\\", hidden=True)\\n    return click.Group(\\\"cli\\\", chain=True, commands=[set_cmd, start_cmd, get_group, secret_cmd])\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_shell_complete_default_behavior(complex_cli):\\n    # Existing behavior: default chained_command_repeats is 1\\n    comp = click.shell_completion.ShellComplete(complex_cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\")\\n    # n=1, (['set','start'], '') -> ['get']\\n    completions = [c.value for c in comp.get_completions([\\\"set\\\", \\\"start\\\"], \\\"\\\")]\\n    assert completions == [\\\"get\\\"]\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_r1_default_n1(complex_cli):\\n    comp = click.shell_completion.ShellComplete(complex_cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", chained_command_repeats=1)\\n    completions = [c.value for c in comp.get_completions([\\\"set\\\", \\\"start\\\"], \\\"\\\")]\\n    assert completions == [\\\"get\\\"]\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_r1_n2_boundary_cases(complex_cli):\\n    comp = click.shell_completion.ShellComplete(complex_cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", chained_command_repeats=2)\\n    \\n    # (['set','start'], '') -> ['get','set','start']\\n    assert [c.value for c in comp.get_completions([\\\"set\\\", \\\"start\\\"], \\\"\\\")] == [\\\"get\\\", \\\"set\\\", \\\"start\\\"]\\n    \\n    # (['set','start','set'], '') -> ['get','start']\\n    assert [c.value for c in comp.get_completions([\\\"set\\\", \\\"start\\\", \\\"set\\\"], \\\"\\\")] == [\\\"get\\\", \\\"start\\\"]\\n    \\n    # (['get'], '') -> ['full','get','set','start']\\n    assert [c.value for c in comp.get_completions([\\\"get\\\"], \\\"\\\")] == [\\\"full\\\", \\\"get\\\", \\\"set\\\", \\\"start\\\"]\\n    \\n    # (['get','full'], '') -> ['get','set','start']\\n    assert [c.value for c in comp.get_completions([\\\"get\\\", \\\"full\\\"], \\\"\\\")] == [\\\"get\\\", \\\"set\\\", \\\"start\\\"]\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_r1_with_incomplete_prefix(complex_cli):\\n    comp = click.shell_completion.ShellComplete(complex_cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", chained_command_repeats=2)\\n    # (['set','-y','1','set'], 's') -> ['start']\\n    assert [c.value for c in comp.get_completions([\\\"set\\\", \\\"-y\\\", \\\"1\\\", \\\"set\\\"], \\\"s\\\")] == [\\\"start\\\"]\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_r2_none_repeats(complex_cli):\\n    comp = click.shell_completion.ShellComplete(complex_cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", chained_command_repeats=None)\\n    \\n    # (['set','set','set'], 's') -> ['set','start']\\n    assert [c.value for c in comp.get_completions([\\\"set\\\", \\\"set\\\", \\\"set\\\"], \\\"s\\\")] == [\\\"set\\\", \\\"start\\\"]\\n    \\n    # (['get','full','get','full'], '') -> ['get','set','start']\\n    assert [c.value for c in comp.get_completions([\\\"get\\\", \\\"full\\\", \\\"get\\\", \\\"full\\\"], \\\"\\\")] == [\\\"get\\\", \\\"set\\\", \\\"start\\\"]\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_r2_large_n(complex_cli):\\n    comp = click.shell_completion.ShellComplete(complex_cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", chained_command_repeats=10)\\n    # Should allow many repeats\\n    args = [\\\"set\\\"] * 5\\n    completions = [c.value for c in comp.get_completions(args, \\\"\\\")]\\n    assert \\\"set\\\" in completions\\n\\n@rule(\\\"R2\\\", \\\"invalid\\\")\\ndef test_r2_invalid_values(complex_cli):\\n    invalid_values = [0, -1, True, False, \\\"2\\\", 1.5]\\n    for val in invalid_values:n\\n        with pytest.raises(ValueError) as excinfo:\\n            click.shell_completion.ShellComplete(complex_cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", chained_command_repeats=val)\\n        assert str(excinfo.value) == f\\\"chained_command_repeats must be a positive integer or None, got {val!r}.\\\"\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_r2_none_with_incomplete(complex_cli):\\n    comp = click.shell_completion.ShellComplete(complex_cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", chained_command_repeats=None)\\n    # Even with None, it must respect the 'incomplete' prefix\\n    assert [c.value for c in comp.get_completions([\\\"set\\\"], \\\"st\\\")] == [\\\"start\\\"]\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_r1_hidden_command_never_offered(complex_cli):\\n    comp = click.shell_completion.ShellComplete(complex_cli, {}, \\\"cli\\\", \\\"_CLI_COMPLETE\\\", chained_command_repeats=10)\\n    # 'secret' is hidden, should not appear\\n    completions = [c.value for c in comp.get_completions([], \\\"\\\")]\\n    assert \\\"secret\\\" not in completions\\n    completions_after = [c.value for c in comp.get_completions([\\\"set\\\"], \\\"\\\")]\\n    assert \\\"secret\\\" not in completions_after\"\n}",
+  "role": "tests",
+  "run_id": "20261125T051754Z-generate-caf886",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 6.641,
+  "seed": 3,
+  "started_at": "2026-11-25T05:21:15.276656+00:00",
+  "status": "ok",
+  "temperature": 0.0,
+  "timeout_s": 600.0,
+  "tokens_in": 4833,
+  "tokens_out": 1691,
+  "try": 1
+}

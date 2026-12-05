@@ -1,0 +1,38 @@
+{
+  "task_id": "option-split-delimiter",
+  "title": "Add split_delimiter parameter to click.option for delimited values",
+  "description": "Add a split_delimiter parameter to click.option that splits string option values by a delimiter into tuples of converted items.",
+  "goal": "CLI options often accept comma-separated or delimited values such as `--tags frontend,backend` or `--ports 80:443:8080`. Currently, authors must write custom `ParamType` subclasses or callback handlers to split delimited strings into collections. Adding `split_delimiter` to `click.option` allows options to automatically split values by a given delimiter and convert individual items.\n\n```python\n@click.command()\n@click.option(\"--ports\", split_delimiter=\":\", type=int)\n@click.option(\"--tags\", split_delimiter=\",\", multiple=True)\ndef cli(ports, tags):\n    # cli([\"--ports\", \"80:443\", \"--tags\", \"web,api\", \"--tags\", \"db\"])\n    # ports -> (80, 443)\n    # tags  -> (\"web\", \"api\", \"db\")\n```",
+  "api_sketch": "```python\n# src/click/decorators.py\ndef option(\n    *param_decls: str,\n    cls: type[Option] | None = None,\n    split_delimiter: str | None = None,\n    **attrs: t.Any,\n) -> t.Callable[[FC], FC]:\n    ...\n```",
+  "rules": [
+    {
+      "id": "R1",
+      "kind": "parsing",
+      "text": "When `split_delimiter` is passed to `click.option` as a non-empty string, each string value provided for the option (via command line or string default) is split using `value.split(split_delimiter)`. If `type` is specified, each substring is converted using that type. When the option is provided, the callback receives the converted items as a `tuple`; if the option is omitted and no default is set, the callback receives `None`."
+    },
+    {
+      "id": "R2",
+      "kind": "cross-parameter",
+      "text": "When `split_delimiter` is used together with `multiple=True` on `click.option`, each occurrence of the option on the command line is split and converted per R1, and all resulting elements are merged in command-line order into a single flat `tuple`. If the option is omitted from the command line and no default is set, the callback receives an empty tuple `()`."
+    }
+  ],
+  "new_public_names": [
+    "click.option(split_delimiter=)",
+    "click.decorators.option(split_delimiter=)"
+  ],
+  "touch_points": [
+    "src/click/decorators.py::option"
+  ],
+  "guard_note": "Options without the split_delimiter parameter retain their existing parsing, type conversion, and callback behaviour.",
+  "difficulty": "medium",
+  "expert_time_estimate_min": 45,
+  "junior_time_estimate_min": 90,
+  "keywords": [
+    "decorators",
+    "option",
+    "split_delimiter",
+    "parsing",
+    "multiple",
+    "delimiter"
+  ]
+}

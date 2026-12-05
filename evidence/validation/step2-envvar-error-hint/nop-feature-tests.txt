@@ -1,0 +1,141 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.0.2, pluggy-1.6.0
+rootdir: /opt/click-tests
+configfile: pyproject.toml
+collected 15 items
+
+. FFFFFFFFF......                                                        [100%]
+
+=================================== FAILURES ===================================
+___________________ test_missing_option_names_derived_envvar ___________________
+
+    def test_missing_option_names_derived_envvar():
+        result = run(port_cli(), [])
+        assert result.exit_code == 2
+>       assert "Error: Missing option '--port' (env var: 'MYAPP_PORT')." in result.output
+E       assert "Error: Missing option '--port' (env var: 'MYAPP_PORT')." in "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Missing option '--port'.\n"
+E        +  where "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Missing option '--port'.\n" = <Result SystemExit(2)>.output
+
+/tests/test_feature.py:35: AssertionError
+___________________ test_invalid_value_names_derived_envvar ____________________
+
+    def test_invalid_value_names_derived_envvar():
+        result = run(port_cli(), ["--port", "abc"])
+        assert result.exit_code == 2
+>       assert "Error: Invalid value for '--port' (env var: 'MYAPP_PORT'): 'abc' is not a valid integer." in result.output
+E       assert "Error: Invalid value for '--port' (env var: 'MYAPP_PORT'): 'abc' is not a valid integer." in "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Invalid value for '--port': 'abc' is not a valid integer.\n"
+E        +  where "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Invalid value for '--port': 'abc' is not a valid integer.\n" = <Result SystemExit(2)>.output
+
+/tests/test_feature.py:41: AssertionError
+___________________ test_invalid_value_read_from_the_envvar ____________________
+
+    def test_invalid_value_read_from_the_envvar():
+        result = run(port_cli(), [], env={"MYAPP_PORT": "abc"})
+        assert result.exit_code == 2
+>       assert "Error: Invalid value for '--port' (env var: 'MYAPP_PORT'): 'abc' is not a valid integer." in result.output
+E       assert "Error: Invalid value for '--port' (env var: 'MYAPP_PORT'): 'abc' is not a valid integer." in "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Invalid value for '--port': 'abc' is not a valid integer.\n"
+E        +  where "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Invalid value for '--port': 'abc' is not a valid integer.\n" = <Result SystemExit(2)>.output
+
+/tests/test_feature.py:47: AssertionError
+____________ test_bad_parameter_from_callback_names_derived_envvar _____________
+
+    def test_bad_parameter_from_callback_names_derived_envvar():
+        def even(ctx, param, value):
+            if value % 2:
+                raise click.BadParameter("must be even")
+            return value
+    
+        result = run(port_cli(callback=even), ["--port", "3"])
+        assert result.exit_code == 2
+>       assert "Error: Invalid value for '--port' (env var: 'MYAPP_PORT'): must be even\n" in result.output
+E       assert "Error: Invalid value for '--port' (env var: 'MYAPP_PORT'): must be even\n" in "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Invalid value for '--port': must be even\n"
+E        +  where "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Invalid value for '--port': must be even\n" = <Result SystemExit(2)>.output
+
+/tests/test_feature.py:58: AssertionError
+_________________ test_error_uses_the_name_the_help_page_shows _________________
+
+    def test_error_uses_the_name_the_help_page_shows():
+        cli = port_cli()
+        help_result = run(cli, ["--help"])
+        assert "env var: MYAPP_PORT" in help_result.output
+>       assert "(env var: 'MYAPP_PORT')" in run(cli, []).output
+E       assert "(env var: 'MYAPP_PORT')" in "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Missing option '--port'.\n"
+E        +  where "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Missing option '--port'.\n" = <Result SystemExit(2)>.output
+E        +    where <Result SystemExit(2)> = run(<Command cli>, [])
+
+/tests/test_feature.py:65: AssertionError
+_____________ test_dashes_in_option_and_prefix_become_underscores ______________
+
+    def test_dashes_in_option_and_prefix_become_underscores():
+        result = run(port_cli(), [], prefix="my-app")
+>       assert "Error: Missing option '--port' (env var: 'MY_APP_PORT')." in result.output
+E       assert "Error: Missing option '--port' (env var: 'MY_APP_PORT')." in "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Missing option '--port'.\n"
+E        +  where "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Missing option '--port'.\n" = <Result SystemExit(2)>.output
+
+/tests/test_feature.py:70: AssertionError
+______________________ test_custom_parameter_name_is_used ______________________
+
+    def test_custom_parameter_name_is_used():
+        @click.command()
+        @click.option("--port", "listen_port", type=int, required=True, show_envvar=True)
+        def cli(listen_port):
+            pass
+    
+        result = run(cli, [])
+>       assert "Error: Missing option '--port' (env var: 'MYAPP_LISTEN_PORT')." in result.output
+E       assert "Error: Missing option '--port' (env var: 'MYAPP_LISTEN_PORT')." in "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Missing option '--port'.\n"
+E        +  where "Usage: cli [OPTIONS]\nTry 'cli --help' for help.\n\nError: Missing option '--port'.\n" = <Result SystemExit(2)>.output
+
+/tests/test_feature.py:88: AssertionError
+_________________ test_nested_group_uses_the_subcommand_prefix _________________
+
+    def test_nested_group_uses_the_subcommand_prefix():
+        @click.group()
+        def cli():
+            pass
+    
+        @cli.command()
+        @click.option("--port", type=int, required=True, show_envvar=True)
+        def serve(port):
+            pass
+    
+        help_result = run(cli, ["serve", "--help"])
+        assert "env var: MYAPP_SERVE_PORT" in help_result.output
+        result = run(cli, ["serve"])
+        assert result.exit_code == 2
+>       assert "Error: Missing option '--port' (env var: 'MYAPP_SERVE_PORT')." in result.output
+E       assert "Error: Missing option '--port' (env var: 'MYAPP_SERVE_PORT')." in "Usage: cli serve [OPTIONS]\nTry 'cli serve --help' for help.\n\nError: Missing option '--port'.\n"
+E        +  where "Usage: cli serve [OPTIONS]\nTry 'cli serve --help' for help.\n\nError: Missing option '--port'.\n" = <Result SystemExit(2)>.output
+
+/tests/test_feature.py:105: AssertionError
+_______________________ test_get_error_hint_with_context _______________________
+
+    def test_get_error_hint_with_context():
+        option = click.Option(["--port"], show_envvar=True)
+        ctx = click.Context(click.Command("cli", params=[option]), auto_envvar_prefix="MYAPP")
+>       assert option.get_error_hint(ctx) == "'--port' (env var: 'MYAPP_PORT')"
+E       assert "'--port'" == "'--port' (en...'MYAPP_PORT')"
+E         
+E         - '--port' (env var: 'MYAPP_PORT')
+E         + '--port'
+
+/tests/test_feature.py:113: AssertionError
+==================================== PASSES ====================================
+----------- generated xml file: /tmp/verify.rPJEn1/feature-junit.xml -----------
+=========================== short test summary info ============================
+PASSED ::test_explicit_envvar_wins_over_derived_name
+PASSED ::test_explicit_envvar_list_unchanged
+PASSED ::test_show_envvar_false_has_no_hint
+PASSED ::test_allow_from_autoenv_false_has_no_hint
+PASSED ::test_no_prefix_has_no_hint
+PASSED ::test_get_error_hint_without_context_unchanged
+FAILED ::test_missing_option_names_derived_envvar - assert "Error: Missing op...
+FAILED ::test_invalid_value_names_derived_envvar - assert "Error: Invalid val...
+FAILED ::test_invalid_value_read_from_the_envvar - assert "Error: Invalid val...
+FAILED ::test_bad_parameter_from_callback_names_derived_envvar - assert "Erro...
+FAILED ::test_error_uses_the_name_the_help_page_shows - assert "(env var: 'MY...
+FAILED ::test_dashes_in_option_and_prefix_become_underscores - assert "Error:...
+FAILED ::test_custom_parameter_name_is_used - assert "Error: Missing option '...
+FAILED ::test_nested_group_uses_the_subcommand_prefix - assert "Error: Missin...
+FAILED ::test_get_error_hint_with_context - assert "'--port'" == "'--port' (e...
+========================= 9 failed, 6 passed in 0.69s ==========================

@@ -1,0 +1,49 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index f29dc46..0b0b1a9 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1176,11 +1176,20 @@ class Command:
+ 
+     def get_help_option_names(self, ctx: Context) -> list[str]:
+         """Returns the names for the help option."""
+-        all_names = set(ctx.help_option_names)
++        seen = set()
+         for param in self.params:
+-            all_names.difference_update(param.opts)
+-            all_names.difference_update(param.secondary_opts)
+-        return list(all_names)
++            for opt in param.opts:
++                seen.add(opt)
++            for opt in param.secondary_opts:
++                seen.add(opt)
++
++        all_names = []
++        for name in ctx.help_option_names:
++            if name not in seen:
++                all_names.append(name)
++                seen.add(name)
++
++        return all_names
+ 
+     def get_help_option(self, ctx: Context) -> Option | None:
+         """Returns the help option object.
+@@ -1212,7 +1221,18 @@ class Command:
+             # storage name, keeping it clear of user parameters (like an
+             # argument named "help") that would otherwise clobber its value.
+             help_option(*help_option_names, _HELP_OPTION_STORAGE_NAME)(self)
+-            self._help_option = self.params.pop()  # type: ignore[assignment]
++            # We don't pop from self.params here because help_option(...)
++            # returns a decorator that adds the option to the command.
++            # However, the decorator implementation for help_option
++            # calls option(*names, ...)(self), which appends to self.params.
++            # We need to find the one we just added.
++            for param in reversed(self.params):
++                if param.name == _HELP_OPTION_STORAGE_NAME:
++                    self._help_option = param
++                    break
++            else:
++                # This should not happen if help_option worked as expected.
++                self._help_option = self.params[-1]
+ 
+         return self._help_option
+ 

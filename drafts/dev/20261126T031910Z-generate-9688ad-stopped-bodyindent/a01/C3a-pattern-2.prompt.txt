@@ -1,0 +1,132 @@
+[system]
+You design how tests call the code for ONE rule. Code fills in the values and writes the tests; you only write the pattern.
+
+Write one pattern for <rule>:
+- type 'call': setup (Python statements, may be empty) and expr, ONE Python expression that exercises the rule and evaluates to the result to check. Use {slot} placeholders for the inputs that vary between cases, and declare each slot in 'slots'. Assignments, `with` and loops go in setup. To check printed output, write to `io.StringIO()` in setup (`import io` there) and make expr return its value, e.g. `click.echo({text}, file=out) or out.getvalue()`. To check an object, make expr return plain data (a string, number, list or dict), e.g. `[x.value for x in ...]` or `str(...)`.
+- type 'cli' (only when the rule is about a command line): command (Python code that defines a command named `cli`, may contain {slot}s) and args (argv items, each a literal or '{slot}'); input_slot names the slot sent to stdin, if any.
+
+Use the package as `click.<name>` with names from <api_facts> or the new API in <api>. Never patch or mock the code under test: the tests must run the real code. <example> shows the format for a different task; <style_examples> show how this library's own tests look.
+
+[user]
+<idea>
+{
+ "name": "indent-lines",
+ "title": "Add click.formatting.indent_lines",
+ "behaviour": "click.formatting.indent_lines(text, indent) prefixes every non-empty line in text with indent.",
+ "new_names": [
+  "click.formatting.indent_lines"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/formatting.py::wrap_text"
+ ],
+ "rule_sketch": [
+  "R1: Every line in text that contains non-whitespace characters is prefixed with indent.",
+  "R2: If indent is non-empty, lines consisting only of whitespace are not prefixed with indent."
+ ],
+ "estimated_changed_lines": 10,
+ "tags": {
+  "task_type": "feature",
+  "area": "help-formatting",
+  "rule_kind": "state",
+  "api_surface": "new-function",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.formatting.indent_lines",
+  "kind": "function",
+  "signature": "def indent_lines(text: str, indent: str) -> str",
+  "summary": "Prefixes every non-empty line in text with the given indent string."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "state",
+  "given": "text='line1\n\nline2' and indent='  '",
+  "when": "click.formatting.indent_lines(text, indent)",
+  "then": "returns '  line1\n\n  line2'"
+ },
+ {
+  "id": "R2",
+  "kind": "boundary",
+  "given": "text='line1\n   \nline2' and indent='>'",
+  "when": "click.formatting.indent_lines(text, indent)",
+  "then": "returns '>line1\n   \n>line2'"
+ }
+]
+</rules>
+
+<rule>
+{
+ "id": "R2",
+ "kind": "boundary",
+ "given": "text='line1\n   \nline2' and indent='>'",
+ "when": "click.formatting.indent_lines(text, indent)",
+ "then": "returns '>line1\n   \n>line2'"
+}
+</rule>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.core`: Argument, Command, CommandCollection, Context, F, Group, Option, Parameter, ParameterSource, V, augment_usage_errors, batch, iter_params_for_processing.
+Importable from `click.formatting`: FORCED_WIDTH, HelpFormatter, iter_rows, join_options, measure_table, wrap_text.
+NOT importable from `click` top level: F (use click.core.F), V (use click.core.V), augment_usage_errors (use click.core.augment_usage_errors), batch (use click.core.batch), iter_params_for_processing (use click.core.iter_params_for_processing), FORCED_WIDTH (use click.formatting.FORCED_WIDTH), iter_rows (use click.formatting.iter_rows), join_options (use click.formatting.join_options), measure_table (use click.formatting.measure_table).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<style_examples>
+# from tests/test_formatting.py
+def test_help_formatter_write_text():
+    text = "Lorem ipsum dolor sit amet, consectetur adipiscing elit"
+    formatter = click.HelpFormatter(width=len("  Lorem ipsum dolor sit amet,"))
+    formatter.current_indent = 2
+    formatter.write_text(text)
+    actual = formatter.getvalue()
+    expected = "  Lorem ipsum dolor sit amet,\n  consectetur adipiscing elit\n"
+    assert actual == expected
+
+# from tests/test_formatting.py
+def test_write_usage_styled_prefix_keeps_options_on_one_line():
+    """End-to-end: a downstream-styled ``Usage:`` prefix should not split
+    ``[OPTIONS]`` across two lines.
+    """
+    styled_prefix = "\x1b[38;2;38;139;210m\x1b[1mUsage:\x1b[0m "
+
+    formatter = click.HelpFormatter(width=40)
+    formatter.write_usage("cli", "[OPTIONS]", prefix=styled_prefix)
+    rendered = formatter.getvalue()
+
+    visible = strip_ansi(rendered)
+    assert visible == "Usage: cli [OPTIONS]\n"
+</style_examples>
+
+<example>
+{
+ "pattern": {
+  "type": "call",
+  "setup": "t = click.Range(0, 10, step={step})",
+  "expr": "t.convert({value}, None, None)",
+  "slots": [
+   {
+    "name": "step",
+    "meaning": "the grid step"
+   },
+   {
+    "name": "value",
+    "meaning": "the text to convert"
+   }
+  ]
+ }
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

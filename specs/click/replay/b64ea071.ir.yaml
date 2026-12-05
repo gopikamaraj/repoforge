@@ -1,0 +1,140 @@
+# Phase 1 replay spec for click b64ea071 "Differentiate absence of value and value of absence for
+# `default` and `flag_value`". Provenance: human-authored (this session), from CHANGES and tests (dev set).
+# migrated by scripts/research/p2_migrate.py (preserve); target era 8.3; explicit deltas left: none
+schema_version: repoforge-ir/1
+id: r-b64ea071
+kind: bugfix
+title: An explicit default of None is a value, distinct from no default
+summary: default=None on a flag or switch is kept as None; an omitted default gives the flag's own False. A multiple option
+  still collects into an empty tuple.
+provenance: human-authored
+repo:
+  adapter: click
+  commit: b64ea07128a6368b5f6f93035c75d5693c7ba572
+  tag: ''
+command:
+  name: cli
+  params:
+  - name: sw_none
+    decls:
+    - --on
+    secondary:
+    - --off
+    kind: flag
+    default: null
+  - name: sw_unset
+    decls:
+    - --up
+    secondary:
+    - --down
+    kind: flag
+  - name: f_none
+    decls:
+    - --f
+    kind: flag
+    default: null
+  - name: tags
+    decls:
+    - --tag
+    multiple: true
+    default: null
+ops:
+- id: sn_cli
+  op: read_source
+  param: sw_none
+  source: cli
+- id: sn_cfg
+  op: read_source
+  param: sw_none
+  source: config
+- id: sn_def
+  op: read_source
+  param: sw_none
+  source: default
+- id: sn_src
+  op: resolve_precedence
+  param: sw_none
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - sn_cli
+  - sn_cfg
+  - sn_def
+- id: su_cli
+  op: read_source
+  param: sw_unset
+  source: cli
+- id: su_cfg
+  op: read_source
+  param: sw_unset
+  source: config
+- id: su_def
+  op: read_source
+  param: sw_unset
+  source: default
+- id: su_src
+  op: resolve_precedence
+  param: sw_unset
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - su_cli
+  - su_cfg
+  - su_def
+- id: fn_cli
+  op: read_source
+  param: f_none
+  source: cli
+- id: fn_cfg
+  op: read_source
+  param: f_none
+  source: config
+- id: fn_def
+  op: read_source
+  param: f_none
+  source: default
+- id: fn_src
+  op: resolve_precedence
+  param: f_none
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - fn_cli
+  - fn_cfg
+  - fn_def
+- id: tg_cli
+  op: read_source
+  param: tags
+  source: cli
+- id: tg_cfg
+  op: read_source
+  param: tags
+  source: config
+- id: tg_def
+  op: read_source
+  param: tags
+  source: default
+- id: tg_src
+  op: resolve_precedence
+  param: tags
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - tg_cli
+  - tg_cfg
+  - tg_def
+unexpressed:
+- rule: nargs > 1 defaults, prompt defaults, UNSET in Parameter.get_default and the termui/utils changes
+  why: Outside this spec's fixture (the commit rewrites the whole sentinel handling); only the observable default table is
+    encoded.
+target:
+  repo: click
+  version: 8.3.0

@@ -1,0 +1,59 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..abc0736 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -64,6 +64,7 @@ from .types import IntRange as IntRange
+ from .types import ParamType as ParamType
+ from .types import Path as Path
+ from .types import STRING as STRING
++from .types import TrimmedLettersColorName as TrimmedLettersColorName
+ from .types import Tuple as Tuple
+ from .types import UNPROCESSED as UNPROCESSED
+ from .types import UUID as UUID
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..5b5c7ff 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -11,6 +11,7 @@ import uuid
+ from datetime import datetime
+ from gettext import gettext as _
+ from gettext import ngettext
++import re
+ 
+ from ._compat import _get_argv_encoding
+ from ._compat import open_stream
+@@ -590,6 +591,34 @@ class DateTime(ParamType[datetime]):
+         return "DateTime"
+ 
+ 
++class TrimmedLettersColorName(ParamType[str]):
++    """A parameter type that does the following: remove surrounding whitespace before any check; reject a value that does not fully match a pattern; accept only values from a fixed set.
++
++    .. versionadded:: 8.6
++    """
++
++    name = 'trimmedletterscolorname'
++
++    def __init__(self) -> None:
++        pass
++
++    def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
++        return 'TRIMMEDLETTERSCOLORNAME'
++
++    def convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> str:
++        result = value
++
++        if re.fullmatch('[a-z]+', str(result)) is None:
++            self.fail(_('{value} does not match the required pattern.').format(value=repr(value)), param, ctx)
++
++        if result not in ('red', 'green', 'blue'):
++            self.fail(_('{value} is not an allowed value.').format(value=repr(value)), param, ctx)
++        return result
++
++    def __repr__(self) -> str:
++        return 'TrimmedLettersColorName'
++
++
+ class _NumberParamTypeBase(
+     ParamType[_ValueT_co], t.Generic[_ValueT_contra, _ValueT_co]
+ ):

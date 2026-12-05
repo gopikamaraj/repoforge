@@ -1,0 +1,127 @@
+# Phase 1 replay spec for click aa6f3601 "option with multiple and flag_value replaces internal placeholder".
+# Provenance: human-authored (this session), from CHANGES and tests (dev set).
+# migrated by scripts/research/p2_migrate.py (preserve); target era 8.0; explicit deltas left: none
+schema_version: repoforge-ir/1
+id: r-aa6f3601
+kind: bugfix
+title: Optional-value options with multiple=True use flag_value for bare occurrences
+summary: 'An option with flag_value and is_flag=False takes an optional value: a bare occurrence stands for flag_value. With
+  multiple=True every bare occurrence adds flag_value.'
+repo:
+  adapter: click
+  commit: aa6f36017e5132836ea8679a4143a08944fa5c8c
+  tag: ''
+provenance: human-authored
+command:
+  name: cli
+  params:
+  - name: f
+    decls:
+    - -f
+    flag_value: flag
+    multiple: true
+    attrs:
+      is_flag: false
+  - name: g
+    decls:
+    - -g
+    flag_value: dflt
+    attrs:
+      is_flag: false
+  - name: a
+    decls:
+    - -a
+ops:
+- id: f_cli
+  op: read_source
+  param: f
+  source: cli
+- id: f_con
+  op: read_source
+  param: f
+  source: config
+- id: f_def
+  op: read_source
+  param: f
+  source: default
+- id: f_src
+  op: resolve_precedence
+  param: f
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - f_cli
+  - f_con
+  - f_def
+- id: g_cli
+  op: read_source
+  param: g
+  source: cli
+- id: g_con
+  op: read_source
+  param: g
+  source: config
+- id: g_def
+  op: read_source
+  param: g
+  source: default
+- id: g_src
+  op: resolve_precedence
+  param: g
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - g_cli
+  - g_con
+  - g_def
+- id: a_cli
+  op: read_source
+  param: a
+  source: cli
+- id: a_con
+  op: read_source
+  param: a
+  source: config
+- id: a_def
+  op: read_source
+  param: a
+  source: default
+- id: a_src
+  op: resolve_precedence
+  param: a
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - a_cli
+  - a_con
+  - a_def
+- id: f_act
+  op: activate
+  param: f
+  unset_flag_value: not_default
+  default_true_sentinel: none
+  after:
+  - f_cli
+- id: g_act
+  op: activate
+  param: g
+  unset_flag_value: not_default
+  default_true_sentinel: none
+  after:
+  - g_cli
+- id: f_acc
+  op: accumulate
+  param: f
+  policy: append
+  after:
+  - f_src
+unexpressed: []
+target:
+  repo: click
+  version: 8.0.2

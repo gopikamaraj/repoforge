@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="10" time="0.107" timestamp="2026-12-02T08:40:47.374202+00:00" hostname="554a4de42a94"><testcase classname="" name="test_pass_meta_key_reuses_existing_value" time="0.001" /><testcase classname="" name="test_pass_meta_key_shares_value_between_group_and_command" time="0.001" /><testcase classname="" name="test_pass_meta_key_handles_none_as_existing_value" time="0.001"><failure message="AssertionError: assert 'not_none' == 'None'&#10;  &#10;  - None&#10;  + not_none">@rule("R1", "boundary")
+    def test_pass_meta_key_handles_none_as_existing_value():
+        runner = CliRunner()
+    
+        factory_called = False
+        def my_factory():
+            nonlocal factory_called
+            factory_called = True
+            return "not_none"
+    
+        @click.group()
+        @click.pass_context
+        def cli(ctx):
+            ctx.meta["my_key"] = None
+    
+        @cli.command()
+        @click.decorators.pass_meta_key("my_key", meta_factory=my_factory)
+        def cmd(val):
+            click.echo(f"{val}")
+    
+        result = runner.invoke(cli, ["cmd"])
+        assert result.exit_code == 0
+&gt;       assert result.output.strip() == "None"
+E       AssertionError: assert 'not_none' == 'None'
+E         
+E         - None
+E         + not_none
+
+/tests/test_feature.py:89: AssertionError</failure></testcase><testcase classname="" name="test_pass_meta_key_factory_exception_propagates" time="0.001" /><testcase classname="" name="test_pass_meta_key_does_not_store_on_factory_failure" time="0.001" /><testcase classname="" name="test_pass_meta_key_default_none_raises_keyerror" time="0.000" /><testcase classname="" name="test_pass_meta_key_default_none_passes_existing" time="0.000" /><testcase classname="" name="test_pass_meta_key_existing_behavior_no_factory" time="0.001" /><testcase classname="" name="test_pass_meta_key_signature_is_correct" time="0.000" /><testcase classname="" name="test_pass_meta_key_keyword_only_factory" time="0.000" /></testsuite></testsuites>

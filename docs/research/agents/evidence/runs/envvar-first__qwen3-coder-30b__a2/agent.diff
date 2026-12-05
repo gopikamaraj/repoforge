@@ -1,0 +1,109 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..dd4c9ba 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2515,6 +2515,7 @@ class Parameter(ABC):
+     @abstractmethod
+     def add_to_parser(self, parser: _OptionParser, ctx: Context) -> None: ...
+ 
++                value = envvar_value
+     def consume_value(
+         self, ctx: Context, opts: cabc.Mapping[str, t.Any]
+     ) -> tuple[t.Any, ParameterSource]:
+@@ -2538,6 +2539,17 @@ class Parameter(ABC):
+             else ParameterSource.DEFAULT
+         )
+ 
++        # Check for envvar_first logic
++        if hasattr(self, 'envvar_first') and self.envvar_first:
++            # When envvar_first=True, check environment variable first
++            envvar_value = self.value_from_envvar(ctx)
++            if envvar_value is not None:
++                value = envvar_value
++                source = ParameterSource.ENVIRONMENT
++                # If we found an envvar value, don't proceed to command line check
++                if value is not UNSET:
++                    return value, source
++
+         if value is UNSET:
+             envvar_value = self.value_from_envvar(ctx)
+             if envvar_value is not None:
+@@ -2562,11 +2574,57 @@ class Parameter(ABC):
+                 source = ParameterSource.DEFAULT
+ 
+         return value, source
++                source = ParameterSource.ENVIRONMENT
++                source = ParameterSource.ENVIRONMENT
++
++
++        if value is UNSET:
++        if value is UNSET:
++            default_map_value = ctx.lookup_default(self.name)
++            default_map_value = ctx.lookup_default(self.name)
++            if default_map_value is not None or ctx._default_map_has(self.name):
++            if default_map_value is not None or ctx._default_map_has(self.name):
++                value = default_map_value
++                value = default_map_value
++                source = ParameterSource.DEFAULT_MAP
++                source = ParameterSource.DEFAULT_MAP
++
++
++                # A string from default_map must be split for multi-value
++                # A string from default_map must be split for multi-value
++                # parameters, matching value_from_envvar behavior.
++                # parameters, matching value_from_envvar behavior.
++                if isinstance(value, str) and self.nargs != 1:
++                if isinstance(value, str) and self.nargs != 1:
++                    value = self.type.split_envvar_value(value)
++                    value = self.type.split_envvar_value(value)
++
++
++        if value is UNSET:
++        if value is UNSET:
++            default_value = self.get_default(ctx)
++            default_value = self.get_default(ctx)
++            if default_value is not UNSET:
++            if default_value is not UNSET:
++                value = default_value
++                value = default_value
++                source = ParameterSource.DEFAULT
++                source = ParameterSource.DEFAULT
++
++
++        return value, source
++        return value, source
++
+ 
++    def type_cast_value(self, ctx: Context, value: t.Any) -> t.Any:
+     def type_cast_value(self, ctx: Context, value: t.Any) -> t.Any:
+         """Convert and validate a value against the parameter's
++        """Convert and validate a value against the parameter's
++        :attr:`type`, :attr:`multiple`, and :attr:`nargs`.
+         :attr:`type`, :attr:`multiple`, and :attr:`nargs`.
+         """
++        """
++        if value is None:
+         if value is None:
+             if self.multiple or self.nargs == -1:
+                 return ()
+@@ -2992,6 +3050,8 @@ class Option(Parameter):
+         flag_value: t.Any = UNSET,
+         multiple: bool = False,
+         count: bool = False,
++        envvar_first: bool = False,
++
+         allow_from_autoenv: bool = True,
+         type: types.ParamType[t.Any] | t.Any | None = None,
+         help: str | None = None,
+@@ -3071,6 +3131,11 @@ class Option(Parameter):
+         """Value the function receives when this flag is activated on the command line.
+ 
+         Resolves a missing :attr:`flag_value` to ``True`` for actual flag options and
++        # Validate envvar_first
++        if envvar_first and not self.envvar:
++            raise TypeError("envvar_first requires envvar to be set.")
++        self.envvar_first = envvar_first
++
+         ``None`` otherwise. Used by the parser bridge (:meth:`add_to_parser`) and the
+         runtime (:meth:`consume_value`) so :attr:`flag_value` can keep the :data:`UNSET`
+         sentinel for "did the user pass one?" introspection.

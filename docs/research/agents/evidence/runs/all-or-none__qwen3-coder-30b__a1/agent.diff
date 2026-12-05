@@ -1,0 +1,74 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..796b36e 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1046,6 +1046,8 @@ class Command:
+         add_help_option: bool = True,
+         no_args_is_help: bool = False,
+         hidden: bool = False,
++        all_or_none: list[list[str]] | None = None,
++
+         deprecated: bool | str = False,
+     ) -> None:
+         #: the name the command thinks it has.  Upon registering a command
+@@ -1085,6 +1087,8 @@ class Command:
+             "epilog": self.epilog,
+             "short_help": self.short_help,
+             "hidden": self.hidden,
++        self.all_or_none = all_or_none
++
+             "deprecated": self.deprecated,
+         }
+ 
+@@ -1699,6 +1703,51 @@ class Group(Command):
+     """
+ 
+     allow_extra_args = True
++    def _validate_all_or_none(self, ctx: Context) -> None:
++        """Validate that all options in each group are provided together or not at all."""
++        # Create a mapping from parameter names to their option strings
++        param_to_opts = {}
++        for param in self.params:
++            if hasattr(param, "name") and hasattr(param, "opts"):
++                param_to_opts[param.name] = param.opts
++
++        # Process each group
++        for group in self.all_or_none:
++            # Convert single string to list if needed
++            if isinstance(group, str):
++                group = [group]
++            
++            # Check which parameters are explicitly provided (not default values)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Get the parameter object to check its source
++                param_obj = next((p for p in self.params if p.name == param_name), None)
++                if param_obj is None:
++                    continue  # Skip invalid parameter names
++                
++                # Check if this parameter was explicitly provided (not default)
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++            
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda name: self.params.index(next(p for p in self.params if p.name == name)))
++                
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda name: self.params.index(next(p for p in self.params if p.name == name)))
++                
++                # Get the actual option strings
++                provided_opt = param_to_opts.get(earliest_provided, [f"--{earliest_provided}"])[0]
++                missing_opt = param_to_opts.get(earliest_missing, [f"--{earliest_missing}"])[0]
++                
++                ctx.fail(f"Option {missing_opt} is required when option {provided_opt} is used.")
++
+     allow_interspersed_args = False
+ 
+     #: If set, this is used by the group's :meth:`command` decorator

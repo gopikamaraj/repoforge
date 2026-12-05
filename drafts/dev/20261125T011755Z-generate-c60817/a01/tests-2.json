@@ -1,0 +1,65 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "feedback",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a01",
+  "backend": "ollama",
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "699fa8ee6f917db04c2cbf31256f93916be5ffa84c12276870d5e084a23b225d",
+    "feedback": "fd6da781b3724acd676a05d7c67a5cee171269a76b36b2baef5e52007b107c76",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "0ad3cf3fa7522ed085c4bf3f82dcb7abb1081cd9b8375191db9ef34df4962274"
+  },
+  "meta": {
+    "chunks": 1242,
+    "done_reason": "stop",
+    "eval_duration_ns": 3678778000,
+    "first_token_s": 3.875,
+    "load_duration_ns": 4653500,
+    "max_gap_between_chunks_s": 3.875,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 7045508400
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 2,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 0,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-2.prompt.txt",
+  "prompt_sha256": "09e682d0230e4b8cb594255fe31abffbc198074f5394d088193904fcb8972e3c",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\nfrom typing import Callable\\n\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_ensure_state_fails_when_predicate_is_false():\\n    @click.command()\\n    @click.ensure_state(lambda: False, \\\"State is invalid\\\")\\n    def cmd():\\n        click.echo(\\\"Executed\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code == 1\\n    assert \\\"State is invalid\\\" in result.output\\n    assert \\\"Executed\\\" not in result.output\\n\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_ensure_state_fails_when_predicate_returns_none_or_falsy():\\n    # Testing boundary of truthiness if predicate returns something falsy\\n    @click.command()\\n    @click.ensure_state(lambda: 0, \\\"Error\\\")\\n    def cmd():\\n        click.echo(\\\"Executed\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code == 1\\n    assert \\\"Error\\\" in result.output\\n\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_ensure_state_succeeds_when_predicate_is_true():\\n    @click.command()\\n    @click.ensure_state(lambda: True, \\\"Error\\\")\\n    def cmd():\\n        click.echo(\\\"Success\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code == 0\\n    assert \\\"Success\\\" in result.output\\n\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_ensure_state_succeeds_when_predicate_returns_truthy_value():\\n    @click.command()\\n    @click.ensure_state(lambda: 1, \\\"Error\\\")\\n    def cmd():\\n        click.echo(\\\"Success\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code == 0\\n    assert \\\"Success\\\" in result.output\\n\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_ensure_state_prevents_execution_with_complex_state():\\n    state = {\\\"ready\\\": False}\\n\\n    @click.command()\\n    @click.ensure_state(lambda: state[\\\"ready\\\"], \\\"Not ready\\\")\\n    def cmd():\\n        state[\\\"executed\\\"] = True\\n        click.echo(\\\"Done\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code == 1\\n    assert \\\"Not ready\\\" in result.output\\n    assert state.get(\\\"executed\\\") is None\\n\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_ensure_state_allows_execution_with_complex_state():\\n    state = {\\\"ready\\\": True}\\n\\n    @click.command()\\n    @click.ensure_state(lambda: state[\\\"ready\\\"], \\\"Not ready\\\")\\n    def cmd():\\n        state[\\\"executed\\\"] = True\\n        click.echo(\\\"Done\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code == 0\\n    assert \\\"Done\\\" in result.output\\n    assert state[\\\"executed\\\"] is True\\n\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_ensure_state_returns_command_return_value_directly():\\n    # The contract says: \\\"the return value of the command must be returned by the decorated function\\\".\\n    # Note: click commands usually return None when invoked via CLI, but the decorator wraps the function.\\n    # We test the decorated function directly to verify the return value requirement.\\n\\n    @click.command()\\n    @click.ensure_state(lambda: True, \\\"Error\\\")\\n    def cmd():\\n        return \\\"return_val\\\"\\n\\n    # Accessing the underlying function to check return value as per R2\\n    # In click, the command object's callback is the original function.\\n    decorated_func = cmd.callback\\n    assert decorated_func() == \\\"return_val\\\"\\n\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_existing_click_behavior_not_broken():\\n    # Ensure standard click commands still work without the decorator\\n    @click.command()\\n    def cmd():\\n        click.echo(\\\"hello\\\")\\n\\n    runner = CliRunner()\\n    result = runner.invoke(cmd)\\n    assert result.exit_code == 0\\n    assert \\\"hello\\\" in result.output\"\n}",
+  "role": "tests",
+  "run_id": "20261125T011755Z-generate-c60817",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 7.547,
+  "seed": 0,
+  "started_at": "2026-11-25T01:18:17.628320+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1263,
+  "tokens_out": 1242,
+  "try": 1
+}

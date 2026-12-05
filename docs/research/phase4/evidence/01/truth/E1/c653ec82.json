@@ -1,0 +1,72 @@
+{
+ "id": "c653ec82",
+ "set": "E1",
+ "spec": "specs/click/replay/c653ec82.ir.yaml",
+ "commit": "c653ec820093ed1dda41aae8d35bff7834b0344a",
+ "parent": "878de46100e9c29aea9dab5b385b8116863cb5e3",
+ "truth": {
+  "binding": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.get_default",
+    "kind": "edit",
+    "lines": [
+     2900,
+     2901
+    ],
+    "code": [
+     "if value is True and self.is_flag:",
+     "if value is True and self.is_flag and not self.is_bool_flag:"
+    ],
+    "imports_only": false
+   }
+  ],
+  "upstream": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.get_default",
+    "kind": "edit",
+    "lines": [
+     2900,
+     2894,
+     2901
+    ],
+    "code": [
+     "if value is True and self.is_flag:",
+     "\"\"\"For non-boolean flag options, ``default=True`` is treated as a",
+     "sentinel meaning \"activate this flag by default\" and is resolved to",
+     ":attr:`flag_value`. This resolution is performed lazily here (rather",
+     "than eagerly in :meth:`__init__`) to prevent callable ``flag_value``",
+     "values (like classes) from being instantiated prematurely.",
+     "For example, with ``--upper/--lower`` feature switches where",
+     "``flag_value=\"upper\"`` and ``default=True``, the default resolves",
+     "to ``\"upper\"``.",
+     ".. caution::",
+     "This substitution only applies to **non-boolean** flags",
+     "(:attr:`is_bool_flag` is ``False``). For boolean flags, ``True`` is",
+     "not a sentinel but a legitimate Python value, so ``default=True`` is",
+     "returned as-is. Without this distinction, ``flag_value=False,",
+     "default=True`` would silently always return ``False``, regardless of",
+     "whether the flag was passed or not.",
+     ".. versionchanged:: 8.3.3",
+     "``default=True`` is no longer substituted with ``flag_value`` for",
+     "boolean flags, fixing negative boolean flags like ``flag_value=False,",
+     "default=True``.",
+     "\"\"\"",
+     "if value is True and self.is_flag and not self.is_bool_flag:"
+    ],
+    "imports_only": false
+   }
+  ]
+ },
+ "binding": {
+  "rung": "deterministic",
+  "tried": 1,
+  "units": [
+   "activate:sentinel"
+  ],
+  "unresolved": [],
+  "patch": "diff --git a/src/click/core.py b/src/click/core.py\nindex 6dc44f3..037b276 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2897,7 +2897,7 @@ class Option(Parameter):\n         # (instead of eagerly in __init__) prevents callable flag_values\n         # (like classes) from being instantiated by the callable check below.\n         # https://github.com/pallets/click/issues/3121\n-        if value is True and self.is_flag:\n+        if value is True and self.is_flag and not self.is_bool_flag:\n             value = self.flag_value\n         elif call and callable(value):\n             value = value()\n"
+ },
+ "upstream_diff": "diff --git a/CHANGES.rst b/CHANGES.rst\nindex 1c4e997..eb0ec91 100644\n--- a/CHANGES.rst\n+++ b/CHANGES.rst\n@@ -21,6 +21,11 @@ Unreleased\n     ``pytest-xdist`` to detect test pollution and race conditions. :pr:`3151`\n -   Add contributor documentation for running stress tests, randomized\n     parallel tests, and Flask smoke tests. :pr:`3151` :pr:`3177`\n+-   Fix ``default=True`` with boolean ``flag_value`` always returning the\n+    ``flag_value`` instead of ``True``. The ``default=True`` to ``flag_value``\n+    substitution now only applies to non-boolean flags, where ``True`` acts as a\n+    sentinel meaning \"activate this flag by default\". For boolean flags,\n+    ``default=True`` is returned as a literal value. :issue:`3111` :pr:`3239`\n \n Version 8.3.2\n -------------\ndiff --git a/src/click/core.py b/src/click/core.py\nindex 6dc44f3..7af83da 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2891,13 +2891,32 @@ class Option(Parameter):\n     def get_default(\n         self, ctx: Context, call: bool = True\n     ) -> t.Any | t.Callable[[], t.Any] | None:\n+        \"\"\"For non-boolean flag options, ``default=True`` is treated as a\n+        sentinel meaning \"activate this flag by default\" and is resolved to\n+        :attr:`flag_value`. This resolution is performed lazily here (rather\n+        than eagerly in :meth:`__init__`) to prevent callable ``flag_value``\n+        values (like classes) from being instantiated prematurely.\n+\n+        For example, with ``--upper/--lower`` feature switches where\n+        ``flag_value=\"upper\"`` and ``default=True``, the default resolves\n+        to ``\"upper\"``.\n+\n+        .. caution::\n+            This substitution only applies to **non-boolean** flags\n+            (:attr:`is_bool_flag` is ``False``). For boolean flags, ``True`` is\n+            not a sentinel but a legitimate Python value, so ``default=True`` is\n+            returned as-is. Without this distinction, ``flag_value=False,\n+            default=True`` would silently always return ``False``, regardless of\n+            whether the flag was passed or not.\n+\n+        .. versionchanged:: 8.3.3\n+            ``default=True`` is no longer substituted with ``flag_value`` for\n+            boolean flags, fixing negative boolean flags like ``flag_value=False,\n+            default=True``.\n+        \"\"\"\n         value = super().get_default(ctx, call=False)\n \n-        # Lazily resolve default=True to flag_value. Doing this here\n-        # (instead of eagerly in __init__) prevents callable flag_values\n-        # (like classes) from being instantiated by the callable check below.\n-        # https://github.com/pallets/click/issues/3121\n-        if value is True and self.is_flag:\n+        if value is True and self.is_flag and not self.is_bool_flag:\n             value = self.flag_value\n         elif call and callable(value):\n             value = value()\n"
+}

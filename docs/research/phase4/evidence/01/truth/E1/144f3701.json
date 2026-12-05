@@ -1,0 +1,95 @@
+{
+ "id": "144f3701",
+ "set": "E1",
+ "spec": "specs/click/replay/144f3701.ir.yaml",
+ "commit": "144f3701b23186ac8b2277d8f224fd7090366db5",
+ "parent": "08ecfd0e7c238a2444886d239de6d0e9d83530ec",
+ "truth": {
+  "binding": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.__init__",
+    "kind": "edit",
+    "lines": [
+     2425,
+     2426
+    ],
+    "code": [
+     "show_default: t.Union[bool, str] = False,",
+     "show_default: t.Union[bool, str] = None,"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.get_help_record",
+    "kind": "edit",
+    "lines": [
+     2695,
+     2696
+    ],
+    "code": [
+     "default_value is not None and (self.show_default or ctx.show_default)",
+     "default_value is not None and (self.show_default if self.show_default is not None else ctx.show_default)"
+    ],
+    "imports_only": false
+   }
+  ],
+  "upstream": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.__init__",
+    "kind": "edit",
+    "lines": [
+     2425,
+     2426
+    ],
+    "code": [
+     "show_default: t.Union[bool, str] = False,",
+     "show_default: t.Union[bool, str, None] = None,"
+    ],
+    "imports_only": false
+   },
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.get_help_record",
+    "kind": "edit",
+    "lines": [
+     2692,
+     2694,
+     2695,
+     2696,
+     2693,
+     2697
+    ],
+    "code": [
+     "show_default_is_str = isinstance(self.show_default, str)",
+     "if show_default_is_str or (",
+     "default_value is not None and (self.show_default or ctx.show_default)",
+     "):",
+     "show_default = False",
+     "show_default_is_str = False",
+     "if self.show_default is not None:",
+     "if isinstance(self.show_default, str):",
+     "show_default_is_str = show_default = True",
+     "else:",
+     "show_default = self.show_default",
+     "elif ctx.show_default is not None:",
+     "show_default = ctx.show_default",
+     "if show_default_is_str or (show_default and (default_value is not None)):"
+    ],
+    "imports_only": false
+   }
+  ]
+ },
+ "binding": {
+  "rung": "deterministic",
+  "tried": 1,
+  "units": [
+   "help:show-default-precedence"
+  ],
+  "unresolved": [],
+  "patch": "diff --git a/src/click/core.py b/src/click/core.py\nindex 3d11ab5..8c05bf9 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2422,7 +2422,7 @@ class Option(Parameter):\n     def __init__(\n         self,\n         param_decls: t.Optional[t.Sequence[str]] = None,\n-        show_default: t.Union[bool, str] = False,\n+        show_default: t.Union[bool, str] = None,\n         prompt: t.Union[bool, str] = False,\n         confirmation_prompt: t.Union[bool, str] = False,\n         prompt_required: bool = True,\n@@ -2692,7 +2692,7 @@ class Option(Parameter):\n         show_default_is_str = isinstance(self.show_default, str)\n \n         if show_default_is_str or (\n-            default_value is not None and (self.show_default or ctx.show_default)\n+            default_value is not None and (self.show_default if self.show_default is not None else ctx.show_default)\n         ):\n             if show_default_is_str:\n                 default_string = f\"({self.show_default})\"\n"
+ },
+ "upstream_diff": "diff --git a/CHANGES.rst b/CHANGES.rst\nindex 1589305..93db491 100644\n--- a/CHANGES.rst\n+++ b/CHANGES.rst\n@@ -22,6 +22,8 @@ Version 8.1.0\n     without parentheses. :issue:`1359`\n -   The ``Path`` type can check whether the target is executable.\n     :issue:`1961`\n+-   ``Command.show_default`` overrides ``Context.show_default``, instead\n+    of the other way around. :issue:`1963`\n \n \n Version 8.0.4\ndiff --git a/src/click/core.py b/src/click/core.py\nindex 3d11ab5..4b96767 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -223,9 +223,14 @@ class Context:\n                   codes are used in texts that Click prints which is by\n                   default not the case.  This for instance would affect\n                   help output.\n-    :param show_default: Show defaults for all options. If not set,\n-        defaults to the value from a parent context. Overrides an\n-        option's ``show_default`` argument.\n+    :param show_default: Show the default value for commands. If this\n+        value is not set, it defaults to the value from the parent\n+        context. ``Command.show_default`` overrides this default for the\n+        specific command.\n+\n+    .. versionchanged:: 8.1\n+        The ``show_default`` parameter is overridden by\n+        ``Command.show_default``, instead of the other way around.\n \n     .. versionchanged:: 8.0\n         The ``show_default`` parameter defaults to the value from the\n@@ -2372,14 +2377,15 @@ class Option(Parameter):\n \n     All other parameters are passed onwards to the parameter constructor.\n \n-    :param show_default: Controls if the default value should be shown\n-        on the help page. Normally, defaults are not shown. If this\n-        value is a string, it shows that string in parentheses instead\n-        of the actual value. This is particularly useful for dynamic\n-        options. For single option boolean flags, the default remains\n-        hidden if its value is ``False``.\n+    :param show_default: Show the default value for this option in its\n+        help text. Values are not shown by default, unless\n+        :attr:`Context.show_default` is ``True``. If this value is a\n+        string, it shows that string in parentheses instead of the\n+        actual value. This is particularly useful for dynamic options.\n+        For single option boolean flags, the default remains hidden if\n+        its value is ``False``.\n     :param show_envvar: Controls if an environment variable should be\n-        shown on the help page. Normally, environment ariables are not\n+        shown on the help page. Normally, environment variables are not\n         shown.\n     :param prompt: If set to ``True`` or a non empty string then the\n         user will be prompted for input. If set to ``True`` the prompt\n@@ -2409,6 +2415,10 @@ class Option(Parameter):\n     :param help: the help string.\n     :param hidden: hide this option from help outputs.\n \n+    .. versionchanged:: 8.1.0\n+        The ``show_default`` parameter overrides\n+        ``Context.show_default``.\n+\n     .. versionchanged:: 8.1.0\n         The default of a single option boolean flag is not shown if the\n         default value is ``False``.\n@@ -2422,7 +2432,7 @@ class Option(Parameter):\n     def __init__(\n         self,\n         param_decls: t.Optional[t.Sequence[str]] = None,\n-        show_default: t.Union[bool, str] = False,\n+        show_default: t.Union[bool, str, None] = None,\n         prompt: t.Union[bool, str] = False,\n         confirmation_prompt: t.Union[bool, str] = False,\n         prompt_required: bool = True,\n@@ -2689,11 +2699,18 @@ class Option(Parameter):\n         finally:\n             ctx.resilient_parsing = resilient\n \n-        show_default_is_str = isinstance(self.show_default, str)\n+        show_default = False\n+        show_default_is_str = False\n \n-        if show_default_is_str or (\n-            default_value is not None and (self.show_default or ctx.show_default)\n-        ):\n+        if self.show_default is not None:\n+            if isinstance(self.show_default, str):\n+                show_default_is_str = show_default = True\n+            else:\n+                show_default = self.show_default\n+        elif ctx.show_default is not None:\n+            show_default = ctx.show_default\n+\n+        if show_default_is_str or (show_default and (default_value is not None)):\n             if show_default_is_str:\n                 default_string = f\"({self.show_default})\"\n             elif isinstance(default_value, (list, tuple)):\n"
+}

@@ -1,0 +1,160 @@
+[system]
+You write test cases (inputs and exact expected results) for ONE rule of a feature. Code turns them into tests.
+
+Write one case for each kind in <required_kinds> (normal, boundary, invalid, interaction), for rule <rule>:
+- type 'call': setup (Python statements, may be empty) + expr (ONE Python expression; statements such as `with`, `for` or assignments go in setup, which can store a result in a variable that expr then names) + expect.value (a Python literal: a string needs its quotes, e.g. "'abc'") OR expect.raises (exception type) + expect.match (a fragment of the message; required for the package's own exceptions, optional for a Python builtin such as UnicodeDecodeError whose message Python writes);
+- type 'cli' (only if the rule is about a command line): setup + command (Python code that defines a command named cli) + args (list of strings) + expect.exit_code + expect.output_contains.
+- 'interaction': a case where this rule and another rule of <rules> apply together.
+
+Use the package as `click.<name>` with names from <api_facts> or the new API in <api>; import nothing. Never patch or mock the names the task adds or changes: the case must run the real code. Every case must be self-contained (define what you use in setup). The expected result must follow from the rule text alone. Different cases must use different inputs. <example> shows the format for a different task; <style_examples> show how this library's own tests look.
+
+[user]
+<idea>
+{
+ "name": "get-completion-items",
+ "title": "Add get_completion_items for programmatic access",
+ "behaviour": "click.shell_completion.get_completion_items returns a list of CompletionItem objects for the given shell and command.",
+ "new_names": [
+  "click.shell_completion.get_completion_items"
+ ],
+ "changed_names": [],
+ "anchors": [
+  "src/click/shell_completion.py::shell_complete"
+ ],
+ "rule_sketch": [
+  "get_completion_items returns a list of CompletionItem objects.",
+  "If the command is a Group, get_completion_items returns subcommands and, if a subcommand is partially typed, the completions for that subcommand."
+ ],
+ "estimated_changed_lines": 45,
+ "tags": {
+  "task_type": "feature",
+  "area": "shell-completion",
+  "rule_kind": "cross-command",
+  "api_surface": "new-function",
+  "rule_count": 2
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.shell_completion.get_completion_items",
+  "kind": "function",
+  "signature": "def get_completion_items(cli: Command, ctx_args: cabc.MutableMapping[str, t.Any], prog_name: str, shell: str, current_args: t.Sequence[str]) -> t.Sequence[CompletionItem]",
+  "summary": "Returns a list of CompletionItem objects for the given shell and command."
+ }
+]
+</api>
+
+<rules>
+[
+ {
+  "id": "R1",
+  "kind": "cross-command",
+  "given": "cli is a click.Group with subcommands 'foo' and 'bar', ctx_args={}, prog_name='prog', shell='bash', and current_args=[]",
+  "when": "click.shell_completion.get_completion_items(cli, ctx_args, prog_name, shell, current_args)",
+  "then": "returns a list of CompletionItem objects with labels `['foo', 'bar']`"
+ },
+ {
+  "id": "R2",
+  "kind": "cross-command",
+  "given": "cli is a click.Group with subcommands 'foo' and 'bar', ctx_args={}, prog_name='prog', shell='bash', and current_args=['fo']",
+  "when": "click.shell_completion.get_completion_items(cli, ctx_args, prog_name, shell, current_args)",
+  "then": "returns a list of CompletionItem objects with labels `['foo']`"
+ }
+]
+</rules>
+
+<rule>
+{
+ "id": "R1",
+ "kind": "cross-command",
+ "given": "cli is a click.Group with subcommands 'foo' and 'bar', ctx_args={}, prog_name='prog', shell='bash', and current_args=[]",
+ "when": "click.shell_completion.get_completion_items(cli, ctx_args, prog_name, shell, current_args)",
+ "then": "returns a list of CompletionItem objects with labels `['foo', 'bar']`"
+}
+</rule>
+
+<required_kinds>
+[
+ "normal",
+ "boundary",
+ "interaction"
+]
+</required_kinds>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.shell_completion`: BashComplete, CompletionItem, FishComplete, PowerShellComplete, ShellComplete, ZshComplete, add_completion_class, get_completion_class, shell_complete, split_arg_string.
+NOT importable from `click` top level: BashComplete (use click.shell_completion.BashComplete), CompletionItem (use click.shell_completion.CompletionItem), FishComplete (use click.shell_completion.FishComplete), PowerShellComplete (use click.shell_completion.PowerShellComplete), ShellComplete (use click.shell_completion.ShellComplete), ZshComplete (use click.shell_completion.ZshComplete), add_completion_class (use click.shell_completion.add_completion_class), get_completion_class (use click.shell_completion.get_completion_class), shell_complete (use click.shell_completion.shell_complete), split_arg_string (use click.shell_completion.split_arg_string).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<style_examples>
+# from tests/test_shell_completion.py
+def test_completion_item_data():
+    c = CompletionItem("test", a=1)
+    assert c.a == 1
+    assert c.b is None
+
+# from tests/test_shell_completion.py
+def test_source_uses_lf_line_endings(monkeypatch):
+    stdout = io.BytesIO()
+    stream = io.TextIOWrapper(stdout, encoding="utf-8", newline="\r\n")
+    monkeypatch.setattr("click.utils._default_text_stdout", lambda: stream)
+
+    cli = Group("cli", commands=[Command("a"), Command("b")])
+    assert shell_complete(cli, {}, "cli", "_CLI_COMPLETE", "zsh_source") == 0
+
+    stream.flush()
+    output = stdout.getvalue()
+    assert b"\r\n" not in output
+    assert b"\n" in output
+</style_examples>
+
+<example>
+{
+ "cases": [
+  {
+   "kind": "normal",
+   "type": "call",
+   "setup": "t = click.Range(0, 10, step=5)",
+   "expr": "t.convert('5', None, None)",
+   "expect": {
+    "value": "5"
+   },
+   "why": "a value on the grid is accepted"
+  },
+  {
+   "kind": "invalid",
+   "type": "call",
+   "setup": "t = click.Range(0, 10, step=5)",
+   "expr": "t.convert('7', None, None)",
+   "expect": {
+    "raises": "click.BadParameter",
+    "match": "not a multiple of 5"
+   },
+   "why": "a value off the grid is rejected"
+  },
+  {
+   "kind": "boundary",
+   "type": "cli",
+   "command": "@click.command()\n@click.option('--n', type=click.Range(0, 10, step=5))\ndef cli(n):\n    click.echo(n)",
+   "args": [
+    "--n",
+    "10"
+   ],
+   "expect": {
+    "exit_code": 0,
+    "output_contains": [
+     "10"
+    ]
+   },
+   "why": "the upper bound is on the grid"
+  }
+ ]
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

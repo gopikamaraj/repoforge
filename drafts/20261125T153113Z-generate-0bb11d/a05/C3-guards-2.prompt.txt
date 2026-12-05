@@ -1,0 +1,124 @@
+[system]
+You write guard cases: existing behaviour of a Python library that must NOT change when <idea> is implemented.
+
+Write 2-3 cases, kind 'guard', that use only EXISTING public API (names in <api_facts>; never the new names in <api>), each pinning current behaviour of the names in <changed> without the new feature. Expected results must be exactly what the library returns today; prefer simple, certain behaviour. A guard must check what the code produces: if a call returns None, make expr return its output instead (e.g. `click.echo('x', file=out) or out.getvalue()`). Same case format as <example>.
+
+[user]
+<idea>
+{
+ "name": "make-env-merge",
+ "title": "Add a merge parameter to CliRunner.make_env",
+ "behaviour": "CliRunner.make_env can now return only the overrides without merging them with the runner's environment.",
+ "new_names": [
+  "click.testing.CliRunner.make_env(merge=)"
+ ],
+ "changed_names": [
+  "click.testing.CliRunner.make_env"
+ ],
+ "anchors": [
+  "src/click/testing.py::CliRunner.make_env"
+ ],
+ "rule_sketch": [
+  "R1. make_env with merge=True must behave as it does today, while merge=False must return a dictionary containing only the keys in overrides."
+ ],
+ "estimated_changed_lines": 8,
+ "tags": {
+  "task_type": "change",
+  "area": "testing",
+  "rule_kind": "compatibility",
+  "api_surface": "new-parameter",
+  "rule_count": 1
+ }
+}
+</idea>
+
+<api>
+[
+ {
+  "name": "click.testing.CliRunner.make_env",
+  "kind": "method",
+  "signature": "def make_env(self, overrides: cabc.Mapping[str, str | None] | None = None, merge: bool = True) -> cabc.Mapping[str, str | None]",
+  "summary": "Returns the environment overrides for invoking a script, optionally without merging with the runner's environment."
+ }
+]
+</api>
+
+<changed>
+[
+ "click.testing.CliRunner.make_env"
+]
+</changed>
+
+<api_facts>
+Importable from `click` (top level): Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text.
+Importable from `click.testing`: BytesIOCopy, CliRunner, EchoingStdin, ExceptionInfo, Result, StreamMixer, make_input_stream.
+NOT importable from `click` top level: BytesIOCopy (use click.testing.BytesIOCopy), CliRunner (use click.testing.CliRunner), EchoingStdin (use click.testing.EchoingStdin), ExceptionInfo (use click.testing.ExceptionInfo), Result (use click.testing.Result), StreamMixer (use click.testing.StreamMixer), make_input_stream (use click.testing.make_input_stream).
+Never use names that are not listed here unless the task itself adds them.
+</api_facts>
+
+<style_examples>
+# from tests/test_testing.py
+def test_prompts():
+    @click.command()
+    @click.option("--foo", prompt=True)
+    def test(foo):
+        click.echo(f"foo={foo}")
+
+    runner = CliRunner()
+    result = runner.invoke(test, input="wau wau\n")
+    assert not result.exception
+    assert result.output == "Foo: wau wau\nfoo=wau wau\n"
+
+    @click.command()
+    @click.option("--foo", prompt=True, hide_input=True)
+    def test(foo):
+        click.echo(f"foo={foo}")
+
+    runner = CliRunner()
+    result = runner.invoke(test, input="wau wau\n")
+    assert not result.exception
+    assert result.output == "Foo: \nfoo=wau wau\n"
+
+# from tests/test_testing.py
+def test_catch_exceptions():
+    class CustomError(Exception):
+        pass
+
+    @click.command()
+    def cli():
+        raise CustomError(1)
+
+    runner = CliRunner()
+
+    result = runner.invoke(cli)
+    assert isinstance(result.exception, CustomError)
+    assert type(result.exc_info) is tuple
+    assert len(result.exc_info) == 3
+
+    with pytest.raises(CustomError):
+        runner.invoke(cli, catch_exceptions=False)
+
+    CustomError = SystemExit
+
+    result = runner.invoke(cli)
+    assert result.exit_code == 1
+</style_examples>
+
+<example>
+{
+ "cases": [
+  {
+   "kind": "guard",
+   "type": "call",
+   "setup": "t = click.Range(0, 10)",
+   "expr": "t.convert('7', None, None)",
+   "expect": {
+    "value": "7"
+   },
+   "why": "without the new parameter Range behaves as before"
+  }
+ ]
+}
+</example>
+
+Answer with one JSON object that matches the response schema. Nothing else.

@@ -1,0 +1,91 @@
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..93bfe43 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -4,6 +4,8 @@ import abc
+ import collections.abc as cabc
+ import enum
+ import os
++import re
++
+ import stat
+ import sys
+ import typing as t
+@@ -1115,6 +1117,10 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         allow_dash: bool = False,
+         path_type: type[_PathT_co] | None = None,
+         executable: bool = False,
++        executable: bool = False,
++        trim_value: bool = False,
++        min_size: int | None = None,
++        value_regex: str | re.Pattern[str] | None = None,
+     ) -> None:
+         self.exists = exists
+         self.file_okay = file_okay
+@@ -1125,6 +1131,9 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         self.resolve_path = resolve_path
+         self.allow_dash = allow_dash
+         self.type: type[_PathT_co] | None = path_type
++        self.trim_value = trim_value
++        self.min_size = min_size
++        self.value_regex = value_regex if isinstance(value_regex, str) or value_regex is None else value_regex.pattern if hasattr(value_regex, 'pattern') else value_regex
+ 
+         if self.file_okay and not self.dir_okay:
+             self.name = _("file")
+@@ -1164,6 +1173,56 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         param: Parameter | None,
+         ctx: Context | None,
+     ) -> _PathT_co:
++        dash = b"-" if isinstance(rv, bytes) else "-"
++        is_dash = self.file_okay and self.allow_dash and rv == dash
++
++        # Apply trim_value if set - only for string values
++        if not is_dash and self.trim_value:
++            if isinstance(rv, str):
++                rv = rv.strip()
++            elif isinstance(rv, os.PathLike):
++                # For PathLike objects, we need to convert to string, strip, then back
++                rv_str = os.fsdecode(rv)
++                rv_str_stripped = rv_str.strip()
++                try:
++                    rv = type(rv)(rv_str_stripped)
++                except (TypeError, ValueError):
++                    # If conversion fails, use the stripped string
++                    rv = rv_str_stripped
++        
++        # Validate min_size - only for string values
++        if not is_dash and self.min_size is not None:
++            if isinstance(rv, str):
++                if len(rv) < self.min_size:
++                    self.fail(
++                        _("got {count} characters or items, but at least {limit} are required.").format(
++                            count=len(rv), limit=self.min_size
++                        ),
++                        param,
++                        ctx,
++                    )
++            elif isinstance(rv, os.PathLike):
++                # For PathLike objects, convert to string for length check
++                rv_str = os.fsdecode(rv)
++                if len(rv_str) < self.min_size:
++                    self.fail(
++                        _("got {count} characters or items, but at least {limit} are required.").format(
++                            count=len(rv_str), limit=self.min_size
++                        ),
++                        param,
++                        ctx,
++                    )
++        
++        # Validate value_regex - only for string values
++        if not is_dash and self.value_regex is not None:
++            rv_str = os.fsdecode(rv) if isinstance(rv, os.PathLike) else rv
++            if not re.fullmatch(self.value_regex, rv_str):
++                self.fail(
++                    _("the value does not match the required pattern."),
++                    param,
++                    ctx,
++                )
++
+         rv = value
+ 
+         dash = b"-" if isinstance(rv, bytes) else "-"

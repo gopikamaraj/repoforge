@@ -1,0 +1,92 @@
+schema_version: repoforge-ir/1
+id: together-with-rename
+kind: feature
+title: Add options that must be used together to click (zq0_t)
+summary: An option can name other options of the same command that must be supplied
+  together with it. If some but not all options of such a group are supplied explicitly
+  (command line or environment), the command fails with a usage error naming one option
+  that was given and one that is missing.
+provenance: human-authored
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+api:
+- kind: new_parameter
+  owner: Option
+  name: zq0_t
+  signature: click.Option(..., zq0_t=None)
+  value_type: names
+  default: null
+  info_dict: true
+  binds: require_together.params
+  doc: Names of other options of the same command (the Python identifiers stored in
+    ctx.params) that must be supplied together with this one. A single string is one
+    name; None or an empty sequence means none. The option and the names form one
+    group.
+command:
+  name: cli
+  params:
+  - name: zq4_u
+    decls:
+    - -u
+    - --zq4_u
+    kind: option
+    type: str
+    envvar: APP_USER
+    api_args:
+      zq0_t:
+      - zq1_p
+  - name: zq1_p
+    decls:
+    - --zq1_p
+    kind: option
+    type: str
+    envvar: APP_PASSWORD
+  - name: zq2_h
+    decls:
+    - --zq2_h
+    kind: option
+    type: str
+    envvar: APP_HOST
+    api_args:
+      zq0_t:
+      - zq3_p
+  - name: zq3_p
+    decls:
+    - --zq3_p
+    kind: option
+    type: str
+ops:
+- id: login_pair
+  op: require_together
+  params:
+  - zq4_u
+  - zq1_p
+  explicit_sources:
+  - cli
+  - env
+  on_error: missing_msg
+- id: address_pair
+  op: require_together
+  params:
+  - zq2_h
+  - zq3_p
+  explicit_sources:
+  - cli
+  - env
+  on_error: missing_msg
+- id: missing_msg
+  op: format_error
+  error_class: usage
+  template: Option {given} cannot be used without option {missing}.
+  fields:
+    given: given.opts
+    missing: missing.opts
+unexpressed:
+- rule: A name in zq0_t that is not another option of the command is a programming
+    error (TypeError)
+  why: Declaration-time check; no operation. The click binding raises TypeError by
+    convention; no test checks it.
+- rule: No error under ctx.resilient_parsing
+  why: Parse modes are outside the invocation model; click binding convention, untested.

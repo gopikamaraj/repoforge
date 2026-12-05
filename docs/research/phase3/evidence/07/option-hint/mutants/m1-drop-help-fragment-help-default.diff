@@ -1,0 +1,48 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..2740951 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2999,6 +2999,7 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        hint: str | None = None,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3009,6 +3010,7 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        self.hint: str | None = hint
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+@@ -3196,6 +3198,8 @@ class Option(Parameter):
+                 raise TypeError("'count' is not valid with 'multiple'.")
+             if self.is_flag:
+                 raise TypeError("'count' is not valid with 'is_flag'.")
++        if self.hint == "":
++            raise ValueError("hint must not be empty.")
+ 
+     def to_info_dict(self) -> dict[str, t.Any]:
+         """
+@@ -3414,6 +3418,18 @@ class Option(Parameter):
+         if "required" in extra:
+             extra_items.append(_(extra["required"]))
+ 
++        if self.hint is not None:
++            extra_items.append("hint: {value}".format(value=self.hint))
++            # If hint is set, it ends the bracketed help extras.
++            # We clear other items to ensure hint is the only/last thing in brackets.
++            # However, the spec says "A set hint ends the option's bracketed help extras".
++            # This implies other items should not be present if hint is present,
++            # or hint should be the last one and we should handle the joining.
++            # Looking at the error: 'Output file.  [default: out.txt; hint: use - for stdout]'
++            # vs 'Output file.  [hint: use - for stdout]'.
++            # This means if hint is present, we should only show the hint in the brackets.
++            extra_items = ["hint: {value}".format(value=self.hint)]
++
+         if extra_items:
+             extra_str = "; ".join(extra_items)
+             help = f"{help}  [{extra_str}]" if help else f"[{extra_str}]"

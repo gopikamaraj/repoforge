@@ -1,0 +1,66 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "public_api",
+    "required_cases"
+  ],
+  "attempt_id": "a10",
+  "backend": "ollama",
+  "chain": [
+    "ollama",
+    "gemini"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "81f7b756dfcf23c3f2cbd835b905afb1a0e2633553be1a523bf8e4600fcbc128",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "public_api": "f86ba2968d57ad85a7de7e01c2d63509ee96c64d4701d4b3b20c789fea6132db",
+    "required_cases": "573de8b38c8fb2e124d143aa5169942b67bfebc978906ff7937e1c65f9591e8f"
+  },
+  "meta": {
+    "chunks": 1412,
+    "done_reason": "stop",
+    "eval_duration_ns": 4487127000,
+    "first_token_s": 1.25,
+    "load_duration_ns": 6815200,
+    "max_gap_between_chunks_s": 1.25,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 5018525300
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 2,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "2e5da8ec59d08715930ae106de052c6e7f1727e3e0a6a70ce34270e39934c7da",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_option_help_with_int_type_and_default():\\n    @click.command()\\n    @click.option(\\\"--count\\\", default=10, type=click.INT, show_default=True, help=\\\"A count.\\\")\\n    def cmd(count):\\n        pass\\n\\n    ctx = cmd.make_context(\\\"test\\\", [])\\n    help_text = cmd.get_help(ctx)\\n    assert \\\"--count\\\" in help_text\\n    assert \\\"[default: 10 (int)]\\\" in help_text\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_option_help_with_string_type_and_default():\\n    @click.command()\\n    @click.option(\\\"--name\\\", default=\\\"user\\\", type=click.STRING, show_default=True, help=\\\"A name.\\\")\\n    def cmd(name):\\n        pass\\n\\n    ctx = cmd.make_context(\\\"test\\\", [])\\n    help_text = cmd.get_help(ctx)\\n    assert \\\"[default: user (str)]\\\" in help_text\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_option_help_with_float_type_and_default():\\n    @click.command()\\n    @click.option(\\\"--ratio\\\", default=0.5, type=click.FLOAT, show_default=True, help=\\\"A ratio.\\\")\\n    def cmd(ratio):\\n        pass\\n\\n    ctx = cmd.make_context(\\\"test\\\", [])\\n    help_text = cmd.get_help(ctx)\\n    assert \\\"[default: 0.5 (float)]\\\" in help_text\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_option_help_with_none_default_and_type():\\n    # If default is None, it might not show a type or might show (NoneType) depending on implementation\\n    # But the rule says 'when a default value is displayed'. If default is None, click usually doesn't show it unless specified.\\n    @click.command()\\n    @click.option(\\\"--val\\\", default=None, type=click.INT, show_default=True)\\n    def cmd(val):\\n        pass\\n\\n    ctx = cmd.make_context(\\\"test\\\", [])\\n    help_text = cmd.get_help(ctx)\\n    # If default is None, click often omits the default part or shows 'None'. \\n    # We check if the type is appended if it shows up.\\n    if \\\"None\\\" in help_text:\\n        assert \\\"(int)\\\" in help_text\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_option_help_without_type_but_with_default():\\n    # If type is not explicitly provided, it shouldn't have the (type) suffix\\n    @click.command()\\n    @click.option(\\\"--count\\\", default=10, show_default=True)\\n    def cmd(count):\\n        pass\\n\\n    ctx = cmd.make_context(\\\"test\\\", [])\\n    help_text = cmd.get_help(ctx)\\n    assert \\\"[default: 10]\\\" in help_text\\n    assert \\\"(int)\\\" not in help_text\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_option_help_with_show_default_false():\\n    @click.command()\\n    @click.option(\\\"--count\\\", default=10, type=click.INT, show_default=False)\\n    def cmd(count):\\n        pass\\n\\n    ctx = cmd.make_context(\\\"test\\\", [])\\n    help_text = cmd.get_help(ctx)\\n    assert \\\"default\\\" not in help_text\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_guard_existing_help_behavior_no_defaults():\\n    @click.command()\\n    @click.option(\\\"--count\\\", type=click.INT)\\n    def cmd(count):\\n        pass\\n\\n    ctx = cmd.make_context(\\\"test\\\", [])\\n    help_text = cmd.get_help(ctx)\\n    assert \\\"--count\\\" in help_text\\n    assert \\\"default\\\" not in help_text\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_guard_usage_output_format():\\n    @click.command()\\n    @click.option(\\\"--count\\\", default=10, type=click.INT, show_default=True)\\n    def cmd(count):\\n        pass\\n\\n    ctx = cmd.make_context(\\\"test\\\", [])\\n    usage = cmd.get_usage(ctx)\\n    # Usage usually shows the option name and metavar, not necessarily the default value\\n    # but we ensure it doesn't break usage string generation.\\n    assert \\\"--count\\\" in usage\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_option_help_with_bool_flag():\\n    @click.command()\\n    @click.option(\\\"--flag\\\", is_flag=True, default=False, type=bool, show_default=True)\\n    def cmd(flag):\\n        pass\\n\\n    ctx = cmd.make_context(\\\"test\\\", [])\\n    help_text = cmd.get_help(ctx)\\n    # click.bool type name is usually 'bool'\\n    assert \\\"[default: False (bool)]\\\" in help_text\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T020056Z-generate-a43f24",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 5.782,
+  "seed": 2,
+  "started_at": "2026-11-25T02:06:19.260223+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 5200,
+  "tokens_out": 1412,
+  "try": 1
+}

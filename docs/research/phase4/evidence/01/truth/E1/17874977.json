@@ -1,0 +1,49 @@
+{
+ "id": "17874977",
+ "set": "E1",
+ "spec": "specs/click/replay/17874977.ir.yaml",
+ "commit": "1787497713fa389435ed732c9b26274c3cdc458d",
+ "parent": "380008389b32ca2b7de7c73f670a9eee1562004e",
+ "truth": {
+  "binding": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.value_from_envvar",
+    "kind": "edit",
+    "lines": [
+     2887
+    ],
+    "code": [
+     "if self.is_flag and self.flag_value:",
+     "return str(self.flag_value)"
+    ],
+    "imports_only": false
+   }
+  ],
+  "upstream": [
+   {
+    "path": "src/click/core.py",
+    "qualname": "Option.resolve_envvar_value",
+    "kind": "edit",
+    "lines": [
+     2867
+    ],
+    "code": [
+     "if self.is_flag and self.flag_value:",
+     "return str(self.flag_value)"
+    ],
+    "imports_only": false
+   }
+  ]
+ },
+ "binding": {
+  "rung": "deterministic",
+  "tried": 1,
+  "units": [
+   "activate:env"
+  ],
+  "unresolved": [],
+  "patch": "diff --git a/src/click/core.py b/src/click/core.py\nindex 5420c4b..ebb8de4 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2884,6 +2884,8 @@ class Option(Parameter):\n \n         if rv is None:\n             return None\n+        if self.is_flag and self.flag_value:\n+            return str(self.flag_value)\n \n         value_depth = (self.nargs != 1) + bool(self.multiple)\n \n"
+ },
+ "upstream_diff": "diff --git a/CHANGES.rst b/CHANGES.rst\nindex 7bb0762..495eb2a 100644\n--- a/CHANGES.rst\n+++ b/CHANGES.rst\n@@ -51,6 +51,9 @@ Unreleased\n -   Add ``ProgressBar(hidden: bool)`` to allow hiding the progressbar. :issue:`2609`\n -   A ``UserWarning`` will be shown when multiple parameters attempt to use the\n     same name. :issue:`2396``\n+-   When using ``Option.envvar`` with ``Option.flag_value``, the ``flag_value``\n+    will always be used instead of the value of the environment variable.\n+    :issue:`2746` :pr:`2788`\n \n \n Version 8.1.8\ndiff --git a/src/click/core.py b/src/click/core.py\nindex 5420c4b..0b924ca 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2430,15 +2430,19 @@ class Option(Parameter):\n     :param hidden: hide this option from help outputs.\n     :param attrs: Other command arguments described in :class:`Parameter`.\n \n-    .. versionchanged:: 8.1.0\n+    .. versionchanged:: 8.2\n+        ``envvar`` used with ``flag_value`` will always use the ``flag_value``,\n+        previously it would use the value of the environment variable.\n+\n+    .. versionchanged:: 8.1\n         Help text indentation is cleaned here instead of only in the\n         ``@option`` decorator.\n \n-    .. versionchanged:: 8.1.0\n+    .. versionchanged:: 8.1\n         The ``show_default`` parameter overrides\n         ``Context.show_default``.\n \n-    .. versionchanged:: 8.1.0\n+    .. versionchanged:: 8.1\n         The default of a single option boolean flag is not shown if the\n         default value is ``False``.\n \n@@ -2864,6 +2868,8 @@ class Option(Parameter):\n         rv = super().resolve_envvar_value(ctx)\n \n         if rv is not None:\n+            if self.is_flag and self.flag_value:\n+                return str(self.flag_value)\n             return rv\n \n         if (\n"
+}

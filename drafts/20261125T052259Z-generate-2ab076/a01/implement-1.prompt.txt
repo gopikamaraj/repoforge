@@ -1,0 +1,763 @@
+[system]
+You implement a feature contract in an existing Python repository. You see the contract and the exact current
+source of the code it touches. Return WHOLE replacement blocks, never a diff or a partial snippet; code applies
+them and computes the patch.
+
+Edit operations (paths relative to the repository root):
+- replace_symbol: path, symbol, new = the COMPLETE new source of that symbol: the whole function, method or
+  class (with its decorators), or the whole module-level or class-level statement that assigns a name.
+  Copy every unchanged line of the symbol from <source> exactly; change only what the contract needs.
+- insert_after_symbol: path, symbol, new = complete new function(s), method(s) or class(es) to insert after
+  that symbol (same indentation level). To add a method to a class, insert it after an existing method of
+  that class ("Class.method"). New imports go at the top of `new`; code moves them to the module's imports.
+- create_file: path, new = full content (only for files that do not exist).
+The symbol is a bare name such as "pass_obj", "Option.get_default" or "Class.attr" (never a 'def ...' line).
+
+Requirements:
+- Implement every rule exactly, including exact messages. Keep all existing behaviour unchanged.
+- Export new public names the way the package already exports similar names.
+- Keep the code style of the file (type hints, docstrings). No new dependencies.
+- Prefer small edits. Do not rewrite large functions you do not need to change.
+
+[user]
+<contract>
+{
+ "title": "Add omit_deprecated to ShellComplete to drop deprecated commands and options",
+ "task_type": "change",
+ "instruction": "# Add omit_deprecated to ShellComplete to drop deprecated commands and options\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\nCommands and options marked `deprecated=True` (or given a deprecation message string) still appear when a user presses TAB, so shell completion keeps steering users toward interfaces the author wants them to stop using. This change adds an opt-in switch to `ShellComplete`. When it is on, completion leaves out deprecated command names and deprecated option names. The deprecated items still work, and completion still works once the user has typed one of them.\n\n```python\nimport click\nfrom click.shell_completion import BashComplete\n\n@click.group(chain=True)\ndef cli(): ...\n\n@cli.command()\ndef a(): ...\n\n@cli.command()\ndef b(): ...\n\n@cli.command(deprecated=True)\n@click.option(\"--fast\")\n@click.option(\"--old-mode\", type=click.Choice([\"x\", \"y\"]), deprecated=True)\ndef c(fast, old_mode): ...\n\ncomp = BashComplete(cli, {}, \"cli\", \"_CLI_COMPLETE\", omit_deprecated=True)\n[i.value for i in comp.get_completions([], \"\")]       # ['a', 'b']\n[i.value for i in comp.get_completions([\"a\"], \"\")]    # ['b']\n[i.value for i in comp.get_completions([\"c\"], \"--\")]  # ['--fast', '--help']\n[i.value for i in comp.get_completions([\"c\", \"--old-mode\"], \"\")]  # ['x', 'y']\n```\n\n## Public API\n\n```python\n# src/click/shell_completion.py\nclass ShellComplete:\n    def __init__(\n        self,\n        cli: Command,\n        ctx_args: cabc.MutableMapping[str, t.Any],\n        prog_name: str,\n        complete_var: str,\n        *,\n        omit_deprecated: bool = False,   # NEW, keyword-only\n    ) -> None: ...\n```\n- `BashComplete`, `ZshComplete`, `FishComplete` and `PowerShellComplete` inherit the parameter unchanged.\n- `get_completions(args, incomplete)` and `complete()` keep their signatures. When `omit_deprecated=True`, the list they produce has deprecated command and option names filtered out, as described in R1 and R2.\n- A command or option counts as deprecated when its `deprecated` attribute is truthy (`True` or a non-empty string).\n- No other signatures change, and no new exports are added.\n\n## Rules\n\n- **R1.** With `omit_deprecated=True`, `get_completions(args, incomplete)` drops any item that names a subcommand whose `deprecated` is truthy (`True` or a non-empty string). This applies only while completing command or option names, never while completing an option or argument value. It applies at every level where subcommand names are offered: (a) the top-level group, so for a group with commands `new`, `old` (deprecated=True) and `legacy` (a Group with deprecated=\"use new\" and subcommand `run`), `get_completions([], \"\")` returns values `['new']`; (b) nested groups, so `get_completions([\"legacy\"], \"\")` returns `['run']`, which means a deprecated group stays resolvable and its non-deprecated subcommands are still offered; (c) sibling command names in a `chain=True` group, so for chained commands `a`, `b` and `c` (c deprecated), `get_completions([\"a\"], \"\")` returns `['b']`, where the default gives `['b', 'c']`. The remaining items keep their original order, `type` and `help`. With the default `omit_deprecated=False`, every result is exactly what it was before this change.\n- **R2.** With `omit_deprecated=True`, when option names are being completed (the incomplete starts with a non-alphanumeric character such as `-`), every entry in `opts` and `secondary_opts` of an option whose `deprecated` is truthy is removed, for the command whose options are being completed. Non-deprecated options, including `--help`, remain in their original order. This combines with R1: for the deprecated command `c` with options `--fast` and `--old-mode` (deprecated=True, type `Choice(['x','y'])`), `get_completions([\"c\"], \"--\")` returns `['--fast', '--help']`. Completing the value of a deprecated option is not filtered: `get_completions([\"c\", \"--old-mode\"], \"\")` returns `['x', 'y']`. A deprecated boolean flag `--loud/--quiet` loses both `--loud` and `--quiet`.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "cross-command",
+   "text": "With `omit_deprecated=True`, `get_completions(args, incomplete)` drops any item that names a subcommand whose `deprecated` is truthy (`True` or a non-empty string). This applies only while completing command or option names, never while completing an option or argument value. It applies at every level where subcommand names are offered: (a) the top-level group, so for a group with commands `new`, `old` (deprecated=True) and `legacy` (a Group with deprecated=\"use new\" and subcommand `run`), `get_completions([], \"\")` returns values `['new']`; (b) nested groups, so `get_completions([\"legacy\"], \"\")` returns `['run']`, which means a deprecated group stays resolvable and its non-deprecated subcommands are still offered; (c) sibling command names in a `chain=True` group, so for chained commands `a`, `b` and `c` (c deprecated), `get_completions([\"a\"], \"\")` returns `['b']`, where the default gives `['b', 'c']`. The remaining items keep their original order, `type` and `help`. With the default `omit_deprecated=False`, every result is exactly what it was before this change."
+  },
+  {
+   "id": "R2",
+   "kind": "cross-parameter",
+   "text": "With `omit_deprecated=True`, when option names are being completed (the incomplete starts with a non-alphanumeric character such as `-`), every entry in `opts` and `secondary_opts` of an option whose `deprecated` is truthy is removed, for the command whose options are being completed. Non-deprecated options, including `--help`, remain in their original order. This combines with R1: for the deprecated command `c` with options `--fast` and `--old-mode` (deprecated=True, type `Choice(['x','y'])`), `get_completions([\"c\"], \"--\")` returns `['--fast', '--help']`. Completing the value of a deprecated option is not filtered: `get_completions([\"c\", \"--old-mode\"], \"\")` returns `['x', 'y']`. A deprecated boolean flag `--loud/--quiet` loses both `--loud` and `--quiet`."
+  }
+ ],
+ "api_sketch": "```python\n# src/click/shell_completion.py\nclass ShellComplete:\n    def __init__(\n        self,\n        cli: Command,\n        ctx_args: cabc.MutableMapping[str, t.Any],\n        prog_name: str,\n        complete_var: str,\n        *,\n        omit_deprecated: bool = False,   # NEW, keyword-only\n    ) -> None: ...\n```\n- `BashComplete`, `ZshComplete`, `FishComplete` and `PowerShellComplete` inherit the parameter unchanged.\n- `get_completions(args, incomplete)` and `complete()` keep their signatures. When `omit_deprecated=True`, the list they produce has deprecated command and option names filtered out, as described in R1 and R2.\n- A command or option counts as deprecated when its `deprecated` attribute is truthy (`True` or a non-empty string).\n- No other signatures change, and no new exports are added."
+}
+</contract>
+
+<source>
+### src/click/shell_completion.py (excerpts; the file has 797 lines)
+```python
+# --- module header ---
+from __future__ import annotations
+
+import collections.abc as cabc
+import os
+import re
+import typing as t
+from gettext import gettext as _
+
+from .core import Argument
+from .core import Command
+from .core import Context
+from .core import Group
+from .core import Option
+from .core import Parameter
+from .core import ParameterSource
+from .utils import echo
+
+
+
+# --- outline (line: signature) ---
+#    19: def shell_complete(
+#    67: class CompletionItem(t.Generic[_ValueT_co]):
+#    88:     def __init__(
+#   100:     def __getattr__(self, name: str) -> t.Any:
+#   271: class _SourceVarsDict(t.TypedDict):
+#   277: class ShellComplete:
+#   306:     def __init__(
+#   319:     def func_name(self) -> str:
+#   326:     def source_vars(self) -> _SourceVarsDict:
+#   338:     def source(self) -> str:
+#   346:     def get_completion_args(self) -> tuple[list[str], str]:
+#   353:     def get_completions(
+#   367:     def format_completion(self, item: CompletionItem[str]) -> str:
+#   375:     def complete(self) -> str:
+#   388: class BashComplete(ShellComplete):
+#   395:     def _check_version() -> None:
+#   427:     def source(self) -> str:
+#   431:     def get_completion_args(self) -> tuple[list[str], str]:
+#   443:     def format_completion(self, item: CompletionItem[t.Any]) -> str:
+#   447: class ZshComplete(ShellComplete):
+#   453:     def get_completion_args(self) -> tuple[list[str], str]:
+#   465:     def format_completion(self, item: CompletionItem[str]) -> str:
+#   479: class FishComplete(ShellComplete):
+#   485:     def get_completion_args(self) -> tuple[list[str], str]:
+#   499:     def format_completion(self, item: CompletionItem[str]) -> str:
+#   516: class PowerShellComplete(ShellComplete):
+#   525:     def get_completion_args(self) -> tuple[list[str], str]:
+#   537:     def format_completion(self, item: CompletionItem[str]) -> str:
+#   560: def add_completion_class(
+#   581: def get_completion_class(shell: t.Literal["bash"]) -> type[BashComplete]: ...
+#   583: def get_completion_class(shell: t.Literal["fish"]) -> type[FishComplete]: ...
+#   585: def get_completion_class(shell: t.Literal["zsh"]) -> type[ZshComplete]: ...
+#   587: def get_completion_class(shell: str) -> type[ShellComplete] | None: ...
+#   588: def get_completion_class(shell: str) -> type[ShellComplete] | None:
+#   598: def split_arg_string(string: str) -> list[str]:
+#   634: def _is_incomplete_argument(ctx: Context, param: Parameter) -> bool:
+#   657: def _start_of_option(ctx: Context, value: str) -> bool:
+#   666: def _is_incomplete_option(ctx: Context, args: list[str], param: Parameter) -> bool:
+#   691: def _resolve_context(
+#   752: def _resolve_incomplete(
+
+# --- ShellComplete.__init__ (lines 306-316, complete) ---
+    def __init__(
+        self,
+        cli: Command,
+        ctx_args: cabc.MutableMapping[str, t.Any],
+        prog_name: str,
+        complete_var: str,
+    ) -> None:
+        self.cli = cli
+        self.ctx_args = ctx_args
+        self.prog_name = prog_name
+        self.complete_var = complete_var
+
+# --- ShellComplete.get_completions (lines 353-365, complete) ---
+    def get_completions(
+        self, args: list[str], incomplete: str
+    ) -> list[CompletionItem[str]]:
+        """Determine the context and last complete command or parameter
+        from the complete args. Call that object's ``shell_complete``
+        method to get the completions for the incomplete value.
+
+        :param args: List of complete args before the incomplete value.
+        :param incomplete: Value being completed. May be empty.
+        """
+        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
+        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+        return obj.shell_complete(ctx, incomplete)
+
+# --- _resolve_context (lines 691-749, complete) ---
+def _resolve_context(
+    cli: Command,
+    ctx_args: cabc.MutableMapping[str, t.Any],
+    prog_name: str,
+    args: list[str],
+) -> Context:
+    """Produce the context hierarchy starting with the command and
+    traversing the complete arguments. This only follows the commands,
+    it doesn't trigger input prompts or callbacks.
+
+    :param cli: Command being called.
+    :param prog_name: Name of the executable in the shell.
+    :param args: List of complete args before the incomplete value.
+    """
+    ctx_args["resilient_parsing"] = True
+    with cli.make_context(prog_name, args.copy(), **ctx_args) as ctx:
+        args = ctx._protected_args + ctx.args
+
+        while args:
+            command = ctx.command
+
+            if isinstance(command, Group):
+                if not command.chain:
+                    name, cmd, args = command.resolve_command(ctx, args)
+
+                    if cmd is None:
+                        return ctx
+
+                    with cmd.make_context(
+                        name, args, parent=ctx, resilient_parsing=True
+                    ) as sub_ctx:
+                        ctx = sub_ctx
+                        args = ctx._protected_args + ctx.args
+                else:
+                    sub_ctx = ctx
+
+                    while args:
+                        name, cmd, args = command.resolve_command(ctx, args)
+
+                        if cmd is None:
+                            return ctx
+
+                        with cmd.make_context(
+                            name,
+                            args,
+                            parent=ctx,
+                            allow_extra_args=True,
+                            allow_interspersed_args=False,
+                            resilient_parsing=True,
+                        ) as sub_sub_ctx:
+                            sub_ctx = sub_sub_ctx
+                            args = sub_ctx.args
+
+                    ctx = sub_ctx
+                    args = [*sub_ctx._protected_args, *sub_ctx.args]
+            else:
+                break
+
+    return ctx
+
+# --- _resolve_incomplete (lines 752-796, complete) ---
+def _resolve_incomplete(
+    ctx: Context, args: list[str], incomplete: str
+) -> tuple[Command | Parameter, str]:
+    """Find the Click object that will handle the completion of the
+    incomplete value. Return the object and the incomplete value.
+
+    :param ctx: Invocation context for the command represented by
+        the parsed complete args.
+    :param args: List of complete args before the incomplete value.
+    :param incomplete: Value being completed. May be empty.
+    """
+    # Different shells treat an "=" between a long option name and
+    # value differently. Might keep the value joined, return the "="
+    # as a separate item, or return the split name and value. Always
+    # split and discard the "=" to make completion easier.
+    if incomplete == "=":
+        incomplete = ""
+    elif "=" in incomplete and _start_of_option(ctx, incomplete):
+        name, _, incomplete = incomplete.partition("=")
+        args.append(name)
+
+    # The "--" marker tells Click to stop treating values as options
+    # even if they start with the option character. If it hasn't been
+    # given and the incomplete arg looks like an option, the current
+    # command will provide option name completions.
+    if "--" not in args and _start_of_option(ctx, incomplete):
+        return ctx.command, incomplete
+
+    params = ctx.command.get_params(ctx)
+
+    # If the last complete arg is an option name with an incomplete
+    # value, the option will provide value completions.
+    for param in params:
+        if _is_incomplete_option(ctx, args, param):
+            return param, incomplete
+
+    # It's not an option name or value. The first argument without a
+    # parsed value will provide value completions.
+    for param in params:
+        if _is_incomplete_argument(ctx, param):
+            return param, incomplete
+
+    # There were no unparsed arguments, the command may be a group that
+    # will provide command name completions.
+    return ctx.command, incomplete
+```
+
+### src/click/core.py (excerpts; the file has 3826 lines)
+```python
+# --- module header ---
+from __future__ import annotations
+
+import collections.abc as cabc
+import enum
+import errno
+import inspect
+import os
+import sys
+import typing as t
+from abc import ABC
+from abc import abstractmethod
+from collections import abc
+from collections import Counter
+from contextlib import AbstractContextManager
+from contextlib import contextmanager
+from contextlib import ExitStack
+from functools import update_wrapper
+from gettext import gettext as _
+from gettext import ngettext
+from itertools import repeat
+from types import TracebackType
+
+from . import types
+from ._utils import FLAG_NEEDS_VALUE
+from ._utils import UNSET
+from .exceptions import Abort
+from .exceptions import BadParameter
+from .exceptions import ClickException
+from .exceptions import Exit
+from .exceptions import MissingParameter
+from .exceptions import NoArgsIsHelpError
+from .exceptions import NoSuchCommand
+from .exceptions import UsageError
+from .formatting import HelpFormatter
+from .formatting import join_options
+from .globals import pop_context
+from .globals import push_context
+from .parser import _OptionParser
+from .parser import _split_opt
+from .termui import confirm
+from .termui import prompt
+from .termui import style
+from .utils import _detect_program_name
+from .utils import _expand_args
+from .utils import _make_default_short_help
+from .utils import _PacifyFlushWrapper
+from .utils import echo
+from .utils import make_str
+
+if t.TYPE_CHECKING:
+    from typing_extensions import Self
+
+    from .shell_completion import CompletionItem
+
+F = t.TypeVar("F", bound="t.Callable[..., t.Any]")
+V = t.TypeVar("V")
+
+# Reserved storage name of the automatic help option. No user parameter is
+# expected to claim it.
+_HELP_OPTION_STORAGE_NAME = "_click_default_help"
+
+# --- outline (line: signature) ---
+#    63: def _complete_visible_commands(
+#    82: def _check_nested_chain(
+#   102: def _echo_aborted() -> None:
+#   107: def _format_deprecated_label(deprecated: bool | str) -> str:
+#   115: def _format_deprecated_suffix(deprecated: bool | str) -> str:
+#   124: def batch(iterable: cabc.Iterable[V], batch_size: int) -> list[tuple[V, ...]]:
+#   129: def augment_usage_errors(
+#   147: def iter_params_for_processing(
+#   174: class ParameterSource(enum.IntEnum):
+#   213: class Context:
+#   345:     def __init__(
+#   521:     def protected_args(self) -> list[str]:
+#   532:     def to_info_dict(self) -> dict[str, t.Any]:
+#   553:     def __enter__(self) -> Self:
+#   558:     def __exit__(
+#   573:     def scope(self, cleanup: bool = True) -> cabc.Generator[Context]:
+#   611:     def meta(self) -> dict[str, t.Any]:
+#   638:     def make_formatter(self) -> HelpFormatter:
+#   652:     def with_resource(self, context_manager: AbstractContextManager[V]) -> V:
+#   681:     def call_on_close(self, f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:
+#   693:     def close(self) -> None:
+#   700:     def _close_with_exception_info(
+#   719:     def command_path(self) -> str:
+#   737:     def find_root(self) -> Context:
+#   744:     def find_object(self, object_type: type[V]) -> V | None:
+#   756:     def ensure_object(self, object_type: type[V]) -> V:
+#   765:     def _default_map_has(self, name: str | None) -> bool:
+#   780:     def lookup_default(
+#   785:     def lookup_default(
+#   789:     def lookup_default(self, name: str, call: bool = True) -> t.Any | None:
+#   811:     def fail(self, message: str) -> t.NoReturn:
+#   819:     def abort(self) -> t.NoReturn:
+#   823:     def exit(self, code: int = 0) -> t.NoReturn:
+#   833:     def get_usage(self) -> str:
+#   839:     def get_help(self) -> str:
+#   845:     def _make_sub_context(self, command: Command) -> Context:
+#   854:     def invoke(
+#   859:     def invoke(self, callback: Command, /, *args: t.Any, **kwargs: t.Any) -> t.Any: ...
+#   861:     def invoke(
+#   913:     def forward(self, cmd: Command, /, *args: t.Any, **kwargs: t.Any) -> t.Any:
+#   932:     def set_parameter_source(self, name: str, source: ParameterSource) -> None:
+#   941:     def get_parameter_source(self, name: str) -> ParameterSource | None:
+#   960: class Command:
+#  1036:     def __init__(
+#  1080:     def to_info_dict(self, ctx: Context) -> dict[str, t.Any]:
+#  1091:     def __repr__(self) -> str:
+#  1094:     def get_usage(self, ctx: Context) -> str:
+#  1103:     def get_params(self, ctx: Context) -> list[Parameter]:
+#  1159:     def format_usage(self, ctx: Context, formatter: HelpFormatter) -> None:
+#  1167:     def collect_usage_pieces(self, ctx: Context) -> list[str]:
+#  1178:     def get_help_option_names(self, ctx: Context) -> list[str]:
+#  1193:     def get_help_option(self, ctx: Context) -> Option | None:
+#  1227:     def make_parser(self, ctx: Context) -> _OptionParser:
+#  1234:     def get_help(self, ctx: Context) -> str:
+#  1243:     def get_short_help_str(self, limit: int = 45) -> str:
+#  1259:     def format_help(self, ctx: Context, formatter: HelpFormatter) -> None:
+#  1278:     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:
+#  1296:     def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:
+#  1308:     def format_arguments(self, ctx: Context, formatter: HelpFormatter) -> None:
+#  1321:     def format_epilog(self, ctx: Context, formatter: HelpFormatter) -> None:
+#  1330:     def make_context(
+#  1367:     def parse_args(self, ctx: Context, args: list[str]) -> list[str]:
+#  1400:     def invoke(self, ctx: Context) -> t.Any:
+#  1416:     def shell_complete(self, ctx: Context, incomplete: str) -> list[CompletionItem]:
+#  1464:     def main(
+#  1474:     def main(
+#  1483:     def main(
+#  1619:     def _main_shell_completion(
+#  1651:     def __call__(self, *args: t.Any, **kwargs: t.Any) -> t.Any:
+#  1656: class _FakeSubclassCheck(type):
+#  1657:     def __subclasscheck__(cls, subclass: type) -> bool:
+#  1660:     def __instancecheck__(cls, instance: t.Any) -> bool:
+#  1664: class _BaseCommand(Command, metaclass=_FakeSubclassCheck):
+#  1671: class Group(Command):
+#  1730:     def __init__(
+#  1785:     def to_info_dict(self, ctx: Context) -> dict[str, t.Any]:
+#  1803:     def add_command(self, cmd: Command, name: str | None = None) -> None:
+#  1814:     def command(self, __func: t.Callable[..., t.Any]) -> Command: ...
+#  1817:     def command(
+#  1821:     def command(
+#  1863:     def group(self, __func: t.Callable[..., t.Any]) -> Group: ...
+#  1866:     def group(
+#  1870:     def group(
+#  1914:     def result_callback(self, replace: bool = False) -> t.Callable[[F], F]:
+#  1959:     def get_command(self, ctx: Context, cmd_name: str) -> Command | None:
+#  1965:     def list_commands(self, ctx: Context) -> list[str]:
+#  1969:     def collect_usage_pieces(self, ctx: Context) -> list[str]:
+#  1974:     def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:
+#  1978:     def format_commands(self, ctx: Context, formatter: HelpFormatter) -> None:
+#  2006:     def parse_args(self, ctx: Context, args: list[str]) -> list[str]:
+#  2020:     def invoke(self, ctx: Context) -> t.Any:
+#  2088:     def resolve_command(
+#  2114:     def shell_complete(self, ctx: Context, incomplete: str) -> list[CompletionItem]:
+#  2134: class _MultiCommand(Group, metaclass=_FakeSubclassCheck):
+#  2141: class CommandCollection(Group):
+#  2159:     def __init__(
+#  2169:     def add_source(self, group: Group) -> None:
+#  2173:     def get_command(self, ctx: Context, cmd_name: str) -> Command | None:
+#  2190:     def list_commands(self, ctx: Context) -> list[str]:
+#  2199: def _check_iter(value: cabc.Iterable[V]) -> cabc.Iterator[V]:
+#  2209: class Parameter(ABC):
+#  2328:     def __init__(
+#  2410:     def _hide_unset(value: t.Any) -> t.Any:
+#  2417:     def to_info_dict(self) -> dict[str, t.Any]:
+#  2443:     def __repr__(self) -> str:
+#  2447:     def _parse_decls(
+#  2452:     def human_readable_name(self) -> str:
+#  2458:     def make_metavar(self, ctx: Context) -> str:
+#  2473:     def get_default(
+#  2478:     def get_default(
+#  2482:     def get_default(
+#  2516:     def add_to_parser(self, parser: _OptionParser, ctx: Context) -> None: ...
+#  2518:     def consume_value(
+#  2566:     def type_cast_value(self, ctx: Context, value: t.Any) -> t.Any:
+#  2622:     def value_is_missing(self, value: t.Any) -> bool:
+#  2640:     def process_value(self, ctx: Context, value: t.Any) -> t.Any:
+#  2702:     def resolve_envvar_value(self, ctx: Context) -> str | None:
+#  2747:     def value_from_envvar(self, ctx: Context) -> str | cabc.Sequence[str] | None:
+#  2763:     def handle_parse_result(
+#  2851:     def get_help_record(self, ctx: Context) -> tuple[str, str] | None:
+#  2854:     def get_usage_pieces(self, ctx: Context) -> list[str]:
+#  2857:     def get_error_hint(self, ctx: Context | None) -> str:
+#  2867:     def shell_complete(self, ctx: Context, incomplete: str) -> list[CompletionItem]:
+#  2891: class Option(Parameter):
+#  2983:     def __init__(
+#  3061:     def is_bool_flag(self) -> bool:
+#  3070:     def flag_activation_value(self) -> t.Any:
+#  3082:     def _infer_flag_kind(
+#  3115:     def _pick_type(
+#  3154:     def _resolve_lazy_default(self, value: t.Any) -> t.Any:
+#  3178:     def _validate(self, prompt: bool | str, deprecated: bool | str) -> None:
+#  3200:     def to_info_dict(self) -> dict[str, t.Any]:
+#  3222:     def get_default(
+#  3254:     def get_error_hint(self, ctx: Context | None) -> str:
+#  3264:     def _parse_decls(
+#  3325:     def add_to_parser(self, parser: _OptionParser, ctx: Context) -> None:
+#  3367:     def get_help_spec(self, ctx: Context) -> str:
+#  3398:     def get_help_record(self, ctx: Context) -> tuple[str, str] | None:
+#  3423:     def get_help_extra(self, ctx: Context) -> types.OptionHelpExtra:
+#  3506:     def prompt_for_value(self, ctx: Context) -> t.Any:
+#  3555:     def resolve_envvar_value(self, ctx: Context) -> str | None:
+#  3579:     def value_from_envvar(self, ctx: Context) -> t.Any:
+#  3627:     def consume_value(
+#  3683:     def process_value(self, ctx: Context, value: t.Any) -> t.Any:
+#  3698: class Argument(Parameter):
+#  3713:     def __init__(
+#  3736:     def human_readable_name(self) -> str:
+#  3741:     def make_metavar(self, ctx: Context) -> str:
+#  3760:     def _parse_decls(
+#  3779:     def get_usage_pieces(self, ctx: Context) -> list[str]:
+#  3782:     def get_help_record(self, ctx: Context) -> tuple[str, str]:
+#  3795:     def get_error_hint(self, ctx: Context | None) -> str:
+#  3800:     def add_to_parser(self, parser: _OptionParser, ctx: Context) -> None:
+#  3804: def __getattr__(name: str) -> object:
+
+# --- Group.shell_complete (lines 2114-2131, complete) ---
+    def shell_complete(self, ctx: Context, incomplete: str) -> list[CompletionItem]:
+        """Return a list of completions for the incomplete value. Looks
+        at the names of options, subcommands, and chained
+        multi-commands.
+
+        :param ctx: Invocation context for this command.
+        :param incomplete: Value being completed. May be empty.
+
+        .. versionadded:: 8.0
+        """
+        from click.shell_completion import CompletionItem
+
+        results = [
+            CompletionItem(name, help=command.get_short_help_str())
+            for name, command in _complete_visible_commands(ctx, incomplete)
+        ]
+        results.extend(super().shell_complete(ctx, incomplete))
+        return results
+
+# --- Command.shell_complete (lines 1416-1461, complete) ---
+    def shell_complete(self, ctx: Context, incomplete: str) -> list[CompletionItem]:
+        """Return a list of completions for the incomplete value. Looks
+        at the names of options and chained multi-commands.
+
+        Any command could be part of a chained multi-command, so sibling
+        commands are valid at any point during command completion.
+
+        :param ctx: Invocation context for this command.
+        :param incomplete: Value being completed. May be empty.
+
+        .. versionadded:: 8.0
+        """
+        from click.shell_completion import CompletionItem
+
+        results: list[CompletionItem] = []
+
+        if incomplete and not incomplete[0].isalnum():
+            for param in self.get_params(ctx):
+                if (
+                    not isinstance(param, Option)
+                    or param.hidden
+                    or (
+                        not param.multiple
+                        and ctx.get_parameter_source(param.name)
+                        is ParameterSource.COMMANDLINE
+                    )
+                ):
+                    continue
+
+                results.extend(
+                    CompletionItem(name, help=param.help)
+                    for name in [*param.opts, *param.secondary_opts]
+                    if name.startswith(incomplete)
+                )
+
+        while ctx.parent is not None:
+            ctx = ctx.parent
+
+            if isinstance(ctx.command, Group) and ctx.command.chain:
+                results.extend(
+                    CompletionItem(name, help=command.get_short_help_str())
+                    for name, command in _complete_visible_commands(ctx, incomplete)
+                    if name not in ctx._protected_args
+                )
+
+        return results
+
+# --- Option.__init__ (lines 2983-3058, complete) ---
+    def __init__(
+        self,
+        param_decls: cabc.Sequence[str] | None = None,
+        show_default: bool | str | None = None,
+        prompt: bool | str = False,
+        confirmation_prompt: bool | str = False,
+        prompt_required: bool = True,
+        hide_input: bool = False,
+        is_flag: bool | None = None,
+        flag_value: t.Any = UNSET,
+        multiple: bool = False,
+        count: bool = False,
+        allow_from_autoenv: bool = True,
+        type: types.ParamType[t.Any] | t.Any | None = None,
+        help: str | None = None,
+        hidden: bool = False,
+        show_choices: bool = True,
+        show_envvar: bool = False,
+        deprecated: bool | str = False,
+        **attrs: t.Any,
+    ) -> None:
+        super().__init__(
+            param_decls,
+            type=type,
+            multiple=multiple,
+            deprecated=deprecated,
+            help=help,
+            **attrs,
+        )
+
+        # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+        # and ``self.prompt_required`` so this must run first.
+        if prompt is True:
+            if not self.name:
+                raise TypeError("'name' is required with 'prompt=True'.")
+
+            prompt_text = self.name.replace("_", " ").capitalize()
+        elif prompt is False:
+            prompt_text = None
+        else:
+            prompt_text = prompt
+
+        self.prompt = prompt_text
+        self.confirmation_prompt = confirmation_prompt
+        self.prompt_required = prompt_required
+        self.hide_input = hide_input
+        self.hidden = hidden
+
+        # Phase 2: flag-kind inference.
+        self.is_flag, self._flag_needs_value = self._infer_flag_kind(
+            is_flag, flag_value
+        )
+
+        # Phase 3: type inference. Override the type set by :meth:`Parameter.__init__`
+        # when this option is a flag or a count.
+        self.type = self._pick_type(type, flag_value, count, self.is_flag)
+
+        # Phase 4: store the raw ``flag_value`` and ``count`` settings.
+        # ``self.flag_value`` and ``self.default`` deliberately keep the :data:`UNSET`
+        # sentinel when the user didn't pass them. Auto-derived values are resolved
+        # lazily in :meth:`_resolve_lazy_default` and :attr:`flag_activation_value`.
+        # Keeping the raw values means ``is UNSET`` reliably answers "did the user pass
+        # this?", and any future feature needing the same distinction can reuse it
+        # without reintroducing parallel "was it explicit?" tracking.
+        self.flag_value = flag_value
+        self.count = count
+        if count and self.default is UNSET:
+            self.default = 0
+
+        self.allow_from_autoenv = allow_from_autoenv
+        self.show_default = show_default
+        self.show_choices = show_choices
+        self.show_envvar = show_envvar
+
+        # Phase 5: validate. Raises on illegal kwarg combinations.
+        self._validate(prompt, deprecated)
+```
+
+### src/click/__init__.py (whole file, 145 lines)
+```python
+"""
+Click is a simple Python module inspired by the stdlib optparse to make
+writing command line scripts fun. Unlike other modules, it's based
+around a simple API that does not come with too much magic and is
+composable.
+"""
+
+from __future__ import annotations
+
+from .core import Argument as Argument
+from .core import Command as Command
+from .core import CommandCollection as CommandCollection
+from .core import Context as Context
+from .core import Group as Group
+from .core import Option as Option
+from .core import Parameter as Parameter
+from .core import ParameterSource as ParameterSource
+from .decorators import argument as argument
+from .decorators import command as command
+from .decorators import confirmation_option as confirmation_option
+from .decorators import custom_version_option as custom_version_option
+from .decorators import group as group
+from .decorators import help_option as help_option
+from .decorators import make_pass_decorator as make_pass_decorator
+from .decorators import option as option
+from .decorators import pass_context as pass_context
+from .decorators import pass_obj as pass_obj
+from .decorators import password_option as password_option
+from .decorators import version_option as version_option
+from .exceptions import Abort as Abort
+from .exceptions import BadArgumentUsage as BadArgumentUsage
+from .exceptions import BadOptionUsage as BadOptionUsage
+from .exceptions import BadParameter as BadParameter
+from .exceptions import ClickException as ClickException
+from .exceptions import FileError as FileError
+from .exceptions import MissingParameter as MissingParameter
+from .exceptions import NoSuchCommand as NoSuchCommand
+from .exceptions import NoSuchOption as NoSuchOption
+from .exceptions import UsageError as UsageError
+from .formatting import HelpFormatter as HelpFormatter
+from .formatting import wrap_text as wrap_text
+from .globals import get_current_context as get_current_context
+from .termui import clear as clear
+from .termui import confirm as confirm
+from .termui import echo_via_pager as echo_via_pager
+from .termui import edit as edit
+from .termui import get_pager_file as get_pager_file
+from .termui import getchar as getchar
+from .termui import launch as launch
+from .termui import pause as pause
+from .termui import progressbar as progressbar
+from .termui import prompt as prompt
+from .termui import secho as secho
+from .termui import style as style
+from .termui import unstyle as unstyle
+from .types import BOOL as BOOL
+from .types import Choice as Choice
+from .types import DateTime as DateTime
+from .types import File as File
+from .types import FLOAT as FLOAT
+from .types import FloatRange as FloatRange
+from .types import INT as INT
+from .types import IntRange as IntRange
+from .types import ParamType as ParamType
+from .types import Path as Path
+from .types import STRING as STRING
+from .types import Tuple as Tuple
+from .types import UNPROCESSED as UNPROCESSED
+from .types import UUID as UUID
+from .utils import echo as echo
+from .utils import format_filename as format_filename
+from .utils import get_app_dir as get_app_dir
+from .utils import open_file as open_file
+
+
+def __getattr__(name: str) -> object:
+    import warnings
+
+    if name == "BaseCommand":
+        from .core import _BaseCommand
+
+        warnings.warn(
+            "'BaseCommand' is deprecated and will be removed in Click 9.0. Use"
+            " 'Command' instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _BaseCommand
+
+    if name == "MultiCommand":
+        from .core import _MultiCommand
+
+        warnings.warn(
+            "'MultiCommand' is deprecated and will be removed in Click 9.0. Use"
+            " 'Group' instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _MultiCommand
+
+    if name == "OptionParser":
+        from .parser import _OptionParser
+
+        warnings.warn(
+            "'OptionParser' is deprecated and will be removed in Click 9.0. The"
+            " old parser is available in 'optparse'.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _OptionParser
+
+    if name == "__version__":
+        import importlib.metadata
+
+        warnings.warn(
+            "The '__version__' attribute is deprecated and will be removed in"
+            " Click 9.1. Use feature detection or"
+            " 'importlib.metadata.version(\"click\")' instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return importlib.metadata.version("click")
+
+    if name == "get_binary_stream":
+        from .utils import _get_binary_stream
+
+        warnings.warn(
+            "'get_binary_stream' is deprecated and will be removed in Click 9.0.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _get_binary_stream
+
+    if name == "get_text_stream":
+        from .utils import _get_text_stream
+
+        warnings.warn(
+            "'get_text_stream' is deprecated and will be removed in Click 9.0.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return _get_text_stream
+
+    raise AttributeError(name)
+
+```
+</source>
+
+Answer with one JSON object matching the response schema. No prose outside it.

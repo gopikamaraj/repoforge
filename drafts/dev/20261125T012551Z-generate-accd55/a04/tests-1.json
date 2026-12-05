@@ -1,0 +1,63 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "required_cases"
+  ],
+  "attempt_id": "a04",
+  "backend": "ollama",
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "83bd63c33a23427a7a4519e0b38e5309401f0cdffee4edbe119424028d06af76",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "required_cases": "27c5377119fd2aa5165274db380fab6482ee10ddcc3160ab2f1c7ee19201b806"
+  },
+  "meta": {
+    "chunks": 1058,
+    "done_reason": "stop",
+    "eval_duration_ns": 3061879000,
+    "first_token_s": 3.078,
+    "load_duration_ns": 4656400,
+    "max_gap_between_chunks_s": 3.078,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 5725166400
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 0,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "cd81e2d3eba5c958f5bf9d353385787622729810c63d8f469f84637e75c7b7aa",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@click.command()\\n@click.argument(\\\"name\\\")\\n@click.argument(\\\"value\\\")\\ndef hello(name, value):\\n    click.echo(f\\\"{name} {value}\\\")\\n\\n@pytest.fixture\\ndef runner():\\n    return CliRunner()\\n\\n@rule(\\\"R1\\\", \\\"guard\\\")\\ndef test_default_parsing_mode_is_sequence(runner):\\n    # Existing behavior: default is sequence, args must be sequence\\n    result = runner.invoke(hello, ['Alice', 'Bob'])\\n    assert result.exit_code == 0\\n    assert \\\"Alice Bob\\\" in result.output\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_r1_sequence_mode_with_string_raises_typeerror(runner):\\n    with pytest.raises(TypeError, match=\\\"args must be a sequence when parsing_mode is sequence\\\"):\\n        runner.invoke(hello, \\\"Alice Bob\\\", parsing_mode='sequence')\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_r1_sequence_mode_with_empty_string_raises_typeerror(runner):\\n    with pytest.raises(TypeError, match=\\\"args must be a sequence when parsing_mode is sequence\\\"):\\n        runner.invoke(hello, \\\"\\\", parsing_mode='sequence')\\n\\n@rule(\\\"R1\\\", \\\"invalid\\\")\\ndef test_r1_sequence_mode_with_none_args(runner):\\n    # If args is None, it's not a string, so it shouldn't trigger R1\\n    result = runner.invoke(hello, None, parsing_mode='sequence')\\n    assert result.exit_code == 0\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_r1_sequence_mode_with_explicit_default(runner):\\n    with pytest.raises(TypeError, match=\\\"args must be a sequence when parsing_mode is sequence\\\"):\\n        runner.invoke(hello, \\\"Alice Bob\\\", parsing_mode='sequence')\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_r2_shell_mode_with_simple_string(runner):\\n    result = runner.invoke(hello, \\\"Alice Bob\\\", parsing_mode='shell')\\n    assert result.exit_code == 0\\n    assert \\\"Alice Bob\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_r2_shell_mode_with_quoted_string(runner):\\n    # Testing shell-like splitting: 'Alice \\\"Bob Smith\\\"' -> ['Alice', 'Bob Smith']\\n    result = runner.invoke(hello, 'Alice \\\"Bob Smith\\\"', parsing_mode='shell')\\n    assert result.exit_code == 0\\n    assert \\\"Alice Bob Smith\\\" in result.output\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_r2_shell_mode_with_empty_string(runner):\\n    # An empty string in shell mode results in an empty list of args\\n    # hello expects 2 args, so this should fail at the command level, not the parsing level\\n    result = runner.invoke(hello, \\\"\\\", parsing_mode='shell')\\n    assert result.exit_code != 0\\n\\n@rule(\\\"R2\\\", \\\"invalid\\\")\\ndef test_r2_shell_mode_with_sequence_raises_typeerror(runner):\\n    with pytest.raises(TypeError, match=\\\"args must be a string when parsing_mode is shell\\\"):\\n        runner.invoke(hello, ['Alice', 'Bob'], parsing_mode='shell')\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_r2_shell_mode_with_complex_quoting(runner):\\n    # Testing shell-like splitting: '\\\"Alice Bob\\\" Smith' -> ['Alice Bob', 'Smith']\\n    result = runner.invoke(hello, '\\\"Alice Bob\\\" Smith', parsing_mode='shell')\\n    assert result.exit_code == 0\\n    assert \\\"Alice Bob Smith\\\" in result.output\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T012551Z-generate-accd55",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 6.125,
+  "seed": 0,
+  "started_at": "2026-11-25T01:27:34.869974+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 1398,
+  "tokens_out": 1058,
+  "try": 1
+}

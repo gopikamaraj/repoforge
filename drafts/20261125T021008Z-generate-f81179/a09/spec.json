@@ -1,0 +1,37 @@
+{
+  "task_id": "missing-prerequisite-error",
+  "title": "Add click.MissingPrerequisite exception for cross-parameter dependency validation",
+  "description": "Introduce click.MissingPrerequisite to standardize error reporting when a parameter requires one or more prerequisite parameters.",
+  "goal": "When implementing CLI commands with interdependent options (such as `--format` requiring `--output`, or `--cert` requiring `--key`), developers currently construct ad-hoc error messages using generic `UsageError` or `BadOptionUsage`. Introducing `click.MissingPrerequisite` provides a standardized exception that formats consistent error messages and exposes the missing prerequisites programmatically.\n\n```python\nimport click\n\n@click.command()\n@click.option(\"--output\", help=\"Output file path.\")\n@click.option(\"--format\", help=\"Output file format.\")\n@click.pass_context\ndef export_data(ctx, output, format):\n    if format and not output:\n        raise click.MissingPrerequisite(\"--format\", \"--output\", ctx=ctx)\n```",
+  "api_sketch": "```python\nfrom click.exceptions import UsageError\nimport collections.abc as cabc\n\nclass MissingPrerequisite(UsageError):\n    param_name: str\n    prerequisites: tuple[str, ...]\n\n    def __init__(self,\n        param_name: str,\n        prerequisites: str | cabc.Sequence[str],\n        message: str | None = None,\n        ctx: Context | None = None,\n    ) -> None: ...\n```",
+  "rules": [
+    {
+      "id": "R1",
+      "kind": "cross-parameter",
+      "text": "`click.MissingPrerequisite` inherits from `click.UsageError` and accepts `param_name: str`, `prerequisites: str | cabc.Sequence[str]`, optional `message: str | None = None`, and optional `ctx: Context | None = None`. If `prerequisites` is a non-empty `str`, it is normalized to a 1-tuple `(prerequisites,)`; if it is a sequence of strings, it is converted to `tuple[str, ...]`. If `prerequisites` is empty (an empty string or an empty sequence), `ValueError` is raised with the message `'At least one prerequisite must be provided.'`. The instance stores `param_name` as `self.param_name`, the normalized tuple as `self.prerequisites`, and `ctx` as `self.ctx`."
+    },
+    {
+      "id": "R2",
+      "kind": "error-format",
+      "text": "If `message` is `None`, `self.message` is formatted as `'Missing prerequisite for \\'{param_name}\\': {formatted_prereqs}'`, where `formatted_prereqs` is `', '.join(self.prerequisites)`. If `message` is a non-`None` string, `self.message` is set to that string. Calling `format_message()` returns `self.message`."
+    }
+  ],
+  "new_public_names": [
+    "click.MissingPrerequisite"
+  ],
+  "touch_points": [
+    "src/click/exceptions.py",
+    "src/click/__init__.py"
+  ],
+  "guard_note": "Existing exception classes, usage errors, and command execution without MissingPrerequisite continue to format and exit as before.",
+  "difficulty": "easy",
+  "expert_time_estimate_min": 30,
+  "junior_time_estimate_min": 60,
+  "keywords": [
+    "exceptions",
+    "error-reporting",
+    "parameters",
+    "prerequisites",
+    "validation"
+  ]
+}

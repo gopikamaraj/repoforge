@@ -1,0 +1,71 @@
+[system]
+You write plausible WRONG implementations of a feature contract, to prove that its tests catch real
+mistakes. You see the contract and a correct reference patch. Write exactly 3 wrong patches.
+
+Requirements:
+- Each wrong patch violates EXACTLY ONE named rule (breaks_rule) in a subtle, realistic way that a careless
+  engineer could make (an off-by-one, a wrong precedence, a missing case, a slightly different message).
+  Everything else must still behave like the reference.
+- The 3 patches should break different rules where the contract has more than one rule.
+- Each patch is a list of edits applied ON TOP OF the reference patch (same edit operations as an
+  implementer: replace_symbol, insert_after_symbol, replace_text, create_file).
+- The code must still import and run; do not break unrelated behaviour.
+
+[user]
+<contract>
+{
+ "title": "Add cross-parameter filtering to shell completion",
+ "task_type": "feature",
+ "instruction": "# Add cross-parameter filtering to shell completion\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the feature below in click's source code (`/app/src/click`).\n\n## Goal\n\nAdd a new utility function to `click.shell_completion` that filters completion items based on a provided predicate function that examines both the item's value and its metadata.\n\n## Public API\n\nclick.shell_completion.filter_completions(items: list[CompletionItem], predicate: Callable[[str, dict[str, Any]], bool]) -> list[CompletionItem]\n\n## Rules\n\n- **R1.** When calling `click.shell_completion.filter_completions(items, predicate)`, the `predicate` function must receive two arguments: the item's `value` (as a string) and its `kwargs` (the metadata dictionary). If the `items` list is empty, the function must return an empty list. If the `predicate` returns `True` for an item, that item must be included in the returned list; otherwise, it must be excluded.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "cross-parameter",
+   "text": "When calling `click.shell_completion.filter_completions(items, predicate)`, the `predicate` function must receive two arguments: the item's `value` (as a string) and its `kwargs` (the metadata dictionary). If the `items` list is empty, the function must return an empty list. If the `predicate` returns `True` for an item, that item must be included in the returned list; otherwise, it must be excluded."
+  }
+ ],
+ "api_sketch": "click.shell_completion.filter_completions(items: list[CompletionItem], predicate: Callable[[str, dict[str, Any]], bool]) -> list[CompletionItem]"
+}
+</contract>
+
+<reference_patch>
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..adf61c5 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -71,6 +71,7 @@ from .utils import echo as echo
+ from .utils import format_filename as format_filename
+ from .utils import get_app_dir as get_app_dir
+ from .utils import open_file as open_file
++from .shell_completion import filter_completions
+ 
+ 
+ def __getattr__(name: str) -> object:
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 9cf2314..1417713 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -101,6 +101,19 @@ class CompletionItem(t.Generic[_ValueT_co]):
+         return self._info.get(name)
+ 
+ 
++def filter_completions(
++    items: list[CompletionItem], predicate: t.Callable[[str, dict[str, t.Any]], bool]
++) -> list[CompletionItem]:
++    """Filter completion items based on a predicate.
++
++    :param items: The list of completion items to filter.
++    :param predicate: A function that takes the item's value (as a string) and
++        its metadata (as a dictionary) and returns True if the item should
++        be included.
++    """
++    return [item for item in items if predicate(str(item.value), item._info)]
++
++
+ # Only Bash >= 4.4 has the nosort option.
+ _SOURCE_BASH = """\
+ %(complete_func)s() {
+
+</reference_patch>
+
+Answer with one JSON object matching the response schema. No prose outside it.

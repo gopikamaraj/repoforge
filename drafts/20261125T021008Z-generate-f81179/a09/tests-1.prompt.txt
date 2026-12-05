@@ -1,0 +1,135 @@
+[system]
+You write black-box pytest tests for a feature contract in a Python repository. You see only the contract,
+not any implementation. Write ONE complete test module.
+
+Requirements:
+- Import only pytest, the standard library and the package under test, and use only its PUBLIC API.
+- The new API does not exist yet when the tests are first run. Never import a NEW name at module level
+  ('from pkg import new_thing' makes the whole module fail to import); write 'import pkg' and use
+  pkg.new_thing inside each test, so each test fails on its own.
+- Copy the `rule` function from <harness> into the module after the imports (do not import it from
+  anywhere; there is no harness module), then decorate EVERY test with
+  @rule("<rule id>", "<case kind>") (one or more), using the rule ids and kinds from <required_cases>.
+  Every required (rule, kind) pair must be covered by at least one test. Guard tests use @rule("*", "guard")
+  and check existing behaviour that must NOT change; they must pass before and after the change.
+- Each test asserts exact values or exact messages from the contract. No test may pass when the feature is
+  missing, except guard tests.
+- Guard tests may only rely on existing behaviour you can be sure of from <public_api> (signatures and
+  docstrings at the current version). Keep them simple: the existing API called WITHOUT the new feature
+  behaves as before. If you are not sure what the current output is, compare two calls instead of
+  hard-coding an exact string.
+- Prefer many small tests (10-25) with descriptive names. Plain functions only, no classes.
+- Deterministic: no network, no sleeping, no randomness, no files outside tmp_path.
+- If a CLI is involved, use the package's own test runner.
+- Only assert what the contract states. If the contract does not fix a detail, do not test it.
+
+Notes for this repository:
+- Drive commands with click.testing.CliRunner().invoke(cli, [args]).
+- A command's return value is NOT printed; a command must call click.echo(...) to produce output.
+- With CliRunner, a click.ClickException (or subclass) sets exit_code 1 (UsageError/BadParameter: 2) and its message appears in result.output; any other exception is caught and stored in result.exception with exit_code 1, and its message is NOT in result.output.
+- Prefer calling public functions and methods directly where the contract allows it.
+
+[user]
+<contract>
+{
+ "title": "Add click.MissingPrerequisite exception for cross-parameter dependency validation",
+ "task_type": "feature",
+ "instruction": "# Add click.MissingPrerequisite exception for cross-parameter dependency validation\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the feature below in click's source code (`/app/src/click`).\n\n## Goal\n\nWhen implementing CLI commands with interdependent options (such as `--format` requiring `--output`, or `--cert` requiring `--key`), developers currently construct ad-hoc error messages using generic `UsageError` or `BadOptionUsage`. Introducing `click.MissingPrerequisite` provides a standardized exception that formats consistent error messages and exposes the missing prerequisites programmatically.\n\n```python\nimport click\n\n@click.command()\n@click.option(\"--output\", help=\"Output file path.\")\n@click.option(\"--format\", help=\"Output file format.\")\n@click.pass_context\ndef export_data(ctx, output, format):\n    if format and not output:\n        raise click.MissingPrerequisite(\"--format\", \"--output\", ctx=ctx)\n```\n\n## Public API\n\n```python\nfrom click.exceptions import UsageError\nimport collections.abc as cabc\n\nclass MissingPrerequisite(UsageError):\n    param_name: str\n    prerequisites: tuple[str, ...]\n\n    def __init__(self,\n        param_name: str,\n        prerequisites: str | cabc.Sequence[str],\n        message: str | None = None,\n        ctx: Context | None = None,\n    ) -> None: ...\n```\n\n## Rules\n\n- **R1.** `click.MissingPrerequisite` inherits from `click.UsageError` and accepts `param_name: str`, `prerequisites: str | cabc.Sequence[str]`, optional `message: str | None = None`, and optional `ctx: Context | None = None`. If `prerequisites` is a non-empty `str`, it is normalized to a 1-tuple `(prerequisites,)`; if it is a sequence of strings, it is converted to `tuple[str, ...]`. If `prerequisites` is empty (an empty string or an empty sequence), `ValueError` is raised with the message `'At least one prerequisite must be provided.'`. The instance stores `param_name` as `self.param_name`, the normalized tuple as `self.prerequisites`, and `ctx` as `self.ctx`.\n- **R2.** If `message` is `None`, `self.message` is formatted as `'Missing prerequisite for \\'{param_name}\\': {formatted_prereqs}'`, where `formatted_prereqs` is `', '.join(self.prerequisites)`. If `message` is a non-`None` string, `self.message` is set to that string. Calling `format_message()` returns `self.message`.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "cross-parameter",
+   "text": "`click.MissingPrerequisite` inherits from `click.UsageError` and accepts `param_name: str`, `prerequisites: str | cabc.Sequence[str]`, optional `message: str | None = None`, and optional `ctx: Context | None = None`. If `prerequisites` is a non-empty `str`, it is normalized to a 1-tuple `(prerequisites,)`; if it is a sequence of strings, it is converted to `tuple[str, ...]`. If `prerequisites` is empty (an empty string or an empty sequence), `ValueError` is raised with the message `'At least one prerequisite must be provided.'`. The instance stores `param_name` as `self.param_name`, the normalized tuple as `self.prerequisites`, and `ctx` as `self.ctx`."
+  },
+  {
+   "id": "R2",
+   "kind": "error-format",
+   "text": "If `message` is `None`, `self.message` is formatted as `'Missing prerequisite for \\'{param_name}\\': {formatted_prereqs}'`, where `formatted_prereqs` is `', '.join(self.prerequisites)`. If `message` is a non-`None` string, `self.message` is set to that string. Calling `format_message()` returns `self.message`."
+  }
+ ],
+ "api_sketch": "```python\nfrom click.exceptions import UsageError\nimport collections.abc as cabc\n\nclass MissingPrerequisite(UsageError):\n    param_name: str\n    prerequisites: tuple[str, ...]\n\n    def __init__(self,\n        param_name: str,\n        prerequisites: str | cabc.Sequence[str],\n        message: str | None = None,\n        ctx: Context | None = None,\n    ) -> None: ...\n```"
+}
+</contract>
+
+<required_cases>
+[
+ {
+  "rule": "R1",
+  "kind": "normal"
+ },
+ {
+  "rule": "R1",
+  "kind": "invalid"
+ },
+ {
+  "rule": "R2",
+  "kind": "normal"
+ },
+ {
+  "rule": "R2",
+  "kind": "invalid"
+ },
+ {
+  "rule": "R1",
+  "kind": "interaction"
+ },
+ {
+  "rule": "R2",
+  "kind": "interaction"
+ }
+]
+</required_cases>
+
+<public_api>
+Area `error-reporting`: files ['src/click/exceptions.py']
+
+## module click.exceptions (src/click/exceptions.py)
+class ClickException(Exception): An exception that Click can handle and show to the user.
+    def __init__(self, message: str) -> None
+    def format_message(self) -> str
+    def show(self, file: t.IO[t.Any] | None=None) -> None
+class UsageError(ClickException): An internal exception that signals a usage error.  This typically aborts any further handling.
+    def __init__(self, message: str, ctx: Context | None=None) -> None
+    def show(self, file: t.IO[t.Any] | None=None) -> None
+class BadParameter(UsageError): An exception that formats out a standardized error message for a bad parameter.  This is useful when thrown from a callback or type as Click will attach contextual information to it (for instance, which parameter it is).
+    def __init__(self, message: str, ctx: Context | None=None, param: Parameter | None=None, param_hint: cabc.Sequence[str] | str | None=None) -> None
+    def format_message(self) -> str
+class MissingParameter(BadParameter): Raised if click required an option or argument but it was not provided when invoking the script.
+    def __init__(self, message: str | None=None, ctx: Context | None=None, param: Parameter | None=None, param_hint: cabc.Sequence[str] | str | None=None, param_type: str | None=None) -> None
+    def format_message(self) -> str
+class NoSuchOption(UsageError): Raised if Click attempted to handle an option that does not exist.
+    def __init__(self, option_name: str, message: str | None=None, possibilities: cabc.Iterable[str] | None=None, ctx: Context | None=None) -> None
+    def format_message(self) -> str
+class NoSuchCommand(UsageError): Raised if Click attempted to handle a command that does not exist.
+    def __init__(self, command_name: str, message: str | None=None, possibilities: cabc.Iterable[str] | None=None, ctx: Context | None=None) -> None
+    def format_message(self) -> str
+class BadOptionUsage(UsageError): Raised if an option is generally supplied but the use of the option was incorrect.  This is for instance raised if the number of arguments for an option is not correct.
+    def __init__(self, option_name: str, message: str, ctx: Context | None=None) -> None
+class BadArgumentUsage(UsageError): Raised if an argument is generally supplied but the use of the argument was incorrect.  This is for instance raised if the number of values for an argument is not correct.
+class NoArgsIsHelpError(UsageError): 
+    def __init__(self, ctx: Context) -> None
+    def show(self, file: t.IO[t.Any] | None=None) -> None
+class FileError(ClickException): Raised if a file cannot be opened.
+    def __init__(self, filename: str, hint: str | None=None) -> None
+    def format_message(self) -> str
+class Abort(RuntimeError): An internal signalling exception that signals Click to abort.
+class Exit(RuntimeError): An exception that indicates that the application should exit with some status code.
+    def __init__(self, code: int=0) -> None
+
+Existing test files covering these modules: ['tests/test_abort_interrupt.py', 'tests/test_arguments.py', 'tests/test_exceptions/test_FileError.py', 'tests/test_options.py', 'tests/test_termui.py', 'tests/test_testing.py', 'tests/test_types/test_File.py', 'tests/test_types/test_FloatRange.py', 'tests/test_types/test_FuncParamType.py', 'tests/test_types/test_IntRange.py', 'tests/test_types/test_Path.py', 'tests/test_types/test_convert_type.py', 'tests/test_utils/test_prompt.py', 'tests/test_utils/test_style.py']
+Names exported by the package: Abort, Argument, BOOL, BadArgumentUsage, BadOptionUsage, BadParameter, Choice, ClickException, Command, CommandCollection, Context, DateTime, FLOAT, File, FileError, FloatRange, Group, HelpFormatter, INT, IntRange, MissingParameter, NoSuchCommand, NoSuchOption, Option, ParamType, Parameter, ParameterSource, Path, STRING, Tuple, UNPROCESSED, UUID, UsageError, argument, clear, command, confirm, confirmation_option, custom_version_option, echo, echo_via_pager, edit, format_filename, get_app_dir, get_current_context, get_pager_file, getchar, group, help_option, launch, make_pass_decorator, open_file, option, pass_context, pass_obj, password_option, pause, progressbar, prompt, secho, style, unstyle, version_option, wrap_text
+</public_api>
+
+<harness>
+def rule(rule_id, kind):
+    """RepoForge coverage tag: the contract rule and case kind this test pins (checked statically)."""
+
+    def tag(fn):
+        fn.repoforge_rules = getattr(fn, "repoforge_rules", ()) + ((rule_id, kind),)
+        return fn
+
+    return tag
+
+</harness>
+
+Answer with one JSON object matching the response schema. No prose outside it.

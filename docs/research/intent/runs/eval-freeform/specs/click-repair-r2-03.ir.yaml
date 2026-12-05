@@ -1,0 +1,48 @@
+# Candidate click-repair-r2-03 (freeform); counted = false. Do not edit: regenerate.
+schema_version: repoforge-ir/1
+api:
+- {doc: A regex pattern that the argument value must match., kind: new_parameter, name: pattern, owner: Argument,
+  signature: 'click.Argument(..., pattern=None)', value_type: str}
+command:
+  params:
+  - api_args: {pattern: '^[0-9a-fA-F]{8}$'}
+    decls: []
+    kind: argument
+    name: user_id
+    type: str
+id: combined-validation
+kind: feature
+ops:
+- {id: uid_cli, op: read_source, param: user_id, source: cli}
+- after: [uid_cli]
+  id: uid_res
+  op: resolve_precedence
+  order: [cli]
+  param: user_id
+- after: [uid_res]
+  id: uid_req
+  on_error: uid_err_req
+  op: validate
+  param: user_id
+  predicate: {kind: required}
+- after: [uid_req]
+  id: uid_reg
+  on_error: uid_err_reg
+  op: validate
+  param: user_id
+  predicate: {kind: regex, pattern: '^[0-9a-fA-F]{8}$'}
+- error_class: usage
+  fields: {param.opts: param.opts}
+  id: uid_err_req
+  op: format_error
+  template: 'Missing required argument: {param.opts}'
+- error_class: bad_parameter
+  fields: {param.opts: param.opts}
+  id: uid_err_reg
+  op: format_error
+  template: Argument {param.opts} must be an 8-char hex string.
+summary: Allows applying multiple validation rules to a single command argument sequentially, such as ensuring it
+  is both required and matches a specific regex pattern.
+title: Combine Multiple Argument Validation Rules
+provenance: search
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}

@@ -1,0 +1,78 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "public_api",
+    "required_cases",
+    "style_examples"
+  ],
+  "attempt_id": "a02",
+  "backend": "ollama",
+  "candidate": 2,
+  "chain": [
+    "ollama",
+    "claude-cli"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "d735abdf6a1fd2661eecddd145d35b0067a644d785405260a26faf8100beedaf",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "public_api": "72c0ca39594027abf07df6be772d54a21afa982866a09cd86cee644e30ea6e2c",
+    "required_cases": "573de8b38c8fb2e124d143aa5169942b67bfebc978906ff7937e1c65f9591e8f",
+    "style_examples": "cf7d685cf6fc1fa9b75494fed31cac060302221c4454d62790d17f2af405db25"
+  },
+  "meta": {
+    "chunks": 1085,
+    "context": {
+      "estimated_prompt_tokens": 4309,
+      "num_ctx": 65536,
+      "output_tokens": 1085,
+      "prompt_chars": 12926,
+      "prompt_tokens": 3679,
+      "used_fraction": 0.0727
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 3785975000,
+    "first_token_s": 0.594,
+    "load_duration_ns": 100172400,
+    "max_gap_between_chunks_s": 0.594,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 4061602800
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 3,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 5,
+    "stream": true,
+    "temperature": 0.7,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-3.prompt.txt",
+  "prompt_sha256": "cf97e2928cdd25517bab0ff3b2529a4875beb5819bf4ec23e2e1a0307c3d75b3",
+  "raw_response": "{\"test_source\": \"import click\\nimport pytest\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_meta_factory_creates_and_stores_value():\\n    runner = CliRunner()\\n    factory_called = False\\n    \\n    def my_factory():\\n        nonlocal factory_called\\n        factory_called = True\\n        return {\\\"init\\\": True}\\n\\n    @click.group()\\n    @click.pass_context\\n    def cli(ctx):\\n        ctx.meta[\\\"existing\\\"] = \\\"already_here\\\"\\n\\n    @cli.command()\\n    @click.pass_meta_key(\\\"new_key\\\", meta_factory=my_factory)\\n    def cmd(new_key):\\n        click.echo(f\\\"val:{new_key}\\\")\\n\\n    @cli.command()\\n    @click.pass_meta_key(\\\"new_key\\\", meta_factory=my_factory)\\n    def cmd2(new_key):\\n        click.echo(f\\\"val:{new_key}\\\")\\n\\n    # Test creation and storage in one call\\n    result = runner.invoke(cli, ['cmd'])\\n    assert result.exit_code == 0\\n    assert \\\"val:{'init': True}\\\" in result.output\\n    assert factory_called is True\\n\\n    # Reset for next part of test (manual context simulation via group)\\n    # To test shared state across group and sub, we need a single invocation\\n    \\n    @click.group()\\n    @click.pass_meta_key(\\\"shared\\\", meta_factory=my_factory)\\n    def group_cli(shared):\\n        click.echo(f\\\"group:{shared}\\\")\\n\\n    @group_cli.command()\\n    @click.pass_meta_key(\\\"shared\\\", meta_factory=my_factory)\\n    def sub_cmd(shared):\\n        click.echo(f\\\"sub:{shared}\\\")\\n\\n    factory_called = False\\n    result = runner.invoke(group_cli, ['sub_cmd'])\\n    assert result.exit_code == 0\\n    assert \\\"group:{'init': True}\\\" in result.output\\n    assert \\\"sub:{'init': True}\\\" in result.output\\n    # Rule 1(c): fn is called exactly once\\n    assert factory_called is True\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_meta_factory_with_existing_none_value():\\n    runner = CliRunner()\\n    \\n    factory_called = False\\n    def my_factory():\\n        nonlocal factory_called\\n        factory_called = True\\n        return \\\"new\\\"\\n\\n    @click.group()\\n    @click.pass_context\\n    def cli(ctx):\\n        ctx.meta[\\\"key\\\"] = None\\n\\n    @cli.command()\\n    @click.pass_meta_key(\\\"key\\\", meta_factory=my_factory)\\n    def cmd(key):\\n        click.echo(f\\\"val:{key}\\\")\\n\\n    result = runner.invoke(cli, ['cmd'])\\n    assert result.exit_code == 0\\n    assert \\\"val:None\\\" in result.output\\n    # Rule 1(b): fn is not called if key is already in meta, even if None\\n    assert factory_called is False\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_meta_factory_preserves_identity_after_invocation():\\n    runner = CliRunner()\\n    \\n    # We use a custom command to inspect the context after execution\\n    # Since we can't easily get the context object back from the runner, \\n    # we'll have the command itself report what the meta contains.\\n    \\n    @click.group()\\n    def cli():\\n        pass\\n\\n    @cli.command()\\n    @click.pass_meta_key(\\\"item\\\", meta_factory=list)\\n    def cmd(item):\\n        item.append(1)\\n        # We can't easily check 'is' identity here without side effects\\n        # but we can check if the value in meta is the same object\\n        pass\\n\\n    # To verify Rule 1(a) \"\n\n    }",
+  "role": "tests",
+  "run_id": "20261125T052259Z-generate-2ab076",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 4.375,
+  "seed": 3,
+  "started_at": "2026-11-25T05:27:10.732628+00:00",
+  "status": "ok",
+  "temperature": 0.7,
+  "timeout_s": 600.0,
+  "tokens_in": 3679,
+  "tokens_out": 1085,
+  "try": 1
+}

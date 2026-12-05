@@ -1,0 +1,54 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.0.2, pluggy-1.6.0
+rootdir: /opt/click-tests
+configfile: pyproject.toml
+collected 10 items
+
+. ..F.......                                                             [100%]
+
+=================================== FAILURES ===================================
+______________ test_pass_meta_key_handles_none_as_existing_value _______________
+
+    @rule("R1", "boundary")
+    def test_pass_meta_key_handles_none_as_existing_value():
+        runner = CliRunner()
+    
+        factory_called = False
+        def my_factory():
+            nonlocal factory_called
+            factory_called = True
+            return "not_none"
+    
+        @click.group()
+        @click.pass_context
+        def cli(ctx):
+            ctx.meta["my_key"] = None
+    
+        @cli.command()
+        @click.decorators.pass_meta_key("my_key", meta_factory=my_factory)
+        def cmd(val):
+            click.echo(f"{val}")
+    
+        result = runner.invoke(cli, ["cmd"])
+        assert result.exit_code == 0
+>       assert result.output.strip() == "None"
+E       AssertionError: assert 'not_none' == 'None'
+E         
+E         - None
+E         + not_none
+
+/tests/test_feature.py:89: AssertionError
+==================================== PASSES ====================================
+----------- generated xml file: /tmp/verify.dc98WR/feature-junit.xml -----------
+=========================== short test summary info ============================
+PASSED ::test_pass_meta_key_reuses_existing_value
+PASSED ::test_pass_meta_key_shares_value_between_group_and_command
+PASSED ::test_pass_meta_key_factory_exception_propagates
+PASSED ::test_pass_meta_key_does_not_store_on_factory_failure
+PASSED ::test_pass_meta_key_default_none_raises_keyerror
+PASSED ::test_pass_meta_key_default_none_passes_existing
+PASSED ::test_pass_meta_key_existing_behavior_no_factory
+PASSED ::test_pass_meta_key_signature_is_correct
+PASSED ::test_pass_meta_key_keyword_only_factory
+FAILED ::test_pass_meta_key_handles_none_as_existing_value - AssertionError: ...
+========================= 1 failed, 9 passed in 0.11s ==========================

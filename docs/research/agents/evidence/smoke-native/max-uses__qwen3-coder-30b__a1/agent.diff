@@ -1,0 +1,50 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..8aad798 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2991,6 +2991,8 @@ class Option(Parameter):
+         is_flag: bool | None = None,
+         flag_value: t.Any = UNSET,
+         multiple: bool = False,
++        max_uses: int | None = None,
++        min_uses: int | None = None,
+         count: bool = False,
+         allow_from_autoenv: bool = True,
+         type: types.ParamType[t.Any] | t.Any | None = None,
+@@ -3210,6 +3212,8 @@ class Option(Parameter):
+         """
+         info_dict = super().to_info_dict()
+         info_dict.update(
++            max_uses=self.max_uses,
++            min_uses=self.min_uses,
+             default=self._hide_unset(self._resolve_lazy_default(self.default)),
+             prompt=self.prompt,
+             is_flag=self.is_flag,
+@@ -3693,6 +3697,27 @@ class Option(Parameter):
+ 
+         # in the normal case, rely on Parameter.process_value
+         return super().process_value(ctx, value)
++        # Validate max_uses and min_uses for multiple options
++        if self.multiple and (self.max_uses is not None or self.min_uses is not None):
++            # For multiple values, we need to check the count
++            if isinstance(value, tuple) or isinstance(value, list):
++                count = len(value)
++            else:
++                count = 1 if value is not UNSET else 0
++            
++            # Check max_uses
++            if self.max_uses is not None and count > self.max_uses:
++                from click.exceptions import UsageError
++                raise UsageError(
++                    f"Option {self.opts[0]} was used {count} times; at most {self.max_uses} are allowed."
++                )
++            
++            # Check min_uses
++            if self.min_uses is not None and count < self.min_uses:
++                from click.exceptions import BadParameter
++                raise BadParameter(
++                    f"got {count} values, but at least {self.min_uses} are required."
++                )
+ 
+ 
+ class Argument(Parameter):

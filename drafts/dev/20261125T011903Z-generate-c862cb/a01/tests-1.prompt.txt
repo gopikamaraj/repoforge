@@ -1,0 +1,87 @@
+[system]
+You write black-box pytest tests for a feature contract in a Python repository. You see only the contract,
+not any implementation. Write ONE complete test module.
+
+Requirements:
+- Import only pytest, the standard library and the package under test, and use only its PUBLIC API.
+- Start the module with the harness given in <harness> exactly as written, then decorate EVERY test with
+  @rule("<rule id>", "<case kind>") (one or more), using the rule ids and kinds from <required_cases>.
+  Every required (rule, kind) pair must be covered by at least one test. Guard tests use @rule("*", "guard")
+  and check existing behaviour that must NOT change; they must pass before and after the change.
+- Each test asserts exact values or exact messages from the contract. No test may pass when the feature is
+  missing, except guard tests.
+- Prefer many small tests (10-25) with descriptive names. Plain functions only, no classes.
+- Deterministic: no network, no sleeping, no randomness, no files outside tmp_path.
+- If a CLI is involved, use the package's own test runner.
+- Only assert what the contract states. If the contract does not fix a detail, do not test it.
+
+Notes for this repository:
+- Drive commands with click.testing.CliRunner().invoke(cli, [args]).
+- A command's return value is NOT printed; a command must call click.echo(...) to produce output.
+- With CliRunner, a click.ClickException (or subclass) sets exit_code 1 (UsageError/BadParameter: 2) and its message appears in result.output; any other exception is caught and stored in result.exception with exit_code 1, and its message is NOT in result.output.
+- Prefer calling public functions and methods directly where the contract allows it.
+
+[user]
+<contract>
+{
+ "title": "Add a stateful execution guard decorator",
+ "task_type": "feature",
+ "instruction": "# Add a stateful execution guard decorator\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the feature below in click's source code (`/app/src/click`).\n\n## Goal\n\nAdd a decorator that checks a predicate function before executing a command, allowing for state-dependent command execution.\n\n## Public API\n\nclick.ensure_state(predicate: Callable[[], bool], error_message: str) -> Callable[[FC], FC]\n\n## Rules\n\n- **R1.** If `click.ensure_state(predicate, error_message)` is applied to a command, and `predicate()` returns `False` when the command is invoked, the command must not execute, and a `click.ClickException` must be raised with the exact message provided in `error_message`.\n- **R2.** If `click.ensure_state(predicate, error_message)` is applied to a command, and `predicate()` returns `True` when the command is invoked, the command must execute normally, and the return value of the command must be returned by the decorated function.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "state",
+   "text": "If `click.ensure_state(predicate, error_message)` is applied to a command, and `predicate()` returns `False` when the command is invoked, the command must not execute, and a `click.ClickException` must be raised with the exact message provided in `error_message`."
+  },
+  {
+   "id": "R2",
+   "kind": "state",
+   "text": "If `click.ensure_state(predicate, error_message)` is applied to a command, and `predicate()` returns `True` when the command is invoked, the command must execute normally, and the return value of the command must be returned by the decorated function."
+  }
+ ],
+ "api_sketch": "click.ensure_state(predicate: Callable[[], bool], error_message: str) -> Callable[[FC], FC]"
+}
+</contract>
+
+<required_cases>
+[
+ {
+  "rule": "R1",
+  "kind": "normal"
+ },
+ {
+  "rule": "R1",
+  "kind": "boundary"
+ },
+ {
+  "rule": "R2",
+  "kind": "normal"
+ },
+ {
+  "rule": "R2",
+  "kind": "boundary"
+ },
+ {
+  "rule": "R1",
+  "kind": "interaction"
+ },
+ {
+  "rule": "R2",
+  "kind": "interaction"
+ }
+]
+</required_cases>
+
+<harness>
+def rule(rule_id, kind):
+    """RepoForge coverage tag: the contract rule and case kind this test pins (checked statically)."""
+
+    def tag(fn):
+        fn.repoforge_rules = getattr(fn, "repoforge_rules", ()) + ((rule_id, kind),)
+        return fn
+
+    return tag
+
+</harness>
+
+Answer with one JSON object matching the response schema. No prose outside it.

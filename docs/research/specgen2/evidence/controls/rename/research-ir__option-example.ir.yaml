@@ -1,0 +1,224 @@
+schema_version: repoforge-ir/1
+id: option-example-rename
+kind: feature
+title: Options can show an zq0_e value in their help
+summary: Option gains zq0_e=. When it is set, the option's help record (get_help_record)
+  ends its bracketed extra list with 'e.g. <zq0_e>', after the env var and default
+  items.
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+provenance: human-authored
+api:
+- kind: new_parameter
+  owner: Option
+  name: zq0_e
+  value_type: str
+  signature: click.Option(..., zq0_e=None)
+  doc: An zq0_e value shown at the end of the option's help, as 'e.g. <zq0_e>'.
+command:
+  name: cli
+  params:
+  - name: zq1_t
+    decls:
+    - -t
+    - --zq1_t
+    type: int
+    default: 30
+    attrs:
+      help: Seconds to wait.
+      show_default: true
+    api_args:
+      zq0_e: '90'
+  - name: zq4_u
+    decls:
+    - --zq4_u
+    api_args:
+      zq0_e: alice
+  - name: zq3_m
+    decls:
+    - --zq3_m
+    type: Choice
+    type_args:
+      choices:
+      - fast
+      - slow
+    envvar: APP_MODE
+    attrs:
+      help: Mode.
+      show_envvar: true
+    api_args:
+      zq0_e: fast
+  - name: zq2_p
+    decls:
+    - --zq2_p
+    attrs:
+      help: No zq0_e.
+ops:
+- id: timeout_cli
+  op: read_source
+  param: zq1_t
+  source: cli
+- id: timeout_con
+  op: read_source
+  param: zq1_t
+  source: config
+- id: timeout_def
+  op: read_source
+  param: zq1_t
+  source: default
+- id: timeout_src
+  op: resolve_precedence
+  param: zq1_t
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - timeout_cli
+  - timeout_con
+  - timeout_def
+- id: user_cli
+  op: read_source
+  param: zq4_u
+  source: cli
+- id: user_con
+  op: read_source
+  param: zq4_u
+  source: config
+- id: user_def
+  op: read_source
+  param: zq4_u
+  source: default
+- id: user_src
+  op: resolve_precedence
+  param: zq4_u
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - user_cli
+  - user_con
+  - user_def
+- id: mode_cli
+  op: read_source
+  param: zq3_m
+  source: cli
+- id: mode_env
+  op: read_source
+  param: zq3_m
+  source: env
+- id: mode_con
+  op: read_source
+  param: zq3_m
+  source: config
+- id: mode_def
+  op: read_source
+  param: zq3_m
+  source: default
+- id: mode_src
+  op: resolve_precedence
+  param: zq3_m
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - mode_cli
+  - mode_env
+  - mode_con
+  - mode_def
+- id: plain_cli
+  op: read_source
+  param: zq2_p
+  source: cli
+- id: plain_con
+  op: read_source
+  param: zq2_p
+  source: config
+- id: plain_def
+  op: read_source
+  param: zq2_p
+  source: default
+- id: plain_src
+  op: resolve_precedence
+  param: zq2_p
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - plain_cli
+  - plain_con
+  - plain_def
+- id: help_names
+  op: help_fragment
+  slot: names
+  params:
+  - zq1_t
+  - zq4_u
+  - zq3_m
+  - zq2_p
+- id: help_text
+  op: help_fragment
+  slot: help
+  params:
+  - zq1_t
+  - zq4_u
+  - zq3_m
+  - zq2_p
+- id: help_envvar
+  op: help_fragment
+  slot: extra
+  key: envvar
+  template: 'env var: {value}'
+  params:
+  - zq1_t
+  - zq4_u
+  - zq3_m
+  - zq2_p
+- id: help_default
+  op: help_fragment
+  slot: extra
+  key: default
+  template: 'default: {value}'
+  params:
+  - zq1_t
+  - zq4_u
+  - zq3_m
+  - zq2_p
+- id: help_example
+  op: help_fragment
+  slot: extra
+  key: attr
+  attr: zq0_e
+  template: e.g. {value}
+  params:
+  - zq1_t
+  - zq4_u
+  - zq3_m
+  - zq2_p
+- id: mode_choice
+  op: validate
+  param: zq3_m
+  after:
+  - mode_src
+  predicate:
+    kind: one_of
+    values:
+    - fast
+    - slow
+  on_error: bad_mode
+- id: bad_mode
+  op: format_error
+  error_class: bad_parameter
+  template: '{value} is not one of {choices}.'
+  fields:
+    value: raw.repr
+    choices: choices.repr
+unexpressed:
+- rule: The zq0_e is not validated against the option's type
+  why: Not part of the feature; nothing checks it.

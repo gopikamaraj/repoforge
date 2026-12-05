@@ -1,0 +1,28 @@
+{
+  "task_id": "runner-input-parsing-change",
+  "title": "Change CliRunner.invoke to parse input strings as bytes if they contain non-UTF-8 sequences",
+  "description": "Currently, `CliRunner.invoke` handles the `input` parameter by attempting to encode strings using the runner's charset. If a user provides a string that contains characters incompatible with the `Cliр",
+  "goal": "Modify the parsing logic in `CliRunner.invoke` so that if the `input` argument is a `str` but contains characters that cannot be encoded using the `CliRunner`'s `charset`, it no longer raises a `UnicodeEncodeError` immediately. Instead, it should attempt to treat the input as a raw byte sequence if possible, or more specifically, change the behavior such that if `input` is provided as a `bytes` object, it is used directly without any charset-based decoding/encoding attempts, ensuring that binary data passed to `invoke` is preserved exactly as-is.",
+  "api_sketch": "The change affects `click.testing.CliRunner.invoke(..., input=...)`.",
+  "rules": [
+    {
+      "id": "R1",
+      "kind": "parsing",
+      "text": "When `CliRunner.invoke` is called with `input` as a `bytes` object, the bytes must be passed to the command's stdin exactly as provided, regardless of the `CliRunner`'s `charset` setting. If the command reads the input and it contains non-UTF-8 sequences, the `Result.output()` should reflect the decoded version based on the `charset`, but the raw bytes must have reached the command unchanged."
+    }
+  ],
+  "new_public_names": [],
+  "touch_points": [
+    "src/click/testing.py::CliRunner.invoke"
+  ],
+  "guard_note": "Passing a `str` to `input` must continue to use the `CliRunner`'s `charset` for encoding.",
+  "difficulty": "medium",
+  "expert_time_estimate_min": 45,
+  "junior_time_estimate_min": 120,
+  "keywords": [
+    "testing",
+    "parsing",
+    "bytes",
+    "encoding"
+  ]
+}

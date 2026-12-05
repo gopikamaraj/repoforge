@@ -1,0 +1,100 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..11c8ace 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -65,6 +65,7 @@ from .types import ParamType as ParamType
+ from .types import Path as Path
+ from .types import STRING as STRING
+ from .types import Tuple as Tuple
++from .types import KeyValue as KeyValue
+ from .types import UNPROCESSED as UNPROCESSED
+ from .types import UUID as UUID
+ from .utils import echo as echo
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..bde9dd1 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1306,6 +1306,83 @@ class Tuple(CompositeParamType[tuple[t.Any, ...]]):
+         return tuple(
+             ty(x, param, ctx) for ty, x in zip(self.types, value, strict=False)
+         )
++class KeyValue(ParamType[tuple[str, str]]):
++    """A parameter type that converts NAME=VALUE text into a (name, value) tuple.
++
++    The name must match the pattern [A-Za-z_][A-Za-z0-9_]* and the value can be
++    any text. When used with an environment variable, multiple pairs are separated
++    by commas.
++
++    .. versionadded:: 8.5.2
++    """
++
++    name = "key_value"
++    envvar_list_splitter = ","
++
++    def convert(
++        self, value: t.Any, param: Parameter | None, ctx: Context | None
++    ) -> tuple[str, str]:
++        """Convert the value to a (name, value) tuple."""
++        # Handle string input
++        if isinstance(value, str):
++            value = value.strip()
++            
++            # Check for empty value
++            if not value:
++                self.fail(
++                    _("{value!r} is not a valid NAME=VALUE pair.").format(value=value),
++                    param=param,
++                    ctx=ctx,
++                )
++            
++            # Split at first = sign
++            if "=" not in value:
++                self.fail(
++                    _("{value!r} is not a valid NAME=VALUE pair.").format(value=value),
++                    param=param,
++                    ctx=ctx,
++                )
++            
++            name, eq, val = value.partition("=")
++            
++            # Validate name pattern
++            if not name:
++                self.fail(
++                    _("{value!r} is not a valid NAME=VALUE pair.").format(value=value),
++                    param=param,
++                    ctx=ctx,
++                )
++            
++            # Check if name matches [A-Za-z_][A-Za-z0-9_]*
++            if not (name[0].isalpha() or name[0] == "_"):
++                self.fail(
++                    _("{value!r} is not a valid NAME=VALUE pair.").format(value=value),
++                    param=param,
++                    ctx=ctx,
++                )
++            
++            if not all(c.isalnum() or c == "_" for c in name):
++                self.fail(
++                    _("{value!r} is not a valid NAME=VALUE pair.").format(value=value),
++                    param=param,
++                    ctx=ctx,
++                )
++            
++            return (name, val)
++        
++        # Handle tuple input (already converted)
++        if isinstance(value, tuple) and len(value) == 2:
++            return t.cast(tuple[str, str], value)
++        
++        # For other types, try to convert to string first
++        str_value = str(value)
++        return self.convert(str_value, param, ctx)
++
++    def split_envvar_value(self, rv: str) -> cabc.Sequence[str]:
++        """Split environment variable value by commas and clean up whitespace."""
++        items = super().split_envvar_value(rv)
++        # Remove surrounding whitespace from each item and drop empty items
++        return [item.strip() for item in items if item.strip()]
+ 
+ 
+ def _guess_type(

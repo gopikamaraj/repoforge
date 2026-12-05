@@ -1,0 +1,57 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..21a98f4 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2999,6 +2999,8 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        max_uses: int | None = None,
++        min_uses: int | None = None,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3009,6 +3011,8 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        self.min_uses: int | None = min_uses
++        self.max_uses: int | None = max_uses
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+@@ -3056,6 +3060,11 @@ class Option(Parameter):
+ 
+         # Phase 5: validate. Raises on illegal kwarg combinations.
+         self._validate(prompt, deprecated)
++        if isinstance(self.max_uses, int) and self.max_uses < 1.0:
++            raise ValueError('max_uses must be at least 1, got {attr_max_uses}.'.format(attr_max_uses=self.max_uses))
++
++        if self.min_uses is not None and self.max_uses is not None and self.min_uses > self.max_uses:
++            raise ValueError('min_uses ({attr_min_uses}) cannot be greater than max_uses ({attr_max_uses}).'.format(attr_max_uses=self.max_uses, attr_min_uses=self.min_uses))
+ 
+     @property
+     def is_bool_flag(self) -> bool:
+@@ -3217,6 +3226,10 @@ class Option(Parameter):
+             count=self.count,
+             hidden=self.hidden,
+         )
++        if self.max_uses is not None:
++            info_dict['max_uses'] = self.max_uses
++        if self.min_uses is not None:
++            info_dict['min_uses'] = self.min_uses
+         return info_dict
+ 
+     def get_default(
+@@ -3681,6 +3694,11 @@ class Option(Parameter):
+         return value, source
+ 
+     def process_value(self, ctx: Context, value: t.Any) -> t.Any:
++        if self.max_uses is not None and value is not UNSET and ctx.get_parameter_source(self.name) in (ParameterSource.COMMANDLINE, ParameterSource.ENVIRONMENT,):
++            count = len(value)
++
++            if count > self.max_uses:
++                raise UsageError(_('Option {option} was used {count} times; at most {limit} are allowed.').format(option=" / ".join(f"'{o}'" for o in self.opts), count=count, limit=self.max_uses), ctx=ctx)
+         # process_value has to be overridden on Options in order to capture
+         # `value == UNSET` cases before `type_cast_value()` gets called.
+         if self.is_flag and not self.required and self.is_bool_flag and value is UNSET:

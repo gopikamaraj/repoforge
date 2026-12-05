@@ -1,0 +1,126 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.0.2, pluggy-1.6.0
+rootdir: /opt/click-tests
+configfile: pyproject.toml
+collected 10 items
+
+. FFFFF.....                                                             [100%]
+
+=================================== FAILURES ===================================
+___________________ test_pass_meta_key_reuses_existing_value ___________________
+
+    @rule("R1", "normal")
+    def test_pass_meta_key_reuses_existing_value():
+        runner = CliRunner()
+    
+        factory_called = False
+        def my_factory():
+            nonlocal factory_called
+            factory_called = True
+            return "new"
+    
+        @click.group()
+        @click.pass_context
+        def cli(ctx):
+            ctx.meta["my_key"] = "existing"
+    
+        @cli.command()
+>       @click.decorators.pass_meta_key("my_key", meta_factory=my_factory)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: pass_meta_key() got an unexpected keyword argument 'meta_factory'
+
+/tests/test_feature.py:32: TypeError
+__________ test_pass_meta_key_shares_value_between_group_and_command ___________
+
+    @rule("R1", "normal")
+    def test_pass_meta_key_shares_value_between_group_and_command():
+        runner = CliRunner()
+    
+        factory_calls = 0
+        def my_factory():
+            nonlocal factory_calls
+            factory_calls += 1
+            return []
+    
+        @click.group()
+>       @click.decorators.pass_meta_key("shared", meta_factory=my_factory)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: pass_meta_key() got an unexpected keyword argument 'meta_factory'
+
+/tests/test_feature.py:52: TypeError
+______________ test_pass_meta_key_handles_none_as_existing_value _______________
+
+    @rule("R1", "boundary")
+    def test_pass_meta_key_handles_none_as_existing_value():
+        runner = CliRunner()
+    
+        factory_called = False
+        def my_factory():
+            nonlocal factory_called
+            factory_called = True
+            return "not_none"
+    
+        @click.group()
+        @click.pass_context
+        def cli(ctx):
+            ctx.meta["my_key"] = None
+    
+        @cli.command()
+>       @click.decorators.pass_meta_key("my_key", meta_factory=my_factory)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: pass_meta_key() got an unexpected keyword argument 'meta_factory'
+
+/tests/test_feature.py:83: TypeError
+_______________ test_pass_meta_key_factory_exception_propagates ________________
+
+    @rule("R1", "normal")
+    def test_pass_meta_key_factory_exception_propagates():
+        runner = CliRunner()
+    
+        def failing_factory():
+            raise ValueError("factory failed")
+    
+        @click.group()
+        def cli():
+            pass
+    
+        @cli.command()
+>       @click.decorators.pass_meta_key("my_key", meta_factory=failing_factory)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: pass_meta_key() got an unexpected keyword argument 'meta_factory'
+
+/tests/test_feature.py:104: TypeError
+_____________ test_pass_meta_key_does_not_store_on_factory_failure _____________
+
+    @rule("R1", "normal")
+    def test_pass_meta_key_does_not_store_on_factory_failure():
+        runner = CliRunner()
+    
+        def failing_factory():
+            raise ValueError("factory failed")
+    
+        @click.group()
+        @click.pass_context
+        def cli(ctx):
+            pass
+    
+        @cli.command()
+>       @click.decorators.pass_meta_key("my_key", meta_factory=failing_factory)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: pass_meta_key() got an unexpected keyword argument 'meta_factory'
+
+/tests/test_feature.py:127: TypeError
+==================================== PASSES ====================================
+----------- generated xml file: /tmp/verify.4FJbi3/feature-junit.xml -----------
+=========================== short test summary info ============================
+PASSED ::test_pass_meta_key_default_none_raises_keyerror
+PASSED ::test_pass_meta_key_default_none_passes_existing
+PASSED ::test_pass_meta_key_existing_behavior_no_factory
+PASSED ::test_pass_meta_key_signature_is_correct
+PASSED ::test_pass_meta_key_keyword_only_factory
+FAILED ::test_pass_meta_key_reuses_existing_value - TypeError: pass_meta_key(...
+FAILED ::test_pass_meta_key_shares_value_between_group_and_command - TypeErro...
+FAILED ::test_pass_meta_key_handles_none_as_existing_value - TypeError: pass_...
+FAILED ::test_pass_meta_key_factory_exception_propagates - TypeError: pass_me...
+FAILED ::test_pass_meta_key_does_not_store_on_factory_failure - TypeError: pa...
+========================= 5 failed, 5 passed in 0.38s ==========================

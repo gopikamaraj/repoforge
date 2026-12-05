@@ -1,0 +1,1083 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..f6b0db3 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1037,17 +1037,50 @@ class Command:
+         self,
+         name: str | None,
+         context_settings: cabc.MutableMapping[str, t.Any] | None = None,
+-        callback: t.Callable[..., t.Any] | None = None,
+-        params: list[Parameter] | None = None,
+-        help: str | None = None,
+-        epilog: str | None = None,
+-        short_help: str | None = None,
+-        options_metavar: str | None = "[OPTIONS]",
+-        add_help_option: bool = True,
+-        no_args_is_help: bool = False,
+-        hidden: bool = False,
++    all_or_none: list[list[str]] | None
++    all_or_none: list[list[str]] | None
++
++    all_or_none: list[list[str]] | None
++    all_or_none: list[list[str]] | None
++
++
++    all_or_none: list[list[str]] | None
++
++
++    all_or_none: list[list[str]] | None
++
++    all_or_none: list[list[str]] | None
++    all_or_none: list[list[str]] | None
++
++
++    all_or_none: list[list[str]] | None
++
+         deprecated: bool | str = False,
++    all_or_none: list[list[str]] | None
++
++    all_or_none: list[list[str]] | None
++    all_or_none: list[list[str]] | None
++
++
++    all_or_none: list[list[str]] | None
++        self.all_or_none = attrs.pop("all_or_none", None)
++
++
++        self.all_or_none = attrs.pop("all_or_none", None)
++
+     ) -> None:
++        self.all_or_none = attrs.pop("all_or_none", None)
++
++    all_or_none: list[list[str]] | None
++        self.all_or_none = attrs.pop("all_or_none", None)
++
++
++        self.all_or_none = attrs.pop("all_or_none", None)
++
++    all_or_none: list[list[str]] | None
++        self.all_or_none = attrs.pop("all_or_none", None)
++
++
+         #: the name the command thinks it has.  Upon registering a command
+         #: on a :class:`Group` the group will default the command name
+         #: with this information.  You should instead use the
+@@ -1063,18 +1096,23 @@ class Command:
+         #: the callback to execute when the command fires.  This might be
+         #: `None` in which case nothing happens.
+         self.callback = callback
++        self.all_or_none = attrs.pop("all_or_none", None)
++
+         #: the list of parameters for this command in the order they
++        self.all_or_none = attrs.pop("all_or_none", None)
++
+         #: should show up in the help page and execute.  Eager parameters
++        self.all_or_none = attrs.pop("all_or_none", None)
++
+         #: will automatically be handled before non eager ones.
+-        self.params = params or []
+-        self.help = help
+-        self.epilog = epilog
+-        self.options_metavar = options_metavar
+-        self.short_help = short_help
+-        self.add_help_option = add_help_option
+-        self._help_option = None
++        self.all_or_none = attrs.pop("all_or_none", None)
++
+         self.no_args_is_help = no_args_is_help
++        self.all_or_none = attrs.pop("all_or_none", None)
++
+         self.hidden = hidden
++        self.all_or_none = attrs.pop("all_or_none", None)
++
+         self.deprecated = deprecated
+ 
+     def to_info_dict(self, ctx: Context) -> dict[str, t.Any]:
+@@ -1391,41 +1429,40 @@ class Command:
+                     "Got unexpected extra arguments ({args})",
+                     len(args),
+                 ).format(args=" ".join(map(str, args)))
+-            )
+-
+-        ctx.args = args
+-        ctx._opt_prefixes.update(parser._opt_prefixes)
+-        return args
++        # Validate all-or-none groups
++        if self.all_or_none is not None:
++            self._validate_all_or_none(ctx)
+ 
+-    def invoke(self, ctx: Context) -> t.Any:
+-        """Given a context, this invokes the attached callback (if it exists)
+-        in the right way.
+-        """
+-        if self.deprecated:
+-            message = _(
+-                "DeprecationWarning: The command {name!r} is deprecated.{extra_message}"
+-            ).format(
+-                name=self.name,
+-                extra_message=_format_deprecated_suffix(self.deprecated),
+             )
+-            echo(style(message, fg="red"), err=True)
++        # Validate all-or-none groups
++        if self.all_or_none is not None:
++            self._validate_all_or_none(ctx)
+ 
+-        if self.callback is not None:
+-            return ctx.invoke(self.callback, **ctx.params)
++        # Validate all-or-none groups
++        # Validate all-or-none groups
++        if self.all_or_none is not None:
++            self._validate_all_or_none(ctx)
+ 
+-    def shell_complete(self, ctx: Context, incomplete: str) -> list[CompletionItem]:
+-        """Return a list of completions for the incomplete value. Looks
+-        at the names of options and chained multi-commands.
++        if self.all_or_none is not None:
++        # Validate all-or-none groups
++        if self.all_or_none is not None:
++            self._validate_all_or_none(ctx)
+ 
+-        Any command could be part of a chained multi-command, so sibling
+-        commands are valid at any point during command completion.
++            self._validate_all_or_none(ctx)
++        # Validate all-or-none groups
++        if self.all_or_none is not None:
++            self._validate_all_or_none(ctx)
+ 
+-        :param ctx: Invocation context for this command.
+-        :param incomplete: Value being completed. May be empty.
+ 
+-        .. versionadded:: 8.0
+-        """
++        # Validate all-or-none groups
++        if self.all_or_none is not None:
++            self._validate_all_or_none(ctx)
++
+         from click.shell_completion import CompletionItem
++        # Validate all-or-none groups
++        if self.all_or_none is not None:
++            self._validate_all_or_none(ctx)
++
+ 
+         results: list[CompletionItem] = []
+ 
+@@ -1646,16 +1683,456 @@ class Command:
+         from .shell_completion import shell_complete
+ 
+         rv = shell_complete(self, ctx_args, prog_name, complete_var, instruction)
++    def _validate_all_or_none(self, ctx):
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    "Option {missing} is required when option {given} is used.".format(
++                        missing=earliest_missing,
++                        given=earliest_provided
++                    )
++                )
++
+         sys.exit(rv)
++    def _validate_all_or_none(self, ctx):
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    "Option {missing} is required when option {given} is used.".format(
++                        missing=earliest_missing,
++                        given=earliest_provided
++                    )
++                )
++
++
++    def _validate_all_or_none(self, ctx):
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    "Option {missing} is required when option {given} is used.".format(
++                        missing=earliest_missing,
++                        given=earliest_provided
++                    )
++                )
+ 
+     def __call__(self, *args: t.Any, **kwargs: t.Any) -> t.Any:
++    def _validate_all_or_none(self, ctx):
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    "Option {missing} is required when option {given} is used.".format(
++                        missing=earliest_missing,
++                        given=earliest_provided
++                    )
++                )
++
+         """Alias for :meth:`main`."""
++    def _validate_all_or_none(self, ctx):
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    "Option {missing} is required when option {given} is used.".format(
++                        missing=earliest_missing,
++                        given=earliest_provided
++                    )
++                )
++
+         return self.main(*args, **kwargs)
++    def _validate_all_or_none(self, ctx):
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
+ 
++        # Create mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    "Option {missing} is required when option {given} is used.".format(
++                        missing=earliest_missing,
++                        given=earliest_provided
++                    )
++                )
++
++
++    def _validate_all_or_none(self, ctx):
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    "Option {missing} is required when option {given} is used.".format(
++                        missing=earliest_missing,
++                        given=earliest_provided
++                    )
++                )
++
++
++    def _validate_all_or_none(self, ctx):
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    "Option {missing} is required when option {given} is used.".format(
++                        missing=earliest_missing,
++                        given=earliest_provided
++                    )
++                )
+ 
+ class _FakeSubclassCheck(type):
++    def _validate_all_or_none(self, ctx):
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    "Option {missing} is required when option {given} is used.".format(
++                        missing=earliest_missing,
++                        given=earliest_provided
++                    )
++                )
++
+     def __subclasscheck__(cls, subclass: type) -> bool:
++    def _validate_all_or_none(self, ctx):
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    "Option {missing} is required when option {given} is used.".format(
++                        missing=earliest_missing,
++                        given=earliest_provided
++                    )
++                )
++
+         return issubclass(subclass, cls.__bases__[0])
++    def _validate_all_or_none(self, ctx):
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    "Option {missing} is required when option {given} is used.".format(
++                        missing=earliest_missing,
++                        given=earliest_provided
++                    )
++                )
++
+ 
+     def __instancecheck__(cls, instance: t.Any) -> bool:
+         return isinstance(instance, cls.__bases__[0])
+@@ -2107,11 +2584,462 @@ class Group(Command):
+         # place.
+         if cmd is None and not ctx.resilient_parsing:
+             if _split_opt(cmd_name)[0]:
++    def _validate_all_or_none(self, ctx: Context) -> None:
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create a mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++                else:
++    def _validate_all_or_none(self, ctx):
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create a mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    "Option {missing} is required when option {given} is used.".format(
++                        missing=earliest_missing,
++                        given=earliest_provided
++                    )
++                )
++
++                    missing_params.append(param_name)
++    def _validate_all_or_none(self, ctx):
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create a mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    "Option {missing} is required when option {given} is used.".format(
++                        missing=earliest_missing,
++                        given=earliest_provided
++                    )
++                )
++
++
++    def _validate_all_or_none(self, ctx):
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create a mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    "Option {missing} is required when option {given} is used.".format(
++                        missing=earliest_missing,
++                        given=earliest_provided
++                    )
++                )
++
++            # If some but not all parameters in the group are provided, raise error
++    def _validate_all_or_none(self, ctx):
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create a mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    "Option {missing} is required when option {given} is used.".format(
++                        missing=earliest_missing,
++                        given=earliest_provided
++                    )
++                )
++
++            if provided_params and missing_params:
++    def _validate_all_or_none(self, ctx):
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create a mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    "Option {missing} is required when option {given} is used.".format(
++                        missing=earliest_missing,
++                        given=earliest_provided
++                    )
++                )
++
++                # Find the earliest-declared option that was provided
++    def _validate_all_or_none(self, ctx):
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create a mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    "Option {missing} is required when option {given} is used.".format(
++                        missing=earliest_missing,
++                        given=earliest_provided
++                    )
++                )
++
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    f"Option {earliest_missing} is required when option {earliest_provided} is used."
++                )
++
+                 self.parse_args(ctx, args)
++    def _validate_all_or_none(self, ctx: Context) -> None:
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create a mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    f"Option {earliest_missing} is required when option {earliest_provided} is used."
++                )
++
+             raise NoSuchCommand(cmd_name, possibilities=self.commands, ctx=ctx)
++    def _validate_all_or_none(self, ctx: Context) -> None:
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create a mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    f"Option {earliest_missing} is required when option {earliest_provided} is used."
++                )
++
+         return cmd_name if cmd else None, cmd, args[1:]
++    def _validate_all_or_none(self, ctx: Context) -> None:
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create a mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    f"Option {earliest_missing} is required when option {earliest_provided} is used."
++                )
++
++
++    def _validate_all_or_none(self, ctx: Context) -> None:
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create a mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    f"Option {earliest_missing} is required when option {earliest_provided} is used."
++                )
+ 
+     def shell_complete(self, ctx: Context, incomplete: str) -> list[CompletionItem]:
++    def _validate_all_or_none(self, ctx: Context) -> None:
++        """Validate that all-or-none option groups are used correctly."""
++        if not self.all_or_none:
++            return
++
++        # Create a mapping from parameter names to their Option objects
++        param_name_to_option = {}
++        for param in self.params:
++            if isinstance(param, Option):
++                for opt in param.opts:
++                    param_name_to_option[opt] = param
++
++        # Check each group
++        for group in self.all_or_none:
++            # Get the parameters that are explicitly provided (not from defaults)
++            provided_params = []
++            missing_params = []
++            
++            for param_name in group:
++                # Check if this parameter was explicitly provided
++                source = ctx.get_parameter_source(param_name)
++                if source is not None and source != ParameterSource.DEFAULT_MAP:
++                    provided_params.append(param_name)
++                else:
++                    missing_params.append(param_name)
++
++            # If some but not all parameters in the group are provided, raise error
++            if provided_params and missing_params:
++                # Find the earliest-declared option that was provided
++                earliest_provided = min(provided_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                # Find the earliest-declared option that was missing
++                earliest_missing = min(missing_params, key=lambda x: self.params.index(param_name_to_option[x]))
++                
++                raise UsageError(
++                    f"Option {earliest_missing} is required when option {earliest_provided} is used."
++                )
++
+         """Return a list of completions for the incomplete value. Looks
+         at the names of options, subcommands, and chained
+         multi-commands.

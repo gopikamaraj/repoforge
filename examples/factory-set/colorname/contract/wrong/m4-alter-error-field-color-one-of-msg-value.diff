@@ -1,0 +1,56 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..42e305c 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -55,6 +55,7 @@ from .termui import style as style
+ from .termui import unstyle as unstyle
+ from .types import BOOL as BOOL
+ from .types import Choice as Choice
++from .types import ColorName as ColorName
+ from .types import DateTime as DateTime
+ from .types import File as File
+ from .types import FLOAT as FLOAT
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..a279345 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -11,6 +11,7 @@ import uuid
+ from datetime import datetime
+ from gettext import gettext as _
+ from gettext import ngettext
++import re
+ 
+ from ._compat import _get_argv_encoding
+ from ._compat import open_stream
+@@ -590,6 +591,31 @@ class DateTime(ParamType[datetime]):
+         return "DateTime"
+ 
+ 
++class ColorName(ParamType[str]):
++    """A parameter type that does the following: accept only values from a fixed set.
++
++    .. versionadded:: 8.6
++    """
++
++    name = 'colorname'
++
++    def __init__(self) -> None:
++        pass
++
++    def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
++        return 'COLORNAME'
++
++    def convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> str:
++        result = value
++
++        if result not in ('red', 'green', 'blue'):
++            self.fail(_('{value} is not an allowed value.').format(value=str(value)), param, ctx)
++        return result
++
++    def __repr__(self) -> str:
++        return 'ColorName'
++
++
+ class _NumberParamTypeBase(
+     ParamType[_ValueT_co], t.Generic[_ValueT_contra, _ValueT_co]
+ ):

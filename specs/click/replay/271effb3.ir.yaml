@@ -1,0 +1,157 @@
+# Phase 1 replay spec for click 271effb3 "Add `Option.get_help_spec` to return the option's help left part".
+# Provenance: human-authored (this session), from the commit's CHANGES entry and tests (dev set).
+# migrated by scripts/research/p2_migrate.py (preserve); target era 8.3.3; explicit deltas left: none
+schema_version: repoforge-ir/1
+id: r-271effb3
+kind: bugfix
+title: Option.get_help_spec returns the help record's left part, even when hidden
+summary: 'Option gains get_help_spec(ctx): the option strings and metavar of its help record. A hidden option still has a
+  spec, while get_help_record returns None for it.'
+repo:
+  adapter: click
+  commit: 271effb3d96da5575eb527216ce3552bd7628fab
+  tag: ''
+provenance: human-authored
+api:
+- kind: new_function
+  owner: Option
+  name: get_help_spec
+  signature: Option.get_help_spec(ctx) -> str
+  returns_help: left
+  doc: The left column of the option's help record.
+command:
+  name: cli
+  params:
+  - name: verbose
+    decls:
+    - -v
+    - --verbose
+    kind: flag
+  - name: config
+    decls:
+    - --config
+  - name: color
+    decls:
+    - --color
+    secondary:
+    - --no-color
+    kind: flag
+  - name: secret
+    decls:
+    - --secret
+    attrs:
+      hidden: true
+ops:
+- id: verbose_cli
+  op: read_source
+  param: verbose
+  source: cli
+- id: verbose_con
+  op: read_source
+  param: verbose
+  source: config
+- id: verbose_def
+  op: read_source
+  param: verbose
+  source: default
+- id: verbose_src
+  op: resolve_precedence
+  param: verbose
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - verbose_cli
+  - verbose_con
+  - verbose_def
+- id: config_cli
+  op: read_source
+  param: config
+  source: cli
+- id: config_con
+  op: read_source
+  param: config
+  source: config
+- id: config_def
+  op: read_source
+  param: config
+  source: default
+- id: config_src
+  op: resolve_precedence
+  param: config
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - config_cli
+  - config_con
+  - config_def
+- id: color_cli
+  op: read_source
+  param: color
+  source: cli
+- id: color_con
+  op: read_source
+  param: color
+  source: config
+- id: color_def
+  op: read_source
+  param: color
+  source: default
+- id: color_src
+  op: resolve_precedence
+  param: color
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - color_cli
+  - color_con
+  - color_def
+- id: secret_cli
+  op: read_source
+  param: secret
+  source: cli
+- id: secret_con
+  op: read_source
+  param: secret
+  source: config
+- id: secret_def
+  op: read_source
+  param: secret
+  source: default
+- id: secret_src
+  op: resolve_precedence
+  param: secret
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - secret_cli
+  - secret_con
+  - secret_def
+- id: help_names
+  op: help_fragment
+  slot: names
+  params: &id001
+  - verbose
+  - config
+  - color
+  - secret
+- id: help_text
+  op: help_fragment
+  slot: help
+  params: *id001
+- id: help_hidden
+  op: help_fragment
+  slot: hidden
+  params:
+  - secret
+unexpressed: []
+target:
+  repo: click
+  version: 8.5.1

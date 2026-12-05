@@ -1,0 +1,83 @@
+# Candidate intent-r1-06 (intent); counted = false. Do not edit: regenerate.
+schema_version: repoforge-ir/1
+id: linked-groups
+kind: feature
+title: 'linked_groups: new keyword'
+summary: 'New API linked_groups (a rule between two or three options): a command keyword listing groups of options
+  that must be supplied together.'
+provenance: search
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}
+api:
+- {kind: new_parameter, owner: Command, name: linked_groups, value_type: name_groups, signature: 'click.Command(...,
+    linked_groups=None)', doc: Groups of option names; every option of a group is supplied together or not at all.,
+  binds: require_together.params}
+command:
+  name: cli
+  params:
+  - name: source
+    kind: option
+    type: str
+    envvar: APP_SOURCE
+    decls: [--source]
+  - name: source_key
+    kind: option
+    type: str
+    envvar: APP_SOURCE_KEY
+    decls: [--source-key]
+  - name: source_user
+    kind: option
+    type: str
+    envvar: APP_SOURCE_USER
+    decls: [--source-user]
+  - name: name
+    decls: [--name]
+  api_args:
+    linked_groups:
+    - &id001 [source, source_key, source_user]
+ops:
+- {id: source_cli, op: read_source, param: source, source: cli}
+- {id: source_key_cli, op: read_source, param: source_key, source: cli}
+- {id: source_user_cli, op: read_source, param: source_user, source: cli}
+- {id: name_cli, op: read_source, param: name, source: cli}
+- {id: source_env, op: read_source, param: source, source: env}
+- {id: source_con, op: read_source, param: source, source: config}
+- {id: source_def, op: read_source, param: source, source: default}
+- {id: source_key_env, op: read_source, param: source_key, source: env}
+- {id: source_key_con, op: read_source, param: source_key, source: config}
+- {id: source_key_def, op: read_source, param: source_key, source: default}
+- {id: source_user_env, op: read_source, param: source_user, source: env}
+- {id: source_user_con, op: read_source, param: source_user, source: config}
+- {id: source_user_def, op: read_source, param: source_user, source: default}
+- {id: name_con, op: read_source, param: name, source: config}
+- {id: name_def, op: read_source, param: name, source: default}
+- id: source_src
+  op: resolve_precedence
+  param: source
+  order: [cli, env, config, default]
+  after: [source_cli, source_env, source_con, source_def]
+- id: source_key_src
+  op: resolve_precedence
+  param: source_key
+  order: [cli, env, config, default]
+  after: [source_key_cli, source_key_env, source_key_con, source_key_def]
+- id: source_user_src
+  op: resolve_precedence
+  param: source_user
+  order: [cli, env, config, default]
+  after: [source_user_cli, source_user_env, source_user_con, source_user_def]
+- id: name_src
+  op: resolve_precedence
+  param: name
+  order: [cli, config, default]
+  after: [name_cli, name_con, name_def]
+- id: source_group
+  op: require_together
+  params: *id001
+  explicit_sources: [cli, env]
+  on_error: source_group_msg
+- id: source_group_msg
+  op: format_error
+  error_class: usage
+  template: Option {missing} is required when option {given} is used.
+  fields: {missing: missing.opts, given: given.opts}
+unexpressed: []

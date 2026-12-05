@@ -1,0 +1,95 @@
+[system]
+You write plausible WRONG implementations of a feature contract, to prove that its tests catch real
+mistakes. You see the contract and a correct reference patch. Write exactly 3 wrong patches.
+
+Requirements:
+- Each wrong patch violates EXACTLY ONE named rule (breaks_rule) in a subtle, realistic way that a careless
+  engineer could make (an off-by-one, a wrong precedence, a missing case, a slightly different message).
+  Everything else must still behave like the reference.
+- The 3 patches should break different rules where the contract has more than one rule.
+- Each patch is a list of edits applied ON TOP OF the reference patch (same edit operations as an
+  implementer: replace_symbol, insert_after_symbol, replace_text, create_file).
+- The code must still import and run; do not break unrelated behaviour.
+
+[user]
+<contract>
+{
+ "title": "Add filtering support to shell_complete",
+ "task_type": "change",
+ "instruction": "# Add filtering support to shell_complete\n\nThe repository in `/app` is [pallets/click](https://github.com/pallets/click) at release 8.5.1, installed in editable mode. Implement the change below in click's source code (`/app/src/click`).\n\n## Goal\n\nImplement a way to filter shell completion results using a predicate function, ensuring that if both a `filter_predicate` and a `suppress_help` parameter are provided, the logic respects both (cross-parameter interaction).\n\n## Public API\n\ndef shell_complete(cli: Command, ctx_args: MutableMapping[str, Any], prog_name: str, complete_var: str, instruction: str, filter_predicate: Callable[[CompletionItem[str]], bool] | None = None, suppress_help: bool = False) -> Literal[0, 1]\n\n## Rules\n\n- **R1.** When calling `shell_complete` with both `filter_predicate` provided and `suppress_help=True`, the function must return only items where `filter_predicate(item)` is `True`, and for those items, the `help` attribute of the `CompletionItem` must be set to `None` before being processed for output.\n\n## Constraints\n\n- Keep all existing behaviour and click's existing test suite passing.\n- Do not add new dependencies.\n",
+ "rules": [
+  {
+   "id": "R1",
+   "kind": "cross-parameter",
+   "text": "When calling `shell_complete` with both `filter_predicate` provided and `suppress_help=True`, the function must return only items where `filter_predicate(item)` is `True`, and for those items, the `help` attribute of the `CompletionItem` must be set to `None` before being processed for output."
+  }
+ ],
+ "api_sketch": "def shell_complete(cli: Command, ctx_args: MutableMapping[str, Any], prog_name: str, complete_var: str, instruction: str, filter_predicate: Callable[[CompletionItem[str]], bool] | None = None, suppress_help: bool = False) -> Literal[0, 1]"
+}
+</contract>
+
+<reference_patch>
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..e5901e7 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -71,6 +71,7 @@ from .utils import echo as echo
+ from .utils import format_filename as format_filename
+ from .utils import get_app_dir as get_app_dir
+ from .utils import open_file as open_file
++from .shell_completion import shell_complete
+ 
+ 
+ def __getattr__(name: str) -> object:
+@@ -142,3 +143,6 @@ def __getattr__(name: str) -> object:
+         return _get_text_stream
+ 
+     raise AttributeError(name)
++
++
++
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 9cf2314..a539ef2 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -22,6 +22,8 @@ def shell_complete(
+     prog_name: str,
+     complete_var: str,
+     instruction: str,
++    filter_predicate: t.Callable["CompletionItem[str]", bool] | None = None,
++    suppress_help: bool = False,
+ ) -> t.Literal[0, 1]:
+     """Perform shell completion for the given CLI program.
+ 
+@@ -33,6 +35,10 @@ def shell_complete(
+         the completion instruction.
+     :param instruction: Value of ``complete_var`` with the completion
+         instruction and shell, in the form ``instruction_shell``.
++    :param filter_predicate: A function that takes a completion item
++        and returns True if it should be included.
++    :param suppress_help: If True, the help text of completion items
++        will be suppressed.
+     :return: Status code to exit with.
+     """
+     shell, _, instruction = instruction.partition("_")
+@@ -49,7 +55,15 @@ def shell_complete(
+         return 0
+ 
+     if instruction == "complete":
+-        echo(comp.complete().encode())
++        items = comp.complete()
++        if filter_predicate is not None:
++            items = [item for item in items if filter_predicate(item)]
++
++        if suppress_help:
++            for item in items:
++                item.help = None
++
++        echo("".join(items).encode())
+         return 0
+ 
+     return 1
+
+</reference_patch>
+
+Answer with one JSON object matching the response schema. No prose outside it.

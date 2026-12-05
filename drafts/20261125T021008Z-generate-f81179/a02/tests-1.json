@@ -1,0 +1,54 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "public_api",
+    "required_cases"
+  ],
+  "attempt_id": "a02",
+  "backend": "gemini",
+  "chain": [
+    "gemini",
+    "ollama"
+  ],
+  "cost_basis": "estimated from tokens at $0.75/$3.75 per Mtok in/out (https://ai.google.dev/gemini-api/docs/pricing (redirects to aistudio.google.com/docs/pricing), read 2026-11-25: Standard paid tier, valid through 2026-12-31 (1.50/7.50 from 2027-01-01); output includes thinking tokens)",
+  "cost_usd": 0.016437,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "69354aae97856a351a5ecad3b4fa321f366a2dae16cbfc668c3b7eee49007599",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "public_api": "caa1636146d80bfa752d1a6ed47283c754154c8eb396966a2af7e20b367e512d",
+    "required_cases": "9572d7c46b1c237a41dd2e663f04e6a4ff782edbaaa769d8516f0f197286c3ad"
+  },
+  "meta": {
+    "finish_reason": "STOP",
+    "thoughts_tokens": 1582
+  },
+  "model_digest": null,
+  "model_reported": "gemini-3.8-flash",
+  "model_requested": "gemini-3.8-flash",
+  "n": 1,
+  "options": {
+    "maxOutputTokens": 36000,
+    "responseMimeType": "application/json",
+    "seed": 2,
+    "temperature": 0
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": true,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "3c73696fe0380af9b8c4db3c9ed290e4d614ec6471a216e043f78299cca4a601",
+  "raw_response": "{\n  \"test_source\": \"import pytest\\nimport click\\nimport click.shell_completion\\n\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n\\n    return tag\\n\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_guard_shell_completion_existing_api():\\n    assert click.shell_completion.split_arg_string(\\\"foo bar\\\") == [\\\"foo\\\", \\\"bar\\\"]\\n    item = click.shell_completion.CompletionItem(\\\"test\\\", help=\\\"helper\\\")\\n    assert item.value == \\\"test\\\"\\n    assert item.help == \\\"helper\\\"\\n\\n\\n@rule(\\\"R1\\\", \\\"invalid\\\")\\ndef test_resolve_completions_both_command_line_and_args_raises():\\n    resolve_completions = getattr(click.shell_completion, \\\"resolve_completions\\\")\\n\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    with pytest.raises(ValueError) as excinfo:\\n        resolve_completions(cli, args=[\\\"test\\\"], command_line=\\\"test \\\")\\n    assert str(excinfo.value) == \\\"Cannot provide 'args' or 'incomplete' when 'command_line' is specified.\\\"\\n\\n\\n@rule(\\\"R1\\\", \\\"invalid\\\")\\ndef test_resolve_completions_command_line_and_incomplete_raises():\\n    resolve_completions = getattr(click.shell_completion, \\\"resolve_completions\\\")\\n\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    with pytest.raises(ValueError) as excinfo:\\n        resolve_completions(cli, incomplete=\\\"foo\\\", command_line=\\\"test \\\")\\n    assert str(excinfo.value) == \\\"Cannot provide 'args' or 'incomplete' when 'command_line' is specified.\\\"\\n\\n\\n@rule(\\\"R1\\\", \\\"invalid\\\")\\ndef test_resolve_completions_command_line_args_and_incomplete_raises():\\n    resolve_completions = getattr(click.shell_completion, \\\"resolve_completions\\\")\\n\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    with pytest.raises(ValueError) as excinfo:\\n        resolve_completions(cli, args=[\\\"sub\\\"], incomplete=\\\"--opt\\\", command_line=\\\"test \\\")\\n    assert str(excinfo.value) == \\\"Cannot provide 'args' or 'incomplete' when 'command_line' is specified.\\\"\\n\\n\\n@rule(\\\"R1\\\", \\\"invalid\\\")\\ndef test_resolve_completions_neither_command_line_nor_args_raises():\\n    resolve_completions = getattr(click.shell_completion, \\\"resolve_completions\\\")\\n\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    with pytest.raises(ValueError) as excinfo:\\n        resolve_completions(cli)\\n    assert str(excinfo.value) == \\\"Must provide either 'command_line' or 'args'.\\\"\\n\\n\\n@rule(\\\"R1\\\", \\\"invalid\\\")\\ndef test_resolve_completions_incomplete_only_without_args_raises():\\n    resolve_completions = getattr(click.shell_completion, \\\"resolve_completions\\\")\\n\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    with pytest.raises(ValueError) as excinfo:\\n        resolve_completions(cli, incomplete=\\\"foo\\\")\\n    assert str(excinfo.value) == \\\"Must provide either 'command_line' or 'args'.\\\"\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_resolve_completions_args_with_incomplete():\\n    resolve_completions = getattr(click.shell_completion, \\\"resolve_completions\\\")\\n\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    @cli.command()\\n    def commit():\\n        pass\\n\\n    @cli.command()\\n    def clone():\\n        pass\\n\\n    @cli.command()\\n    def checkout():\\n        pass\\n\\n    items = resolve_completions(cli, args=[], incomplete=\\\"com\\\")\\n    assert [item.value for item in items] == [\\\"commit\\\"]\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_resolve_completions_args_with_none_incomplete_defaults_to_empty():\\n    resolve_completions = getattr(click.shell_completion, \\\"resolve_completions\\\")\\n\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    @cli.command()\\n    def commit():\\n        pass\\n\\n    @cli.command()\\n    def clone():\\n        pass\\n\\n    items = resolve_completions(cli, args=[])\\n    values = [item.value for item in items]\\n    assert \\\"commit\\\" in values\\n    assert \\\"clone\\\" in values\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_resolve_completions_command_line_with_trailing_whitespace():\\n    resolve_completions = getattr(click.shell_completion, \\\"resolve_completions\\\")\\n\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    @cli.command()\\n    @click.option(\\\"--all\\\", is_flag=True)\\n    @click.option(\\\"--author\\\", type=str)\\n    def commit(all, author):\\n        pass\\n\\n    items = resolve_completions(cli, command_line=\\\"commit \\\")\\n    values = [item.value for item in items]\\n    assert \\\"--all\\\" in values\\n    assert \\\"--author\\\" in values\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_resolve_completions_command_line_without_trailing_whitespace():\\n    resolve_completions = getattr(click.shell_completion, \\\"resolve_completions\\\")\\n\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    @cli.command()\\n    @click.option(\\\"--all\\\", is_flag=True)\\n    @click.option(\\\"--author\\\", type=str)\\n    def commit(all, author):\\n        pass\\n\\n    items = resolve_completions(cli, command_line=\\\"commit --al\\\")\\n    assert [item.value for item in items] == [\\\"--all\\\"]\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_resolve_completions_command_line_empty_string():\\n    resolve_completions = getattr(click.shell_completion, \\\"resolve_completions\\\")\\n\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    @cli.command()\\n    def commit():\\n        pass\\n\\n    items = resolve_completions(cli, command_line=\\\"\\\")\\n    assert [item.value for item in items] == [\\\"commit\\\"]\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_resolve_completions_matches_direct_shell_complete_call():\\n    resolve_completions = getattr(click.shell_completion, \\\"resolve_completions\\\")\\n\\n    @click.group(name=\\\"mycli\\\")\\n    def cli():\\n        pass\\n\\n    @cli.command()\\n    @click.option(\\\"--verbose\\\", is_flag=True)\\n    def run(verbose):\\n        pass\\n\\n    direct_complete = click.shell_completion.ShellComplete(\\n        cli=cli, ctx_args={}, prog_name=\\\"mycli\\\", complete_var=\\\"\\\"\\n    )\\n    expected = direct_complete.get_completions([\\\"run\\\"], \\\"--v\\\")\\n\\n    actual = resolve_completions(cli, args=[\\\"run\\\"], incomplete=\\\"--v\\\")\\n    assert [item.value for item in actual] == [item.value for item in expected]\\n    assert [item.type for item in actual] == [item.type for item in expected]\\n\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_resolve_completions_respects_prog_name():\\n    resolve_completions = getattr(click.shell_completion, \\\"resolve_completions\\\")\\n\\n    @click.group()\\n    def cli():\\n        pass\\n\\n    @cli.command()\\n    def info():\\n        pass\\n\\n    # Test with custom prog_name\\n    items = resolve_completions(cli, args=[], prog_name=\\\"custom-prog\\\")\\n    assert [item.value for item in items] == [\\\"info\\\"]\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T021008Z-generate-f81179",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 32.141,
+  "seed": 2,
+  "started_at": "2026-11-25T02:24:33.802937+00:00",
+  "status": "ok",
+  "timeout_s": 300.0,
+  "tokens_in": 3151,
+  "tokens_out": 3753,
+  "try": 1
+}

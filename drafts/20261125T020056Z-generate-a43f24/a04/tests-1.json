@@ -1,0 +1,66 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "harness",
+    "public_api",
+    "required_cases"
+  ],
+  "attempt_id": "a04",
+  "backend": "ollama",
+  "chain": [
+    "ollama",
+    "gemini"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "8428d10ba0cfd5703b1c793045a48dac4b37e829e8833d5420a816225509258d",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "public_api": "508a67260426816e0fd4c797fd11085caf53bc1775526f49a9a2daae9f5eafcc",
+    "required_cases": "76915e1bc046c1d61998d9dea3d604386fcbc53ecad3cb2e4e485bc95204f85a"
+  },
+  "meta": {
+    "chunks": 1098,
+    "done_reason": "stop",
+    "eval_duration_ns": 3413882000,
+    "first_token_s": 0.891,
+    "load_duration_ns": 5369900,
+    "max_gap_between_chunks_s": 0.891,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 3736752800
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 1,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 2,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-1.prompt.txt",
+  "prompt_sha256": "f3a558d1e45cb2f28cec10a01773e8c2535e1ce2cc1def721c8a10c195e2fbf7",
+  "raw_response": "{\n \"test_source\": \"import pytest\\nimport click\\nimport json\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"*\\\", \\\"guard\\\")\\ndef test_result_stdout_exists_before_feature():\\n    \\\"\\\"\\\"Guard test: ensure existing stdout() behavior is unchanged.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command()\\n    def hello():\\n        click.echo(\\\"hello\\\")\\n    \\n    result = runner.invoke(hello)\\n    assert result.stdout() == \\\"hello\\\\n\\\"\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_to_json_output_with_valid_json_object():\\n    \\\"\\\"\\\"R1: Valid JSON object should return the exact string.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command()\\n    def hello():\\n        click.echo('{\\\"key\\\": \\\"value\\\"}')\\n    \\n    result = runner.invoke(hello)\\n    # The contract says it returns the exact string from stdout parsed and re-serialized.\\n    # Since '{\\\"key\\\": \\\"value\\\"}' is valid, it should return that string.\\n    assert result.to_json_output() == '{\\\"key\\\": \\\"value\\\"}'\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_to_json_output_with_valid_json_list():\\n    \\\"\\\"\\\"R1: Valid JSON list should return the exact string.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command()\\n    def hello():\\n        click.echo('[1, 2, 3]')\\n    \\n    result = runner.invoke(hello)\\n    assert result.to_json_output() == '[1, 2, 3]'\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_to_json_output_with_valid_json_string():\\n    \\\"\\\"\\\"R1: Valid JSON string (quoted) should return the exact string.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command()\\n    def hello():\\n        click.echo('\\\"just a string\\\"')\\n    \\n    result = runner.invoke(hello)\\n    assert result.to_json_output() == '\\\"just a string\\\"'\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_to_json_output_with_invalid_json_raises_error():\\n    \\\"\\\"\\\"R1: Invalid JSON should raise ValueError with specific message.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command()\\n    def hello():\\n        click.echo('not json')\\n    \\n    result = runner.invoke(hello)\\n    with pytest.raises(ValueError, match='stdout is not valid JSON'):\\n        result.to_json_output()\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_to_json_output_with_empty_stdout_raises_error():\\n    \\\"\\\"\\\"R1: Empty stdout is not valid JSON.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command()\\n    def hello():\\n        pass\\n    \\n    result = runner.invoke(hello)\\n    with pytest.raises(ValueError, match='stdout is not valid JSON'):\\n        result.to_json_output()\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_to_json_output_with_malformed_json_raises_error():\\n    \\\"\\\"\\\"R1: Malformed JSON (missing brace) should raise ValueError.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command()\\n    def hello():\\n        click.echo('{\\\"key\\\": \\\"value\\\"')\\n    \\n    result = runner.invoke(hello)\\n    with pytest.raises(ValueError, match='stdout is not valid JSON'):\\n        result.to_json_output()\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_to_json_output_with_whitespace_json():\\n    \\\"\\\"\\\"R1: Valid JSON with extra whitespace.\\\"\\\"\\\"\\n    runner = CliRunner()\\n    @click.command()\\n    def hello():\\n        click.echo('  {\\\"a\\\": 1}  ')\\n    \\n    result = runner.invoke(hello)\\n    # Note: The contract says \"\n\n                    }",
+  "role": "tests",
+  "run_id": "20261125T020056Z-generate-a43f24",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 4.281,
+  "seed": 2,
+  "started_at": "2026-11-25T02:03:42.857822+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 2320,
+  "tokens_out": 1098,
+  "try": 1
+}

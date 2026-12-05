@@ -1,0 +1,34 @@
+{
+  "task_id": "shell-completion-filtering",
+  "title": "Add prefix filtering to shell completion",
+  "description": "## Background\n\nWhen a user is typing a completion, they often have already typed a partial string. For example, if the user has typed `--file my_fi`, the shell completion should ideally only suggest `",
+  "goal": "Add a way to filter completion items based on the current incomplete string to improve the relevance of suggestions in shells like Bash or Zsh. Currently, `shell_complete` provides all possible completions, but it doesn't allow the completion logic to know what the user has already started typing to filter the results before they are sent to the shell.\n\n## Required behaviour\n\nWe need to update the `shell_complete` function to allow the completion logic to receive the current `incomplete` string. This string represents the characters typed after the last argument.\n\n1. **New parameter in `shell_complete`.** The function `click.shell_complete` must accept a new keyword parameter `incomplete_prefix` of type `str`. This parameter defaults to an empty string `\"\"`.\n2. **Filtering logic.** The `incomplete_prefix` must be passed down to the underlying `ShellComplete.get_completions` method. The implementation of `get_completions` (and subsequently the logic that generates `CompletionItem`s) must use this prefix to filter the returned list. A `CompletionItem` should only be included in the final output if its `value` starts with the `incomplete_prefix` (case-sensitive).\n\n## Rules\n\n1. **Prefix matching.** If `incomplete_prefix` is set to `\"foo\"`, only `CompletionItem`s where `item.value.startswith(\"foo\")` is `True` are returned. If `incomplete_prefix` is an empty string, all items are returned.\n2. **Parsing and error handling.** If `shell_complete` is called with an `incomplete_prefix` that is not a string, it must raise a `TypeError` with the message: `incomplete_prefix must be a string`.\n\n## Constraints\n\n- Existing calls to `shell_complete` without the `incomplete_prefix` parameter must continue to work exactly as before (effectively passing an empty string).\n- The filtering must be case-sensitive.\n- Do not change the signature of `ShellComplete.get_completions` or `CompletionItem`.",
+  "api_sketch": "click.shell_complete(cli, ctx_args, prog_name, complete_var, instruction, incomplete_prefix='')",
+  "rules": [
+    {
+      "id": "R1",
+      "kind": "parsing",
+      "text": "If `shell_complete` is called with `incomplete_prefix` as a non-string type, it raises `TypeError` with the message `incomplete_prefix must be a string`."
+    },
+    {
+      "id": "R2",
+      "kind": "output-format",
+      "text": "The list of `CompletionItem`s returned by `shell_complete` must only contain items where `item.value.startswith(incomplete_prefix)` is true."
+    }
+  ],
+  "new_public_names": [
+    "click.shell_complete(incomplete_prefix=)"
+  ],
+  "touch_points": [
+    "src/click/shell_completion.py::shell_complete"
+  ],
+  "guard_note": "Calls to `shell_complete` without the `incomplete_prefix` argument must behave as if an empty string was provided, returning all possible completions.",
+  "difficulty": "medium",
+  "expert_time_estimate_min": 45,
+  "junior_time_estimate_min": 120,
+  "keywords": [
+    "shell-completion",
+    "filtering",
+    "prefix"
+  ]
+}

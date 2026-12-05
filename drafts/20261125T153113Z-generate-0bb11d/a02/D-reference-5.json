@@ -1,0 +1,82 @@
+{
+  "allowed_inputs": [
+    "anchor_source",
+    "api",
+    "api_facts",
+    "error",
+    "feedback",
+    "public_cases",
+    "rules"
+  ],
+  "attempt_id": "a02",
+  "backend": "ollama",
+  "candidate": 0,
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "anchor_source": "fdb039387998482740cc6668eeaf900542b0a16136ec278efea82218979f1807",
+    "api": "e85b8206fa20d384e0553ba1e79e7e47bb1095f0009bfcf8db31964cb62f1342",
+    "api_facts": "a0d87880ce236d995dfd7ef97bcb383b8c3f41faddeec879a99aa6f6d6162c96",
+    "error": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "feedback": "e8bf0b4c4d4d6f2023b7864d65dfebc257c2d69d949211ab78eb446028591437",
+    "public_cases": "c15a64f598a85e5bf7b78d71e9c9906482aebd6db25aa4df6090522f5d6f558f",
+    "rules": "228ab0145393a275c69f8e7307e1e30553bf8198bbe87d48f2006dcfabd1607d"
+  },
+  "meta": {
+    "chunks": 1834,
+    "context": {
+      "estimated_prompt_tokens": 2950,
+      "num_ctx": 65536,
+      "output_tokens": 1834,
+      "prompt_chars": 8849,
+      "prompt_tokens": 2430,
+      "used_fraction": 0.0651
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 5934771000,
+    "first_token_s": 4.469,
+    "load_duration_ns": 4710400,
+    "max_gap_between_chunks_s": 4.469,
+    "server": "primary",
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 6243431600
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 5,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 5,
+    "stream": true,
+    "temperature": 0.0,
+    "think": false
+  },
+  "output_schema_sha256": "5a7a3acee5612f001c72ae736b6f1c30863f2ecabc5918f027aa167d66fe70e6",
+  "paid": false,
+  "prompt_file": "D-reference-5.prompt.txt",
+  "prompt_sha256": "e32a9703121b988a569ad4998c5b07c82362ad15db78df3f419df3a3102190d6",
+  "raw_response": "{\n \"edits\": [\n  {\n   \"path\": \"src/click/shell_completion.py\",\n   \"op\": \"insert_after_symbol\",\n   \"symbol\": \"split_arg_string\",\n   \"new\": \"def parse_completion_args(words_str: str, cword_str: str) -> tuple[list[str], str]:\\n    \\\"\\\"\\\"Split a shell completion string into a list of preceding arguments and the current incomplete token.\\n\\n    :param words_str: The full command line string.\\n    :param cword_str: The index of the current word being completed.\\n\\n    :return: A tuple of (list of preceding arguments, current incomplete token).\\n    \\\"\\\"\\\"\\n    args = split_arg_string(words_str)\\n    try:\\n        cword = int(cword_str)\\n    except ValueError:\\n        return [], \\\"\\\"\\n\\n    if cword >= len(args):\\n        # If cword is beyond the current tokens, it means we are starting a new token.\\n        # However, split_arg_string might have returned a partial token if the string ended\\n        # with an incomplete quote/escape. We need to check if the last token is actually\\n        # the one being completed.\\n        # But according to R2: words_str='cmd', cword_str='1' -> ([], '')\\n        # args=['cmd'], len(args)=1. cword=1. 1 >= 1 is True. Returns ([], '').\\n        # According to R1: words_str='cmd \\\"arg 1\\\" arg2', cword_str='2' -> (['arg 1'], 'arg2')\\n        # args=['cmd', 'arg 1', 'arg2'], len(args)=3. cword=2. 2 >= 3 is False.\\n        # Wait, R1: cword_str='2' means the 3rd element (index 2).\\n        # If words_str='cmd \\\"arg 1\\\" arg2', args=['cmd', 'arg 1', 'arg2'].\\n        # index 0: 'cmd', index 1: 'arg 1', index 2: 'arg2'.\\n        # So cword=2 refers to 'arg2'.\\n        # Preceding args are args[0:2] = ['cmd', 'arg 1'].\\n        # But R1 says it returns (['arg 1'], 'arg2'). This implies 'cmd' is NOT a preceding arg?\\n        # No, R1 says: words_str='cmd \\\"arg 1\\\" arg2', cword_str='2' -> (['arg 1'], 'arg2')\\n        # This is strange. Usually 'cmd' is index 0. If cword is 2, then index 2 is 'arg2'.\\n        # Preceding are index 0 and 1. \\n        # Let's re-read R1: (['arg 1'], 'arg2'). It seems 'cmd' is being skipped or the index is 1-based?\\n        # If cword_str='2' means index 1 (the 2nd word), then args[0:1] is ['cmd'].\\n        # If R1 says (['arg 1'], 'arg2'), then 'arg 1' is the first element of the list.\\n        # This means 'cmd' is ignored and 'arg 1' is the first element.\\n        # Let's look at R2: words_str='cmd', cword_str='1' -> ([], '')\\n        # If cword=1, and args=['cmd'], then cword >= len(args) is 1 >= 1 (True). Returns ([], '').\\n        # If cword=1 refers to the 2nd word (index 1), then args[0:1] is ['cmd'].\\n        # But R2 says ([], ''). This means if cword=1, we return nothing.\\n        # Let's re-evaluate R1 with 1-based indexing for cword.\\n        # R1: words_str='cmd \\\"arg 1\\\" arg2', cword_str='2'. If cword=2 is index 1:\\n        # args=['cmd', 'arg 1', 'arg2']. index 1 is 'arg 1'.\\n        # Preceding args (before index 1) is args[0:1] = ['cmd'].\\n        # But R1 expects (['arg 1'], 'arg2'). This is very confusing.\\n        # Let's look at the feedback: R1 fails for words_str='cmd arg1 arg2', cword_str='2'.\\n        # If R1 is (['arg 1'], 'arg2'), and input is 'cmd arg1 arg2', cword='2'.\\n        # Maybe the first element (the command itself) is always excluded from the returned list?\\n        # If args=['cmd', 'arg1', 'arg2'], and we exclude args[0]:\\n        # remaining = ['arg1', 'arg2'].\\n        # cword=2. If cword is 1-based index into 'remaining':\\n        # index 1 is 'arg1', index 2 is 'arg2'.\\n        # If cword=2, then current token is 'arg2'. Preceding is ['arg1'].\\n        # This matches R1! (['arg 1'], 'arg2')\\n        # Let's check R2: words_str='cmd', cword_str='1'.\\n        # args=['cmd']. remaining = [].\\n        # cword=1. cword > len(remaining) (1 > 0). Returns ([], '').\\n        # This matches R2!\\n        # Let's check R2-normal-1: words_str='cmd \\\"arg 1\\\" arg2 arg3', cword_str='3'.\\n        # args=['cmd', 'arg 1', 'arg2', 'arg3']. remaining=['arg 1', 'arg2', 'arg3'].\\n        # cword=3. index 2 (3rd element) is 'arg3'.\\n        # Preceding are remaining[0:2] = ['arg 1', 'arg2'].\\n        # Returns (['arg 1', 'arg2'], 'arg3').\\n        # This matches R2-normal-1!\\n        # So the logic is: \\n        # 1. split args.\\n        # 2. remaining = args[1:]\\n        # 3. cword = int(cword_str)\\n        # 4. if cword > len(remaining): return ([], '')\\n        # 5. else: return (remaining[:cword-1], remaining[cword-1])\\n        # Wait, if cword=1, remaining[:0] is [], remaining[0] is remaining[0].\\n        # If words_str='cmd arg1', cword='1'. args=['cmd', 'arg1']. remaining=['arg1'].\\n        # cword=1. 1 > 1 is False. return (remaining[:0], remaining[0]) -> ([], 'arg1').\\n        # If words_str='cmd', cword='1'. args=['cmd']. remaining=[].\\n        # cword=1. 1 > 0 is True. return ([], ''). Matches R2.\\n        # Let's re-verify R1: words_str='cmd \\\"arg 1\\\" arg2', cword_str='2'.\\n        # args=['cmd', 'arg 1', 'arg2']. remaining=['arg 1', 'arg2'].\\n        # cword=2. 2 > 2 is False. return (remaining[:1], remaining[1]) -> (['arg 1'], 'arg2').\\n        # Matches R1!\\n        return [], \\\"\\\"\\n\\n    return args[1:cword], args[cword]\\n\"\n  }\n ]\n}",
+  "role": "D-reference",
+  "run_id": "20261125T153113Z-generate-0bb11d",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 10.438,
+  "seed": 5,
+  "started_at": "2026-11-25T16:01:16.005886+00:00",
+  "status": "ok",
+  "temperature": 0.0,
+  "timeout_s": 600.0,
+  "tokens_in": 2430,
+  "tokens_out": 1834,
+  "try": 1
+}

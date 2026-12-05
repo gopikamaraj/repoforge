@@ -1,0 +1,1260 @@
+[
+ {
+  "cell": "pattern x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:restrict-values-to-custom-enums",
+   "gap_ids": [
+    "scn:restrict-values-to-custom-enums:536dc332"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "Color.RED (Enum), 'red' (Input)",
+      "output": "Color.RED"
+     },
+     {
+      "input": "Color.RED (Enum), 'blue' (Input)",
+      "output": "Error: Invalid choice"
+     },
+     {
+      "input": "Status.ACTIVE (Enum), 'active' (Input)",
+      "output": "Status.ACTIVE"
+     }
+    ],
+    "inputs": "RAW/SOURCED",
+    "name": "map_enum",
+    "outputs": "VALUE",
+    "purpose": "Maps raw input string to an Enum member based on the provided Enum class, failing if no match is found."
+   },
+   "scenario": "A developer wants to use a Python Enum class as the source of truth for an option's allowed values. Instead of manually listing strings, they want Click to automatically derive choices from the Enum and map inputs back to Enum members.",
+   "target_cell": {
+    "family": "pattern",
+    "interacting_rules": "1"
+   },
+   "title": "Restrict values to custom enums",
+   "why_not_variant": "Existing Choice specs use static lists of strings; this requires dynamic mapping from a Python type to values and back."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r1-01",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:enforce-mandatory-individual-flags",
+   "gap_ids": [
+    "scn:enforce-mandatory-individual-flags:42aec1a6"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "Value present from CLI",
+      "output": "Success"
+     },
+     {
+      "input": "Value missing, no source provided",
+      "output": "Error: Missing required flag"
+     },
+     {
+      "input": "Value present from EnvVar",
+      "output": "Success"
+     }
+    ],
+    "inputs": "SOURCED",
+    "name": "ensure_presence",
+    "outputs": "VALUE",
+    "purpose": "Validates that a parameter was explicitly provided by the user (cli, env, or config) and not just relying on a default value."
+   },
+   "scenario": "A CLI tool has several optional flags, but one specific flag must be provided by the user to avoid ambiguity. The developer needs a way to mark an option as required without it being a positional argument.",
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "1"
+   },
+   "title": "Enforce mandatory individual flags",
+   "why_not_variant": "Existing 'required' checks in Click often apply to arguments or are handled via custom logic; a first-class mandatory flag is distinct from positional requirements."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r1-02",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "collection x 2",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:combine-multiple-argument-validation-rules",
+   "gap_ids": [
+    "scn:combine-multiple-argument-validation-rules:c970d9ec"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "[Range(1,10), Regex('^[1-3]$')], Value: 2",
+      "output": "Success"
+     },
+     {
+      "input": "[Range(1,10), Regex('^[1-3]$')], Value: 5",
+      "output": "Error: Regex mismatch"
+     },
+     {
+      "input": "[Range(1,10), Regex('^[1-3]$')], Value: 12",
+      "output": "Error: Range violation"
+     }
+    ],
+    "inputs": "SOURCED/VALUE",
+    "name": "validate_all",
+    "outputs": "VALUE",
+    "purpose": "Executes a list of validation predicates in sequence, failing at the first violation."
+   },
+   "scenario": "A developer needs a parameter to be both a valid integer within a range AND match a specific regex pattern. They want to chain these validations so the command only proceeds if all pass.",
+   "target_cell": {
+    "family": "collection",
+    "interacting_rules": "2"
+   },
+   "title": "Combine multiple argument validation rules",
+   "why_not_variant": "Existing specs typically apply a single validation or a simple transform; this focuses on the composition of multiple distinct predicates."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r1-03",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "choice x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:support-foreign-enum-values",
+   "gap_ids": [
+    "scn:support-foreign-enum-values:d2bf4eed"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "ForeignType, 'val1'",
+      "output": "ForeignType.VAL1"
+     },
+     {
+      "input": "ForeignType, 'unknown'",
+      "output": "Error: Invalid foreign value"
+     },
+     {
+      "input": "ExternalLib.Enum, 'start'",
+      "output": "ExternalLib.Enum.START"
+     }
+    ],
+    "inputs": "RAW/SOURCED",
+    "name": "map_foreign_type",
+    "outputs": "VALUE",
+    "purpose": "Maps input string to a member of an externally defined type/enum via a provided lookup function."
+   },
+   "scenario": "A developer is using a third-party library that defines its own Enums. They want to map CLI strings directly to these external Enum variants without wrapping them in a local class.",
+   "target_cell": {
+    "family": "choice",
+    "interacting_rules": "1"
+   },
+   "title": "Support foreign enum values",
+   "why_not_variant": "Differs from standard Choice by requiring a mapping to an external type rather than internal strings."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r1-04",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "help-docs x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:disable-all-completion-descriptions",
+   "gap_ids": [
+    "scn:disable-all-completion-descriptions:eefd2ffe"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "{ 'show_descriptions': False }",
+      "output": "Completion engine updated"
+     },
+     {
+      "input": "{ 'show_descriptions': True }",
+      "output": "Completion engine updated"
+     },
+     {
+      "input": "{ 'case_sensitive': False }",
+      "output": "Completion engine updated"
+     }
+    ],
+    "inputs": "nothing",
+    "name": "configure_completion",
+    "outputs": "CONFIG",
+    "purpose": "Sets global flags for the shell completion generator, such as suppressing descriptions."
+   },
+   "scenario": "A developer wants to create a minimalist CLI where shell autocompletion suggests flags but does not display the help text associated with them in the terminal.",
+   "target_cell": {
+    "family": "help-docs",
+    "interacting_rules": "1"
+   },
+   "title": "Disable all completion descriptions",
+   "why_not_variant": "This is a global configuration for the completion engine, not a per-parameter help fragment."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r1-05",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "bound-range x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:customize-rendered-command-links",
+   "gap_ids": [
+    "scn:customize-rendered-command-links:d6e62e85"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "cmd 'install', Handler: lambda x: f'http://docs.com/{x}'",
+      "output": "http://docs.com/install"
+     },
+     {
+      "input": "cmd 'run', Handler: lambda x: f'[`{x}`]',",
+      "output": "[`run`]"
+     },
+     {
+      "input": "cmd 'test', Handler: lambda x: x.upper()",
+      "output": "TEST"
+     }
+    ],
+    "inputs": "CommandRef",
+    "name": "render_link",
+    "outputs": "String",
+    "purpose": "Transforms a command reference into a formatted string using a user-provided handler function."
+   },
+   "scenario": "In the generated documentation, a developer wants to change how commands are linked (e.g., adding a prefix or changing the URL format) using a custom callback.",
+   "target_cell": {
+    "family": "bound-range",
+    "interacting_rules": "1"
+   },
+   "title": "Customize rendered command links",
+   "why_not_variant": "Existing help fragments are static templates; this requires a dynamic callback for link generation."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r1-06",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "other x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:flag-value-file-completion-with-extensions",
+   "gap_ids": [
+    "scn:flag-value-file-completion-with-extensions:675750d2"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "['.json', '.yaml'], Dir: /etc/",
+      "output": "['/etc/config.json', '/etc/settings.yaml']"
+     },
+     {
+      "input": "['.txt'], Dir: /home/",
+      "output": "['<HOME>']"
+     },
+     {
+      "input": "['.exe'], Dir: /bin/",
+      "output": "['/bin/app.exe']"
+     }
+    ],
+    "inputs": "ExtensionList",
+    "name": "filter_completion_files",
+    "outputs": "FilteredFileList",
+    "purpose": "Restricts shell completion suggestions to files matching specific extension patterns."
+   },
+   "scenario": "A user is completing a flag that takes a config file. The developer wants the shell to only suggest files ending in .yaml or .json.",
+   "target_cell": {
+    "family": "other",
+    "interacting_rules": "1"
+   },
+   "title": "Flag value file completion with extensions",
+   "why_not_variant": "Existing file completion is generic; this adds a filter based on file extensions."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r1-07",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "help-docs x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:customize-documentation-output-via-callbacks",
+   "gap_ids": [
+    "scn:customize-documentation-output-via-callbacks:37e642bc"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "'Help text', Prepender: lambda x: 'Header\\n' + x",
+      "output": "Header\nHelp text"
+     },
+     {
+      "input": "'Help text', Appender: lambda x: x + '\\nFooter'",
+      "output": "Help text\nFooter"
+     },
+     {
+      "input": "'Help text', Transformer: lambda x: x.upper()",
+      "output": "HELP TEXT"
+     }
+    ],
+    "inputs": "DocString, CallbackList",
+    "name": "apply_doc_callback",
+    "outputs": "ModifiedDocString",
+    "purpose": "Passes the generated documentation through a series of user-defined pre/post processing functions."
+   },
+   "scenario": "A developer wants to inject a custom header or footer into the generated help files by providing a 'filePrepender' function.",
+   "target_cell": {
+    "family": "help-docs",
+    "interacting_rules": "1"
+   },
+   "title": "Customize documentation output via callbacks",
+   "why_not_variant": "This modifies the final output stream of the documentation generator rather than individual help fragments."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r1-08",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "default x 2",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:setting-default-values-for-processed-options",
+   "gap_ids": [
+    "scn:setting-default-values-for-processed-options:b56b1ebb"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "0 (for sum)",
+      "output": "Base state: 0"
+     },
+     {
+      "input": "[] (for list)",
+      "output": "Base state: []"
+     },
+     {
+      "input": "'default_user' (for string)",
+      "output": "Base state: 'default_user'"
+     }
+    ],
+    "inputs": "InitialValue",
+    "name": "set_initial_state",
+    "outputs": "StateSeed",
+    "purpose": "Defines the seed value used as the base for subsequent accumulation or processing operations."
+   },
+   "scenario": "A developer has a cumulative option (e.g., --add). They want to provide a starting value that is passed as the 'previous' value to the processing function on the first call.",
+   "target_cell": {
+    "family": "default",
+    "interacting_rules": "2"
+   },
+   "title": "Setting default values for processed options",
+   "why_not_variant": "Standard defaults replace the value if missing; this provides an initial state for a cumulative process."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r1-09",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "default x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:inheriting-arguments-from-parent-parsers",
+   "gap_ids": [
+    "scn:inheriting-arguments-from-parent-parsers:1bcba855"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "[CommonParser], Current: SubCmd",
+      "output": "SubCmd now has --verbose, --quiet"
+     },
+     {
+      "input": "[AuthParser, LogParser], Current: ApiCmd",
+      "output": "ApiCmd now has --token and --log-level"
+     },
+     {
+      "input": "[], Current: SimpleCmd",
+      "output": "SimpleCmd remains unchanged"
+     }
+    ],
+    "inputs": "ParentParserList",
+    "name": "inherit_params",
+    "outputs": "MergedParamSpecs",
+    "purpose": "Copies parameter definitions and their associated logic from one or more parent parser specifications to the current parser."
+   },
+   "scenario": "A developer has a set of common options (e.g., --verbose, --quiet) used across ten different commands. They want to define these once in a 'parent' parser and have all sub-commands inherit them.",
+   "target_cell": {
+    "family": "default",
+    "interacting_rules": "1"
+   },
+   "title": "Inheriting arguments from parent parsers",
+   "why_not_variant": "This is a structural inheritance of parameter definitions, not just sharing a default value."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r1-10",
+  "round": 1,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:enforce-mandatory-individual-flags",
+   "gap_ids": [
+    "scn:enforce-mandatory-individual-flags"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "--api-key=123",
+      "output": "PASS"
+     },
+     {
+      "input": "(missing)",
+      "output": "FAIL"
+     },
+     {
+      "input": "--other-flag=val",
+      "output": "FAIL"
+     }
+    ],
+    "inputs": "param: string",
+    "name": "require_flag",
+    "outputs": "CHECK",
+    "purpose": "Ensures a specific option is present in the CLI input source."
+   },
+   "scenario": "A developer wants to ensure that a specific flag (e.g., --api-key) is provided by the user; if missing, the CLI should report an error and stop execution. This differs from 'required' arguments as it applies specifically to optional flags.",
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "1"
+   },
+   "title": "Enforce Mandatory Individual Flags",
+   "why_not_variant": "Existing 'required' checks in the library typically apply to positional arguments or are handled via custom logic; this introduces a first-class mandatory flag constraint."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r2-01",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "collection x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:combine-multiple-argument-validation-rules",
+   "gap_ids": [
+    "scn:combine-multiple-argument-validation-rules"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "val='10', rules=[is_int, range(1,5)]",
+      "output": "FAIL"
+     },
+     {
+      "input": "val='3', rules=[is_int, range(1,5)]",
+      "output": "PASS"
+     },
+     {
+      "input": "val='abc', rules=[is_int, range(1,5)]",
+      "output": "FAIL"
+     }
+    ],
+    "inputs": "param: string, rules: list[Predicate]",
+    "name": "validate_chain",
+    "outputs": "VALUE",
+    "purpose": "Applies a sequence of validation rules to a value, failing if any rule in the chain fails."
+   },
+   "scenario": "A developer needs a single argument to satisfy multiple conditions, such as being both a valid integer and within a specific range. This allows for complex data integrity checks on a single input.",
+   "target_cell": {
+    "family": "collection",
+    "interacting_rules": "1"
+   },
+   "title": "Combine Multiple Argument Validation Rules",
+   "why_not_variant": "Existing specs focus on single validation predicates; this requires a mechanism to chain multiple distinct validators for one parameter."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r2-02",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "pattern x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:restrict-values-to-custom-enums",
+   "gap_ids": [
+    "scn:restrict-values-to-custom-enums"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "val='RED', enum=Color",
+      "output": "PASS"
+     },
+     {
+      "input": "val='PURPLE', enum=Color",
+      "output": "FAIL"
+     },
+     {
+      "input": "val='123', enum=Color",
+      "output": "FAIL"
+     }
+    ],
+    "inputs": "param: string, enum_class: Type[Enum]",
+    "name": "validate_enum",
+    "outputs": "VALUE",
+    "purpose": "Validates that a value is a valid member of the provided Enum class."
+   },
+   "scenario": "A developer wants to restrict an option's values to a set of Python Enum members. If the user provides an invalid value, the CLI should automatically list the valid enum names in the error message.",
+   "target_cell": {
+    "family": "pattern",
+    "interacting_rules": "1"
+   },
+   "title": "Restrict Values to Custom Enums",
+   "why_not_variant": "While Choice exists, this specifically integrates with Python's Enum types for type safety and automatic member discovery."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r2-03",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "choice x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:support-foreign-enum-values",
+   "gap_ids": [
+    "scn:support-foreign-enum-values"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "'active', map=Status.from_str",
+      "output": "Status.ACTIVE"
+     },
+     {
+      "input": "'unknown', map=Status.from_str",
+      "output": "ERROR"
+     },
+     {
+      "input": "'', map=Status.from_str",
+      "output": "ERROR"
+     }
+    ],
+    "inputs": "param: string, mapper: Callable",
+    "name": "map_to_type",
+    "outputs": "VALUE",
+    "purpose": "Maps a string input to a specific instance of an external type via a provided mapping function."
+   },
+   "scenario": "A developer needs to map CLI strings to enums defined in an external library they cannot modify. This allows the parser to translate input into foreign types without wrapping them in a local Choice type.",
+   "target_cell": {
+    "family": "choice",
+    "interacting_rules": "1"
+   },
+   "title": "Support Foreign Enum Values",
+   "why_not_variant": "This focuses on the mapping/translation layer to external types rather than simple internal validation."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r2-04",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "default x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:setting-default-values-for-processed-options",
+   "gap_ids": [
+    "scn:setting-default-values-for-processed-options"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "val=None, init=[1], fn=append",
+      "output": "[1]"
+     },
+     {
+      "input": "val='a', init=[1], fn=append",
+      "output": "[1, 'a']"
+     },
+     {
+      "input": "val='b', init=[], fn=append",
+      "output": "['b']"
+     }
+    ],
+    "inputs": "param: string, initial_value: any",
+    "name": "set_initial_value",
+    "outputs": "VALUE",
+    "purpose": "Sets a seed value that is passed as the first argument to any subsequent processing/accumulation functions."
+   },
+   "scenario": "A developer wants to provide a starting value that is passed into a processing function, allowing the function to accumulate values (e.g., adding to a base list). This enables cumulative option processing.",
+   "target_cell": {
+    "family": "default",
+    "interacting_rules": "1"
+   },
+   "title": "Setting Default Values for Processed Options",
+   "why_not_variant": "Standard defaults replace the value; this 'initial' default serves as the seed for a transformation or accumulation function."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r2-05",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "bound-range x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:customize-rendered-command-links",
+   "gap_ids": [
+    "scn:customize-rendered-command-links"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "'start', cb=lambda x: f'>> {x}'",
+      "output": "'>> start'"
+     },
+     {
+      "input": "'stop', cb=lambda x: x.upper()",
+      "output": "'STOP'"
+     },
+     {
+      "input": "'run', cb=lambda x: x",
+      "output": "'run'"
+     }
+    ],
+    "inputs": "cmd_name: string, callback: Callable",
+    "name": "render_link_callback",
+    "outputs": "string",
+    "purpose": "Intercepts the rendering of a command link and returns a custom string."
+   },
+   "scenario": "A developer wants to change how command names are displayed in the auto-generated help documentation (e.g., adding a prefix or changing case). This allows for branded and more readable output.",
+   "target_cell": {
+    "family": "bound-range",
+    "interacting_rules": "1"
+   },
+   "title": "Customize Rendered Command Links",
+   "why_not_variant": "This modifies the rendering logic of the help system rather than the content or structure of the parameters."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r2-06",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "help-docs x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:disable-all-completion-descriptions",
+   "gap_ids": [
+    "scn:disable-all-completion-descriptions"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "True",
+      "output": "(descriptions shown)"
+     },
+     {
+      "input": "False",
+      "output": "(descriptions hidden)"
+     },
+     {
+      "input": "False",
+      "output": "(descriptions hidden)"
+     }
+    ],
+    "inputs": "enabled: bool",
+    "name": "toggle_completion_desc",
+    "outputs": "void",
+    "purpose": "Globally enables or disables descriptions in shell completion output."
+   },
+   "scenario": "A developer wants to remove the descriptive text that appears next to options during shell autocompletion to reduce visual noise. This creates a minimalist completion experience.",
+   "target_cell": {
+    "family": "help-docs",
+    "interacting_rules": "1"
+   },
+   "title": "Disable All Completion Descriptions",
+   "why_not_variant": "This is a global configuration for the completion engine, not a per-parameter help setting."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r2-07",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "other x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:flag-value-file-completion-with-extensions",
+   "gap_ids": [
+    "scn:flag-value-file-completion-with-extensions"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "ext=['.json'], files=['a.json', 'b.txt']",
+      "output": "['a.json']"
+     },
+     {
+      "input": "ext=['.yaml'], files=['a.json', 'b.yaml']",
+      "output": "['b.yaml']"
+     },
+     {
+      "input": "ext=['.txt'], files=['a.json', 'b.yaml']",
+      "output": "[]"
+     }
+    ],
+    "inputs": "param: string, extensions: list[string]",
+    "name": "filter_completion_ext",
+    "outputs": "list[string]",
+    "purpose": "Restricts shell completion suggestions to files matching specific extensions."
+   },
+   "scenario": "A developer wants the shell to only suggest files with specific extensions (e.g., .json, .yaml) when completing a flag that expects a config file. This prevents users from selecting invalid files.",
+   "target_cell": {
+    "family": "other",
+    "interacting_rules": "1"
+   },
+   "title": "Flag Value File Completion with Extensions",
+   "why_not_variant": "Existing file completion is generic; this adds a filter based on file extensions."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r2-08",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "help-docs x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:customize-documentation-output-via-callbacks",
+   "gap_ids": [
+    "scn:customize-documentation-output-via-callbacks"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "'Help text', cb=lambda x: 'HEADER\\n'+x",
+      "output": "'HEADER\\nHelp text'"
+     },
+     {
+      "input": "'Help text', cb=lambda x: x.lower()",
+      "output": "'help text'"
+     },
+     {
+      "input": "'Help text', cb=lambda x: x",
+      "output": "'Help text'"
+     }
+    ],
+    "inputs": "content: string, callback: Callable",
+    "name": "doc_gen_callback",
+    "outputs": "string",
+    "purpose": "Executes a callback function during the documentation rendering phase to modify the final output string."
+   },
+   "scenario": "A developer wants to inject custom logic into the documentation generation process, such as prepending a header or modifying links globally. This allows for highly customized help files.",
+   "target_cell": {
+    "family": "help-docs",
+    "interacting_rules": "1"
+   },
+   "title": "Customize Documentation Output via Callbacks",
+   "why_not_variant": "This provides a hook into the generation pipeline rather than modifying static help strings."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r2-09",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "default x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:inheriting-arguments-from-parent-parsers",
+   "gap_ids": [
+    "scn:inheriting-arguments-from-parent-parsers"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "parents=[P1], P1.params=[--verbose]",
+      "output": "current.params=[--verbose]"
+     },
+     {
+      "input": "parents=[P1, P2], P1=[--v], P2=[--f]",
+      "output": "current.params=[--v, --f]"
+     },
+     {
+      "input": "parents=[], ...",
+      "output": "current.params=[]"
+     }
+    ],
+    "inputs": "parents: list[Parser]",
+    "name": "inherit_params",
+    "outputs": "void",
+    "purpose": "Copies parameter definitions from one or more parent parsers into the current parser."
+   },
+   "scenario": "A developer has several subcommands that all share a common set of arguments. They want to define these arguments once in a parent parser and have the children inherit them automatically.",
+   "target_cell": {
+    "family": "default",
+    "interacting_rules": "1"
+   },
+   "title": "Inheriting Arguments from Parent Parsers",
+   "why_not_variant": "This is a structural inheritance mechanism for parser configuration, not a value-level default."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r2-10",
+  "round": 2,
+  "schema_problem": null
+ },
+ {
+  "cell": "choice x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:enabling-suggestions-for-mistyped-inputs",
+   "gap_ids": [],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "--portt, ['--port', '--host']",
+      "output": "--port"
+     },
+     {
+      "input": "--verbos, ['--verbose', '--version']",
+      "output": "--verbose"
+     },
+     {
+      "input": "--xyz, ['--port', '--host']",
+      "output": ""
+     }
+    ],
+    "inputs": "raw_input: string, valid_options: list[string]",
+    "name": "suggest_correction",
+    "outputs": "suggestion: string|null",
+    "purpose": "Compare a mistyped input against available options and suggest the closest match based on Levenshtein distance."
+   },
+   "scenario": "A user types '--portt' instead of '--port'. The CLI should detect the typo and suggest 'Did you mean --port?' to improve UX.",
+   "target_cell": {
+    "family": "choice",
+    "interacting_rules": "1"
+   },
+   "title": "Enabling suggestions for mistyped inputs",
+   "why_not_variant": "Existing specs handle value validation, not flag name typos."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r3-01",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "presence x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:enforce-mandatory-individual-flags",
+   "gap_ids": [
+    "scn:enforce-mandatory-individual-flags"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "--api-key=123, ['cli']",
+      "output": "true"
+     },
+     {
+      "input": "",
+      "output": "false"
+     },
+     {
+      "input": "API_KEY=123, ['env']",
+      "output": "true"
+     }
+    ],
+    "inputs": "param: string, sources: list[string]",
+    "name": "ensure_flag_present",
+    "outputs": "boolean",
+    "purpose": "Verify that a specific flag was explicitly provided in the CLI input."
+   },
+   "scenario": "A developer wants to ensure that the '--api-key' flag is always provided. If missing, the CLI should report a specific error and exit.",
+   "target_cell": {
+    "family": "presence",
+    "interacting_rules": "1"
+   },
+   "title": "Enforce mandatory individual flags",
+   "why_not_variant": "Existing 'required' validation usually applies to arguments or values; this targets the presence of a specific flag."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r3-02",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "collection x 2",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:combine-multiple-argument-validation-rules",
+   "gap_ids": [
+    "scn:combine-multiple-argument-validation-rules"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "'data.txt', [NotEmpty, Regex('.*\\.txt$')], ",
+      "output": "true"
+     },
+     {
+      "input": "'', [NotEmpty, Regex('.*\\.txt$')], ",
+      "output": "false"
+     },
+     {
+      "input": "'data.jpg', [NotEmpty, Regex('.*\\.txt$')], ",
+      "output": "false"
+     }
+    ],
+    "inputs": "value: any, rules: list[Predicate]",
+    "name": "validate_composite",
+    "outputs": "boolean",
+    "purpose": "Apply a sequence of validation rules to a value, failing if any rule in the set fails."
+   },
+   "scenario": "A user needs a filename that must be both non-empty and match a specific regex pattern. The CLI should only proceed if all checks pass.",
+   "target_cell": {
+    "family": "collection",
+    "interacting_rules": "2"
+   },
+   "title": "Combine multiple argument validation rules",
+   "why_not_variant": "Existing specs apply single validations; this requires a logical AND of multiple distinct predicates."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r3-03",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "pattern x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:restrict-values-to-custom-enums",
+   "gap_ids": [
+    "scn:restrict-values-to-custom-enums"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "'INFO', LoggingLevel",
+      "output": "LoggingLevel.INFO"
+     },
+     {
+      "input": "'DEBUG', LoggingLevel",
+      "output": "LoggingLevel.DEBUG"
+     },
+     {
+      "input": "'UNKNOWN', LoggingLevel",
+      "output": ""
+     }
+    ],
+    "inputs": "value: string, enum_class: Type[Enum]",
+    "name": "validate_enum_member",
+    "outputs": "enum_member: Enum|null",
+    "purpose": "Check if a string value corresponds to a valid member of a provided Enum class."
+   },
+   "scenario": "A developer wants to restrict a '--level' option to a set of Python Enum members. If an invalid string is passed, the CLI should list the valid enum names.",
+   "target_cell": {
+    "family": "pattern",
+    "interacting_rules": "1"
+   },
+   "title": "Restrict values to custom enums",
+   "why_not_variant": "Differs from Choice by integrating directly with Python Enum types for type safety in the application logic."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r3-04",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "default x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:setting-default-values-for-processed-options",
+   "gap_ids": [
+    "scn:setting-default-values-for-processed-options"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "count, 0",
+      "output": "0"
+     },
+     {
+      "input": "list, []",
+      "output": "[]"
+     },
+     {
+      "input": "sum, 100",
+      "output": "100"
+     }
+    ],
+    "inputs": "param: string, seed_value: any",
+    "name": "seed_accumulator",
+    "outputs": "initial_state: any",
+    "purpose": "Provide an initial starting value to be used as the first 'previous' value in a cumulative processing chain."
+   },
+   "scenario": "A user provides a cumulative flag '--add 1 --add 2'. The processing function should start with a base value of 0 to allow summation.",
+   "target_cell": {
+    "family": "default",
+    "interacting_rules": "1"
+   },
+   "title": "Setting default values for processed options",
+   "why_not_variant": "Existing defaults are for missing values; this is a seed value for an accumulation/processing function."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r3-05",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "bound-range x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:customize-rendered-command-links",
+   "gap_ids": [
+    "scn:customize-rendered-command-links"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "'install', lambda x: f'https://docs/install'",
+      "output": "https://docs/install"
+     },
+     {
+      "input": "'run', lambda x: x.upper()",
+      "output": "RUN"
+     },
+     {
+      "input": "'test', lambda x: x",
+      "output": "test"
+     }
+    ],
+    "inputs": "command_name: string, callback: Callable",
+    "name": "transform_help_link",
+    "outputs": "rendered_string: string",
+    "purpose": "Apply a callback to transform how a command name is rendered in the help text."
+   },
+   "scenario": "In the generated help documentation, a developer wants to replace standard command names with branded aliases or URLs.",
+   "target_cell": {
+    "family": "bound-range",
+    "interacting_rules": "1"
+   },
+   "title": "Customize rendered command links",
+   "why_not_variant": "Existing help fragments are static; this introduces a dynamic transformation of the command reference."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r3-06",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "help-docs x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:disable-all-completion-descriptions",
+   "gap_ids": [
+    "scn:disable-all-completion-descriptions"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "false",
+      "output": "descriptions_disabled"
+     },
+     {
+      "input": "true",
+      "output": "descriptions_enabled"
+     },
+     {
+      "input": "false",
+      "output": "descriptions_disabled"
+     }
+    ],
+    "inputs": "enabled: boolean",
+    "name": "set_completion_verbosity",
+    "outputs": "config_state: any",
+    "purpose": "Toggle whether descriptions are included in shell completion responses."
+   },
+   "scenario": "A developer wants a minimalist shell experience where autocompletion suggests flags but does not print the help text for each flag.",
+   "target_cell": {
+    "family": "help-docs",
+    "interacting_rules": "1"
+   },
+   "title": "Disable all completion descriptions",
+   "why_not_variant": "This is a global configuration for the completion engine, not a per-parameter help attribute."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r3-07",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "choice x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:support-foreign-enum-values",
+   "gap_ids": [
+    "scn:support-foreign-enum-values"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "'UTF-8', EncodingType",
+      "output": "EncodingType.UTF_8"
+     },
+     {
+      "input": "'ASCII', EncodingType",
+      "output": "EncodingType.ASCII"
+     },
+     {
+      "input": "'INVALID', EncodingType",
+      "output": ""
+     }
+    ],
+    "inputs": "value: string, target_type: Type",
+    "name": "map_to_external_type",
+    "outputs": "instance: any|null",
+    "purpose": "Map a string input to a member of an external type using a provided mapping dictionary or reflection."
+   },
+   "scenario": "A CLI needs to accept values from an Enum defined in a third-party library without wrapping that library's types.",
+   "target_cell": {
+    "family": "choice",
+    "interacting_rules": "1"
+   },
+   "title": "Support foreign enum values",
+   "why_not_variant": "Focuses on mapping external strings to types the library doesn't own, unlike internal Choice."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r3-08",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "other x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:flag-value-file-completion-with-extensions",
+   "gap_ids": [
+    "scn:flag-value-file-completion-with-extensions"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "['a.txt', 'b.yaml'], ['.yaml']",
+      "output": "['b.yaml']"
+     },
+     {
+      "input": "['a.json', 'b.yaml'], ['.json', '.yaml']",
+      "output": "['a.json', 'b.yaml']"
+     },
+     {
+      "input": "['a.txt'], ['.yaml']",
+      "output": "[]"
+     }
+    ],
+    "inputs": "files: list[string], extensions: list[string]",
+    "name": "filter_files_by_extension",
+    "outputs": "filtered_files: list[string]",
+    "purpose": "Filter the list of files suggested by shell completion to only those matching specific extensions."
+   },
+   "scenario": "A user is completing a flag '--config <file>'. The CLI should only suggest files ending in .yaml or .json.",
+   "target_cell": {
+    "family": "other",
+    "interacting_rules": "1"
+   },
+   "title": "Flag value file completion with extensions",
+   "why_not_variant": "Existing file completion is generic; this adds a filter based on file extensions."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r3-09",
+  "round": 3,
+  "schema_problem": null
+ },
+ {
+  "cell": "help-docs x 1",
+  "cell_computed": false,
+  "item": {
+   "capability_id": "cap:command-line-parsing:customize-documentation-output-via-callbacks",
+   "gap_ids": [
+    "scn:customize-documentation-output-via-callbacks"
+   ],
+   "kind": "needs_new_op",
+   "new_op": {
+    "examples": [
+     {
+      "input": "'Help text', lambda x: 'DISCLAIMER\\n' + x",
+      "output": "DISCLAIMER\nHelp text"
+     },
+     {
+      "input": "'Help text', lambda x: x.upper()",
+      "output": "HELP TEXT"
+     },
+     {
+      "input": "'Help text', lambda x: x",
+      "output": "Help text"
+     }
+    ],
+    "inputs": "content: string, callback: Callable",
+    "name": "apply_doc_filter",
+    "outputs": "final_content: string",
+    "purpose": "Pass the final rendered documentation through a user-defined callback for post-processing."
+   },
+   "scenario": "A developer wants to prepend a legal disclaimer or custom header to every generated help file using a callback function.",
+   "target_cell": {
+    "family": "help-docs",
+    "interacting_rules": "1"
+   },
+   "title": "Customize documentation output via callbacks",
+   "why_not_variant": "Existing help is template-based; this allows arbitrary code to modify the final output string."
+  },
+  "kind": "needs_new_op",
+  "pid": "click-r3-10",
+  "round": 3,
+  "schema_problem": null
+ }
+]

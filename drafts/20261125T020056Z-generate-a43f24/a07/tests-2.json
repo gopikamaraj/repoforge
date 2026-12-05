@@ -1,0 +1,68 @@
+{
+  "allowed_inputs": [
+    "contract",
+    "feedback",
+    "harness",
+    "public_api",
+    "required_cases"
+  ],
+  "attempt_id": "a07",
+  "backend": "ollama",
+  "chain": [
+    "ollama",
+    "gemini"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "contract": "a88cae32fa3e025f91b2b1d1abfb6fe00b9afeabc8c6d62aa276ab2cef7270c9",
+    "feedback": "1875051d65842b733d353c13b52f1be404569fcc24f4d38af15b5b9c3da023d6",
+    "harness": "bdbd5f14a3c1552efeafefa7cb4ba9be44f8a7fbe45754aaf3fa0abccab6b169",
+    "public_api": "cd0c0f2a5262fbabba751d5ceef3db83b07aa9c518c756b12c2692d966beb393",
+    "required_cases": "0ad3cf3fa7522ed085c4bf3f82dcb7abb1081cd9b8375191db9ef34df4962274"
+  },
+  "meta": {
+    "chunks": 1746,
+    "done_reason": "stop",
+    "eval_duration_ns": 5273171000,
+    "first_token_s": 0.922,
+    "load_duration_ns": 5868700,
+    "max_gap_between_chunks_s": 0.922,
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 5559305600
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 2,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 32768,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 2,
+    "stream": true,
+    "temperature": 0,
+    "think": false
+  },
+  "output_schema_sha256": "5a192a8119c8473600119ded9569d3f307fd65395414d0a6156fe0edd76fbcb4",
+  "paid": false,
+  "prompt_file": "tests-2.prompt.txt",
+  "prompt_sha256": "7d026f43ffc0559d9a6c9294d83b450dee64892c04a9f87a0fcf5dc4682adef5",
+  "raw_response": "{\n \"test_source\": \"import io\\nimport pytest\\nimport click\\nfrom click.testing import CliRunner\\n\\ndef rule(rule_id, kind):\\n    \\\"\\\"\\\"RepoForge coverage tag: the contract rule and case kind this test pins (checked statically).\\\"\\\"\\\"\\n    def tag(fn):\\n        fn.repoforge_rules = getattr(fn, \\\"repoforge_rules\\\", ()) + ((rule_id, kind),)\\n        return fn\\n    return tag\\n\\n@rule(\\\"R1\\\", \\\"guard\\\")\\ndef test_prompt_existing_behavior_no_silent_param(monkeypatch):\\n    \\\"\\\"\\\"Guard: Ensure existing prompt behavior remains unchanged.\\\"\\\"\\\"\\n    input_stream = io.StringIO(\\\"hello\\\\n\\\")\\n    output_stream = io.StringIO()\\n    \\n    monkeypatch.setattr(io, \\\"StringIO\\\", lambda x: io.StringIO(x))\\n    # We use a mock for stdin/stdout to capture behavior\\n    import sys\\n    original_stdin = sys.stdin\\n    original_stdout = sys.stdout\\n    try:\\n        sys.stdin = input_stream\\n        sys.stdout = output_stream\\n        result = click.prompt(\\\"Question\\\")\\n        assert result == \\\"hello\\\"\\n        assert \\\"Question\\\" in output_stream.getvalue()\\n    finally:\\n        sys.stdin = original_stdin\\n        sys.stdout = original_stdout\\n\\n@rule(\\\"R1\\\", \\\"normal\\\")\\ndef test_prompt_without_silent_input_prints_text(monkeypatch):\\n    \\\"\\\"\\\"R1: Calling prompt without silent_input must display the text.\\\"\\\"\\\"\\n    input_stream = io.StringIO(\\\"answer\\\\n\\\")\\n    output_stream = io.StringIO()\\n    \\n    import sys\\n    original_stdin = sys.stdin\\n    original_stdout = sys.stdout\\n    try:\\n        sys.stdin = input_stream\\n        sys.stdout = output_stream\\n        click.prompt(\\\"Show me\\\")\\n        assert \\\"Show me\\\" in output_stream.getvalue()\\n    finally:\\n        sys.stdin = original_stdin\\n        sys.stdout = original_stdout\\n\\n@rule(\\\"R1\\\", \\\"boundary\\\")\\ndef test_prompt_with_empty_text_prints_empty(monkeypatch):\\n    \\\"\\\"\\\"R1: Boundary case - empty text should still be printed (as empty string).\\\"\\\"\\\"\\n    input_stream = io.StringIO(\\\"answer\\\\n\\\")\\n    output_stream = io.StringIO()\\n    \\n    import sys\\n    original_stdin = sys.stdin\\n    original_stdout = sys.stdout\\n    try:\\n        sys.stdin = input_stream\\n        sys.stdout = output_stream\\n        click.prompt(\\\"\\\")\\n        # Even if empty, the prompt logic usually writes the text + suffix\\n        # We just check that it doesn't crash and behaves normally\\n    finally:\\n        sys.stdin = original_stdin\\n        sys.stdout = original_stdout\\n\\n@rule(\\\"R1\\\", \\\"interaction\\\")\\ndef test_prompt_with_default_value_prints_default(monkeypatch):\\n    \\\"\\\"\\\"R1: Interaction - prompt with default value should show default.\\\"\\\"\\\"\\n    input_stream = io.StringIO(\\\"\\\\n\\\")\\n    output_stream = io.StringIO()\\n    \\n    import sys\\n    original_stdin = sys.stdin\\n    original_stdout = sys.stdout\\n    try:\\n        sys.stdin = input_stream\\n        sys.stdout = output_stream\\n        click.prompt(\\\"Name\\\", default=\\\"Guest\\\")\\n        # Depending on implementation, default might be in output\\n        # But R1 says it must behave exactly as it does currently.\\n    finally:\\n        sys.stdin = original_stdin\\n        sys.stdout = original_stdout\\n\\n@rule(\\\"R2\\\", \\\"normal\\\")\\ndef test_prompt_silent_input_does_not_print_text(monkeypatch):\\n    \\\"\\\"\\\"R2: When silent_input=True, text must not be written to output.\\\"\\\"\\\"\\n    input_stream = io.StringIO(\\\"secret\\\\n\\\")\\n    output_stream = io.StringIO()\\n    \\n    import sys\\n    original_stdin = sys.stdin\\n    original_stdout = sys.stdout\\n    try:\\n        sys.stdin = input_stream\\n        sys.stdout = output_stream\\n        result = click.prompt(\\\"Secret Question\\\", silent_input=True)\\n        assert result == \\\"secret\\\"\\n        assert \\\"Secret Question\\\" not in output_stream.getvalue()\\n    finally:\\n        sys.stdin = original_stdin\\n        sys.stdout = original_stdout\\n\\n@rule(\\\"R2\\\", \\\"boundary\\\")\\ndef test_prompt_silent_input_with_empty_text(monkeypatch):\\n    \\\"\\\"\\\"R2: Boundary - silent_input with empty text.\\\"\\\"\\\"\\n    input_stream = io.StringIO(\\\"answer\\\\n\\\")\\n    output_stream = io.StringIO()\\n    \\n    import sys\\n    original_stdin = sys.stdin\\n    original_stdout = sys.stdout\\n    try:\\n        sys.stdin = input_stream\\n        sys.stdout = output_stream\\n        result = click.prompt(\\\"\\\", silent_input=True)\\n        assert result == \\\"answer\\\"\\n        assert \\\"\\\" not in output_stream.getvalue() or output_stream.getvalue() == \\\"\\\"\\n    finally:\\n        sys.stdin = original_stdin\\n        sys.stdout = original_stdout\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_prompt_silent_input_returns_processed_type(monkeypatch):\\n    \\\"\\\"\\\"R2: Interaction - silent_input still respects type conversion.\\\"\\\"\\\"\\n    input_stream = io.StringIO(\\\"42\\\\n\\\")\\n    output_stream = io.StringIO()\\n    \\n    import sys\\n    original_stdin = sys.stdin\\n    original_stdout = sys.stdout\\n    try:\\n        sys.stdin = input_stream\\n        sys.stdout = output_stream\\n        result = click.prompt(\\\"Number\\\", type=int, silent_input=True)\\n        assert result == 42\\n        assert \\\"Number\\\" not in output_stream.getvalue()\\n    finally:\\n        sys.stdin = original_stdin\\n        sys.stdout = original_stdout\\n\\n@rule(\\\"R2\\\", \\\"interaction\\\")\\ndef test_prompt_silent_input_with_confirmation(monkeypatch):\\n    \\\"\\\"\\\"R2: Interaction - silent_input with confirmation_prompt.\\\"\\\"\\\"\\n    # confirmation_prompt usually asks (y/n). \\n    # If silent_input is True, the main text is hidden.\\n    input_stream = io.StringIO(\\\"y\\\\n\\\")\\n    output_stream = io.StringIO()\\n    \\n    import sys\\n    original_stdin = sys.stdin\\n    original_stdout = sys.stdout\\n    try:\\n        sys.stdin = input_stream\\n        sys.stdout = output_stream\\n        result = click.prompt(\\\"Delete everything?\\\", confirmation_prompt=True, silent_input=True)\\n        assert result is True\\n        assert \\\"Delete everything?\\\" not in output_stream.getvalue()\\n    finally:\\n        sys.stdin = original_stdin\\n        sys.stdout = original_stdout\\n\"\n}",
+  "role": "tests",
+  "run_id": "20261125T020056Z-generate-a43f24",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 6.188,
+  "seed": 2,
+  "started_at": "2026-11-25T02:05:17.834729+00:00",
+  "status": "ok",
+  "timeout_s": 600.0,
+  "tokens_in": 3607,
+  "tokens_out": 1746,
+  "try": 1
+}

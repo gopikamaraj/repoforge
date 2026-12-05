@@ -1,0 +1,20 @@
+{
+ "a_op_name": "validate_all",
+ "b_summary": "Checks if a string value satisfies all provided validation rules (NotEmpty, is_int).",
+ "c_params": [
+  {
+   "name": "value",
+   "type": "str"
+  },
+  {
+   "name": "rules",
+   "type": "list[str]"
+  }
+ ],
+ "d_returns": "bool",
+ "e_semantics_py": "from typing import List\n\ndef evaluate(bound: dict) -> bool:\n    val = bound.get('value', '')\n    rules = bound.get('rules', [])\n    for rule in rules:\n        if rule == 'NotEmpty':\n            if not val:\n                return False\n        elif rule == 'is_int':\n            if not (val.isdigit() or (val.startswith('-') and val[1:].isdigit())):\n                return False\n        else:\n            # Undefined rules fail by default to ensure total behavior\n            return False\n    return True",
+ "f_laws_py": "from hypothesis import given, strategies as st\nfrom semantics import evaluate\n\n@given(st.text(), st.lists(st.text()))\ndef test_law_empty_rules_always_true(val, rules):\n    assert evaluate({'value': val, 'rules': []}) is True\n\n@given(st.text(), st.lists(st.text()))\ndef test_law_idempotency(val, rules):\n    res1 = evaluate({'value': val, 'rules': rules})\n    res2 = evaluate({'value': val, 'rules': rules})\n    assert res1 == res2\n\n@given(st.text(), st.text())\ndef test_law_single_rule_repeat(val, r):\n    res1 = evaluate({'value': val, 'rules': [r, r]})\n    res2 = evaluate({'value': val, 'rules': [r]})\n    assert res1 == res2",
+ "g_unit_tests_py": "from semantics import evaluate\n\ndef test_not_empty_pass():\n    assert evaluate({'value': 'abc', 'rules': ['NotEmpty']}) is True\n\ndef test_not_empty_fail():\n    assert evaluate({'value': '', 'rules': ['NotEmpty']}) is False\n\ndef test_is_int_pass():\n    assert evaluate({'value': '123', 'rules': ['is_int']}) is True\n\ndef test_is_int_fail():\n    assert evaluate({'value': 'abc', 'rules': ['is_int']}) is False\n\ndef test_chain_pass():\n    assert evaluate({'value': '123', 'rules': ['NotEmpty', 'is_int']}) is True\n\ndef test_chain_fail():\n    assert evaluate({'value': '', 'rules': ['NotEmpty', 'is_int']}) is False",
+ "h_lean_def": "def apply (value : String) (rules : List String) : Bool :=\n  match rules with\n  | [] => true\n  | r :: rs => \n    let ok := \n      if r == \"NotEmpty\" then value != \"\"\n      else if r == \"is_int\" then \n        (value != \"\") && (value.all (λ c => c.isDigit))\n      else false\n    ok && apply value rs",
+ "i_lean_laws": "theorem law_empty_rules (v : String) : apply v [] = true := by\n  simp [apply]\n\ntheorem law_idempotency (v : String) (rs : List String) : apply v rs = apply v rs := by\n  rfl\n\ntheorem law_single_rule_repeat (v : String) (r : String) : apply v [r, r] = apply v [r] := by\n  simp [apply]\n  let ok := if r == \"NotEmpty\" then v != \"\" else if r == \"is_int\" then (v != \"\") && (v.all (λ c => c.isDigit)) else false\n  simp [apply, ok]\n  rw [Bool.and_self]"
+}

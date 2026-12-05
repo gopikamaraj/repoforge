@@ -1,0 +1,70 @@
+# Phase 1 replay spec for click bf1e8be9 "show correct value for flag default when using default_map".
+# Provenance: human-authored (this session), from the commit's CHANGES entry and tests (dev set).
+# migrated by scripts/research/p2_migrate.py (preserve); target era 8.1; explicit deltas left: none
+schema_version: repoforge-ir/1
+id: r-bf1e8be9
+kind: bugfix
+title: A boolean switch's help default follows default_map
+summary: The default shown in a --flag/--no-flag option's help is taken from the context's default_map when it has a value
+  for the option.
+repo:
+  adapter: click
+  commit: bf1e8be90c46428f8bf8b45f295af80cfaf2e188
+  tag: ''
+provenance: human-authored
+command:
+  name: cli
+  params:
+  - name: name
+    decls:
+    - --name
+    secondary:
+    - --no-name
+    kind: flag
+    attrs:
+      show_default: true
+      help: name flag
+ops:
+- id: name_cli
+  op: read_source
+  param: name
+  source: cli
+- id: name_con
+  op: read_source
+  param: name
+  source: config
+- id: name_def
+  op: read_source
+  param: name
+  source: default
+- id: name_src
+  op: resolve_precedence
+  param: name
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - name_cli
+  - name_con
+  - name_def
+- id: help_names
+  op: help_fragment
+  slot: names
+  params: &id001
+  - name
+- id: help_text
+  op: help_fragment
+  slot: help
+  params: *id001
+- id: help_default
+  op: help_fragment
+  slot: extra
+  key: default
+  template: 'default: {value}'
+  params: *id001
+  default_from: default_map
+unexpressed: []
+target:
+  repo: click
+  version: 8.1.8

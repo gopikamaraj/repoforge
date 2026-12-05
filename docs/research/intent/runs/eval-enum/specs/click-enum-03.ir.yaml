@@ -1,0 +1,59 @@
+# Candidate click-enum-03 (enumerator); counted = false. Do not edit: regenerate.
+schema_version: repoforge-ir/1
+id: max-chars-min-chars
+kind: feature
+title: 'max_chars, min_chars: new keywords for the Path type'
+summary: 'New keyword(s) on click.Path for an argument of the path type: a value longer than max_chars (characters,
+  or items for a repeated parameter) is rejected; a value shorter than min_chars (characters, or items for a repeated
+  parameter) is rejected.'
+provenance: deterministic
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}
+api:
+- {kind: new_parameter, owner: Path, name: max_chars, value_type: int, signature: 'click.Path(..., max_chars=None)',
+  doc: 'A value longer than max_chars (characters, or items for a repeated parameter) is rejected.', binds: length.max}
+- {kind: new_parameter, owner: Path, name: min_chars, value_type: int, signature: 'click.Path(..., min_chars=None)',
+  doc: 'A value shorter than min_chars (characters, or items for a repeated parameter) is rejected.', binds: length.min}
+command:
+  name: cli
+  params:
+  - name: label
+    kind: argument
+    type: Path
+    api_args: {max_chars: 3, min_chars: 2}
+  - name: name
+    decls: [--name]
+ops:
+- {id: label_cli, op: read_source, param: label, source: cli}
+- {id: label_con, op: read_source, param: label, source: config}
+- {id: label_def, op: read_source, param: label, source: default}
+- id: label_src
+  op: resolve_precedence
+  param: label
+  order: [cli, config, default]
+  after: [label_cli, label_con, label_def]
+- id: label_length_max
+  op: validate
+  param: label
+  after: [label_src]
+  on_error: label_length_max_msg
+  predicate: {kind: length, max: 3, max_inclusive: true, applies_to: value, skip_when_default: false}
+- id: label_length_max_msg
+  op: format_error
+  error_class: bad_parameter
+  template: got {count} characters or items, but at most {limit} are allowed.
+  fields: {count: count, limit: limit}
+- id: label_length_min
+  op: validate
+  param: label
+  after: [label_length_max]
+  on_error: label_length_min_msg
+  predicate: {kind: length, min: 2, min_inclusive: true, applies_to: value, skip_when_default: false}
+- id: label_length_min_msg
+  op: format_error
+  error_class: bad_parameter
+  template: got {count} characters or items, but at least {limit} are required.
+  fields: {count: count, limit: limit}
+- {id: name_cli, op: read_source, param: name, source: cli}
+- {id: name_cfg, op: read_source, param: name, source: config}
+- {id: name_def, op: read_source, param: name, source: default}
+unexpressed: []

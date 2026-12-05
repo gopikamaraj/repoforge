@@ -1,0 +1,82 @@
+{
+  "allowed_inputs": [
+    "anchor_source",
+    "api",
+    "api_facts",
+    "error",
+    "feedback",
+    "public_cases",
+    "rules"
+  ],
+  "attempt_id": "a04",
+  "backend": "ollama",
+  "candidate": 2,
+  "chain": [
+    "ollama"
+  ],
+  "cost_basis": "free (local)",
+  "cost_usd": 0.0,
+  "fallback": false,
+  "fallback_reason": null,
+  "inputs_sha256": {
+    "anchor_source": "f5c80b72b08a434a128fae0ea77b6605d29ec1138750189feef515b1d3a2576b",
+    "api": "06084f43dc9f07c73fab0f3dc20a09fcdf7ebf62b1dce246f5156955b3ec8880",
+    "api_facts": "7232826fe73300d6188cd45287a82fd79a1ff51d331acd534cb65a3021b0b852",
+    "error": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "feedback": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "public_cases": "ec6484b8905e42867ed80a8f622104639730793c33a7556c44c9936a47838567",
+    "rules": "68043a802949215d5c8887b70bba5a12be280a626775fded1073fdbd376997ba"
+  },
+  "meta": {
+    "chunks": 1062,
+    "context": {
+      "estimated_prompt_tokens": 3359,
+      "num_ctx": 65536,
+      "output_tokens": 1062,
+      "prompt_chars": 10075,
+      "prompt_tokens": 2758,
+      "used_fraction": 0.0583
+    },
+    "done_reason": "stop",
+    "eval_duration_ns": 3601257000,
+    "first_token_s": 0.938,
+    "load_duration_ns": 5117500,
+    "max_gap_between_chunks_s": 0.938,
+    "server": "primary",
+    "thinking": "",
+    "thinking_chars": 0,
+    "total_duration_ns": 3735666200
+  },
+  "model_digest": "08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+  "model_reported": "gemma4:26b",
+  "model_requested": "gemma4:26b",
+  "n": 23,
+  "options": {
+    "format": "json-schema",
+    "max_call_s": 1800.0,
+    "num_ctx": 65536,
+    "num_predict": 12000,
+    "read_timeout_s": 600.0,
+    "seed": 7,
+    "stream": true,
+    "temperature": 0.7,
+    "think": false
+  },
+  "output_schema_sha256": "5a7a3acee5612f001c72ae736b6f1c30863f2ecabc5918f027aa167d66fe70e6",
+  "paid": false,
+  "prompt_file": "D-reference-23.prompt.txt",
+  "prompt_sha256": "8aa1184ce216276db013eab89af08311c5dc79fd05bfc309c1a93b9a6412fde9",
+  "raw_response": "{\n \"edits\": [\n  {\n   \"path\": \"src/click/formatting.py\",\n   \"op\": \"insert_after_symbol\",\n   \"symbol\": \"wrap_text\",\n   \"new\": \"def format_help_list(\\n    items: list[str],\\n    bullet: str = '-',\\n    indent: int = 2,\\n    width: int = 78,\\n) -> str:\\n    \\\"\\\"\\\"Returns a string of wrapped, bulleted items.\\\"\\\"\\\"\\n    lines = []\\n    for item in items:\\n        # The first line of the item starts with the bullet and a space.\\n        # Subsequent lines must be indented by 'indent' spaces relative to the bullet's position.\\n        # However, the rule R2 shows: '- a long\\\\n-  item' where width=10, indent=2.\\n        # '- ' is 2 chars. 'a long' is 6 chars. Total 8. \\n        # The next line is '- ' (2 chars) + ' ' * indent (2) + 'item' (4) = 8 chars.\\n        # Wait, R2: '- a long\\\\n-  item'. \\n        # '- a long' is 8 chars. \\n        # '-  item' is 7 chars. \\n        # The bullet is '-'. The indent is 2. \\n        # The first line is: bullet + ' ' + text\\n        # Subsequent lines are: bullet + ' ' * (indent + 1) + wrapped_text\\n        # Let's look at R2 again: indent=2. \\n        # '- a long' (length 8). Next line starts with '-  item'.\\n        # '- ' is 2 chars. Then 2 spaces (indent). Then 'item'. Total '-  item' is 7.\\n        # If indent=2, subsequent indent should be ' ' * (indent + 1) if we include the bullet.\\n        # No, the bullet is part of the first line. \\n        # Let's use wrap_text.\\n        first_line_prefix = f\\\"{bullet} \\\"\\n        subsequent_indent = f\\\"{bullet}{\\\" \\\" * indent} \\\"\\n        # Actually, R2 says: '- a long\\\\n-  item'. \\n        # '-' (bullet) + ' ' (space) + 'a long' (text)\\n        # '-' (bullet) + '  ' (2 spaces) + 'item' (text)\\n        # So subsequent_indent is bullet + ' ' * indent.\\n        # Let's re-evaluate: \\n        # bullet='-', indent=2. \\n        # first_line_prefix = '- '\\n        # subsequent_indent = '-  ' (bullet + 2 spaces)\\n        # But wait, if subsequent_indent is '-  ', then 'item' follows it.\\n        # '-  item' (length 7). \\n        # If we use wrap_text(item, width=width-len(first_line_prefix), initial_indent=first_line_prefix, subsequent_indent=subsequent_indent):\\n        # width=10. len(first_line_prefix)=2. \\n        # width for wrap_text = 10 - 2 = 8? No, wrap_text handles its own indents.\\n        # Let's try: \\n        # wrapper = TextWrapper(width=width, initial_indent=f\\\"{bullet} \\\", subsequent_indent=f\\\"{bullet}{\\\" \\\" * indent} \\\")\\n        # wrapper.fill(\\\"a long item\\\")\\n        # If width=10, bullet='-', indent=2:\\n        # line 1: '- a long' (8 chars) - OK\\n        # line 2: '-  item' (7 chars) - OK\\n        # This matches R2.\\n        \\n        from ._textwrap import TextWrapper\\n        wrapper = TextWrapper(\\n            width=width,\\n            initial_indent=f\\\"{bullet} \\\",\\n            subsequent_indent=f\\\"{bullet}{\\\" \\\" * indent} \\\",\\n            replace_whitespace=False,\\n        )\\n        lines.append(wrapper.fill(item))\\n    return \\\"\\\\n\\\".join(lines)\\n\"\n  },\n  {\n   \"path\": \"src/click/__init__.py\",\n   \"op\": \"insert_after_symbol\",\n   \"symbol\": \"wrap_text\",\n   \"new\": \"from .formatting import format_help_list\\nfrom .formatting import HelpFormatter as HelpFormatter\\nfrom .formatting import wrap_text as wrap_text\"\n  }\n ]\n}",
+  "role": "D-reference",
+  "run_id": "20261125T153113Z-generate-0bb11d",
+  "schema": "repoforge-draft-call/1",
+  "seconds": 4.532,
+  "seed": 5,
+  "started_at": "2026-11-25T16:27:38.237092+00:00",
+  "status": "ok",
+  "temperature": 0.7,
+  "timeout_s": 600.0,
+  "tokens_in": 2758,
+  "tokens_out": 1062,
+  "try": 1
+}
