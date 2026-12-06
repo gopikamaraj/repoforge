@@ -13,18 +13,43 @@ function listItems(body) {
   return out;
 }
 
-function processDiagram() {
+function processDiagram(flow) {
+  // The step list is static (content/factory.md); who made Plan, Idea and Spec (IR) comes from each task's own
+  // provenance record (api p/flow), so the picture changes with the task chosen.
   const s = section("factory", "process");
   const items = listItems(s && s.body);
-  const kind = (k) => ({ code: "code", search: "search", human: "human", harbor: "harbor", model: "model" }[k] || "code");
-  const steps = items.map((it, i) => ({ id: "p" + i, label: it.label, sub: it.kind, kind: kind(it.kind) }));
-  const svg = SVG.flow(steps, { cols: 5, snake: true, bw: 168, bh: 58, title: "Factory process flow",
-    desc: items.map((it, i) => `${i + 1}. ${it.label} (${it.kind}): ${it.caption}`).join(" ") });
-  return h("div", { class: "card", id: "process-diagram" },
-    h("h3", {}, "Process flow ", s && s.status === "draft" ? h("span", { class: "draft" }, "draft") : "", " ", (s && s.sources || []).map((x) => srcChip(x))),
-    SVG.figure(svg, { header: ["#", "Step", "Who", "What"], rows: items.map((it, i) => [String(i + 1), it.label, it.kind, it.caption]) }),
-    h("div", { class: "legend" }, h("span", {}, h("i", { class: "rung-code" }), "code"), h("span", {}, h("i", { class: "rung-search" }), "search / ladder"),
-      h("span", {}, h("i", { class: "rung-human" }), "human"), h("span", {}, h("i", { class: "rung-code" }), "Harbor (proof)")));
+  const tasks = (flow && flow.tasks) || [];
+  const keyOf = { Plan: "plan", Idea: "idea", "Spec (IR)": "spec" };
+  const kindOf = (who) => (/^Claude Code/.test(who) ? "dev" : /^model/.test(who) ? "model" : "code");
+  const card = h("div", { class: "card", id: "process-diagram" });
+  const pick = h("select", { "aria-label": "Task whose process flow is shown" });
+  for (const [label, set] of [["Set A: counted tasks and reference examples", "A"], ["Set B: made by the factory (shown, not counted)", "B"]]) {
+    const og = h("optgroup", { label });
+    tasks.filter((t) => t.set === set).forEach((t) => og.append(h("option", { value: t.id }, t.id)));
+    pick.append(og);
+  }
+  const draw = () => {
+    const t = tasks.find((x) => x.id === pick.value) || tasks[0];
+    const rows = items.map((it) => {
+      const k = keyOf[it.label];
+      const who = k && t ? t[k] : it.kind;
+      return { ...it, kind: who };
+    });
+    const steps = rows.map((it, i) => ({ id: "p" + i, label: it.label, sub: it.kind, kind: /^(code|search|harbor)$/.test(it.kind) ? it.kind : kindOf(it.kind) }));
+    const svg = SVG.flow(steps, { cols: 5, snake: true, bw: 168, bh: 58, title: "Factory process flow" + (t ? " for " + t.id : ""),
+      desc: rows.map((it, i) => `${i + 1}. ${it.label} (${it.kind}): ${it.caption}`).join(" ") });
+    card.replaceChildren(
+      h("h3", {}, "Process flow ", (s && s.sources || []).map((x) => srcChip(x)), t ? [" ", srcChip(t.source)] : ""),
+      h("div", { class: "filterbar" }, h("label", {}, "Show the flow of ", pick),
+        t ? h("span", { class: "muted small" }, t.set_label + ". " + t.note) : ""),
+      SVG.figure(svg, { header: ["#", "Step", "Who", "What"], rows: rows.map((it, i) => [String(i + 1), it.label, it.kind, it.caption]) }),
+      h("div", { class: "legend" }, h("span", {}, h("i", { class: "rung-human" }), "Claude Code (dev)"), h("span", {}, h("i", { class: "rung-advisor" }), "model"),
+        h("span", {}, h("i", { class: "rung-code" }), "code"), h("span", {}, h("i", { class: "rung-search" }), "search / ladder"),
+        h("span", {}, h("i", { class: "rung-code" }), "Harbor (proof)")));
+  };
+  pick.addEventListener("change", draw);
+  draw();
+  return card;
 }
 
 function architectureDiagram() {
@@ -64,6 +89,7 @@ function architectureDiagram() {
 async function viewFactoryOverview(main) {
   await loadBase();
   const sub = await api("p/submission", {});
+  const flow = await api("p/flow", {});
   const team = sub.team || {};
   const links = sub.links || {};
   const unset = (v) => v ? v : h("span", { class: "nm" }, "set by the owner");
@@ -85,7 +111,7 @@ async function viewFactoryOverview(main) {
     sectionBlock("factory", "opportunity"),
     sectionBlock("factory", "features"),
     h("h2", { class: "sec" }, "How it works"),
-    processDiagram(),
+    processDiagram(flow),
     h("div", { style: null }, " "),
     architectureDiagram(),
     h("h2", { class: "sec" }, "Technologies"),

@@ -134,6 +134,10 @@ def task(q: dict[str, str], ctx: dict[str, Any]) -> dict[str, Any]:
     return factory_data.task(str(q.get("id") or ""))
 
 
+def flow(q: dict[str, str], ctx: dict[str, Any]) -> dict[str, Any]:
+    return factory_data.flow()
+
+
 def validation(q: dict[str, str], ctx: dict[str, Any]) -> dict[str, Any]:
     return factory_data.validation()
 
@@ -445,7 +449,7 @@ def recorded(q: dict[str, str], ctx: dict[str, Any]) -> dict[str, Any]:
 
 GET_ROUTES = {
     "p/run-options": run_options, "p/live": live, "p/recorded": recorded,
-    "p/content": content_all, "p/metrics": metrics_all, "p/tasks": tasks, "p/task": task,
+    "p/content": content_all, "p/metrics": metrics_all, "p/tasks": tasks, "p/task": task, "p/flow": flow,
     "p/validation": validation, "p/variation": variation, "p/journey": journey, "p/judging": judging,
     "p/doc": doc, "p/file": file, "p/decision-log": decision_log, "p/example": example, "p/submission": submission,
 }

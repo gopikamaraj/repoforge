@@ -162,6 +162,7 @@ def collect(include_secrets_check: bool = True) -> dict[str, Any]:
     tasks = put("p/tasks")
     for c in tasks["tasks"] + tasks["excluded"]:
         put("p/task", {"id": c["id"]})
+    put("p/flow")
     for n in ("p/validation", "p/variation", "p/journey", "p/judging", "p/decision-log", "p/example"):
         put(n)
     put("p/submission")

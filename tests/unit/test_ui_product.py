@@ -214,3 +214,37 @@ def test_build_twice_figure_comes_from_the_validation_summary():
     assert n and n.group(1) == n.group(2) == "21"
     assert m["display"] == "21 of 21" and m["value"] == {"num": 21, "den": 21, "ratio": 1.0}
     assert m["source"] == "evidence/VALIDATION_SUMMARY.md" and "build-twice-release.json" in m["how"]
+
+
+def test_process_flow_who_comes_from_each_tasks_provenance_never_human():
+    from repoforge.ui import factory_data
+
+    f = factory_data.flow()
+    by = {t["id"]: t for t in f["tasks"]}
+    assert {t["set"] for t in f["tasks"]} == {"A", "B"}
+    assert sum(t["set"] == "B" for t in f["tasks"]) == 13 and sum(t["counted"] for t in f["tasks"]) == 18
+    # set A: written by Claude Code in a session (DISCLOSURE.md)
+    assert (by["click-max-uses"]["plan"], by["click-max-uses"]["idea"], by["click-max-uses"]["spec"]) == ("Claude Code (dev)",) * 3
+    # set A, but the record says a model chose or drafted it: the label follows the record
+    assert by["click-trim-whitespace"]["idea"] == "model (gemma4:26b)"
+    assert by["click-format-test-result"]["spec"] == "model (Gemini)"
+    # set B: the chooser recorded for each decision; the spec is always code
+    models = json.loads((ROOT / "examples/factory-set/set.json").read_text(encoding="utf-8"))
+    for m in models:
+        t = by[m["id"]]
+        want = "model" if m["chooser"] == "model" else "code"
+        assert t["plan"].startswith(want) and t["idea"].startswith(want), m["id"]
+        assert t["spec"] == "code", m["id"]
+    for t in f["tasks"]:
+        for k in ("plan", "idea", "spec"):
+            assert "human" not in t[k].lower(), (t["id"], k)
+
+
+def test_process_flow_page_is_data_driven():
+    js = (ROOT / "src/repoforge/ui/static/factory.js").read_text(encoding="utf-8")
+    body = js[js.index("function processDiagram"):js.index("function architectureDiagram")]
+    assert '"draft"' not in body and "class: \"draft\"" not in body
+    assert 'api("p/flow"' in js and "p/flow" in product_api.GET_ROUTES
+    md = (ROOT / "src/repoforge/ui/content/factory.md").read_text(encoding="utf-8")
+    for step in ("Plan", "Idea", "Spec (IR)"):
+        assert f"- **{step}** (per task)" in md

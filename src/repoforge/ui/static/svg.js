@@ -73,7 +73,7 @@ const SVG = (() => {
         tabindex: opt.onClick ? 0 : null, role: opt.onClick ? "button" : null, "aria-label": opt.onClick ? `${st.label}: open details` : null,
         "data-id": st.id });
       g.append(el("rect", { x: p.x, y: p.y, width: bw, height: bh, rx: 7 }));
-      if (st.kind) g.append(el("rect", { x: p.x, y: p.y, width: 5, height: bh, rx: 2, class: "rung-" + ({ model: "advisor", harbor: "code" }[st.kind] || st.kind) }));
+      if (st.kind) g.append(el("rect", { x: p.x, y: p.y, width: 5, height: bh, rx: 2, class: "rung-" + ({ model: "advisor", harbor: "code", dev: "human" }[st.kind] || st.kind) }));
       g.append(label(p.x + bw / 2, p.y + bh / 2 + (st.sub ? -4 : 4), st.label, Math.floor(bw / 8), "", 13));
       if (st.sub) g.append(label(p.x + bw / 2, p.y + bh - 10, st.sub, Math.floor(bw / 6.5), "sub", 10.5));
       if (opt.onClick) {

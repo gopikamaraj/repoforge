@@ -44,9 +44,9 @@ For 14 of the 18 counted tasks, RepoForge writes the feature once as a precise, 
 
 - **Repo pin** (code): pin a tag and commit; record the tree hash.
 - **Study** (code): index the repository and its tests at the pin.
-- **Plan** (human): pick a grid cell that no task covers yet.
-- **Idea** (human): a new behaviour that does not exist at the pin (novelty check).
-- **Spec (IR)** (human): typed operations, sources, rules, error templates.
+- **Plan** (per task): pick a grid cell that no task covers yet.
+- **Idea** (per task): a new behaviour that does not exist at the pin (novelty check).
+- **Spec (IR)** (per task): typed operations, sources, rules, error templates.
 - **Spec interpreter** (code): computes the expected outcome of every case.
 - **Tests** (code): behaviour and guard tests rendered from the cases.
 - **Code ladder** (search): bindings, search, advisor, writer, human, in that order.
