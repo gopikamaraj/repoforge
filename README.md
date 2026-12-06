@@ -32,6 +32,15 @@ What to run and how long it takes. **Times were measured on one Windows 11 lapto
 | A new task from the factory, no model, full validation | `repoforge factory run --repo click --no-model --ideas 1 --run-id <id>` | **698 s (11.6 min)** |
 | The same with the quick validation | `repoforge factory run --repo click --no-model --ideas 1 --validate quick --run-id <id>` | **510 s (8.5 min)**, including two waits for free RAM of about a minute each |
 
+
+**Before the two `factory run` rows:** they also need Lean 4 via elan and two click clones in `workspace/` (git-ignored). Create them once:
+
+```bash
+git clone -c core.autocrlf=false https://github.com/pallets/click workspace/click-pin
+git -C workspace/click-pin checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1     # tag 8.5.1
+git clone -c core.autocrlf=false https://github.com/pallets/click workspace/click-full
+```
+
 **Quick validation** (`--validate quick`, opt-in; the default is `full`). The spec's own tests and each wrong solution run with local pytest on the pinned click checkout (2 to 3 s a run instead of a Docker run), then Harbor runs **one nop and one oracle run** on the final package. The wrong solutions are not run by Harbor and there is no oracle repeat, so the verdict is `QUICK_OK`, never `ACCEPTED`, and the run report, the build record, the validation summary and the task's `provenance.json` all say `quick`. Use it to iterate; use `full` for a result you rely on.
 
 **Harbor environment reuse.** Harbor deletes a run's environment when the run ends, so the next run builds it again. RepoForge now passes `--no-delete`, which keeps the cached layers: in the measurement above, the second and third oracle runs on the same package took 81 s and 77 s against 96 to 98 s. No package file changes. It leaves cached images behind (`docker system df` shows them); set `REPOFORGE_HARBOR_DELETE=1` to restore Harbor's default.
