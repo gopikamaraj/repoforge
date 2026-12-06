@@ -54,6 +54,7 @@ The deterministic tier means deterministic derivation: everything after the spec
 | Reference examples (Step 2) | whole contract | authored by Claude Code in a session; AI drafting inside RepoForge was off | human / session | Harbor's full matrix |
 
 - **Model calls in the release work: 0.** All 142 sessions captured on `release/submission` (`.repoforge/sessions`, every rebuild, build and validation) record `model_calls: 0` and no model. The rebuild plan names no model, and `scripts/release/rebuild_contracts.py` refuses model arguments. Phase 5's three references were rebuilt with the heuristic ranker (log replay missed, see `docs/release/DRIFT.md`). One model run for `research-ir/argument-hint` was considered but not made: it would have needed the main checkout's `.env`, which the release rules forbid opening. The task is excluded instead.
+- **v1.8.5, cloud chooser:** `factory run --chooser cloud --provider anthropic|gemini` (and a keyed `auto`) can call Anthropic or Gemini to pick ids from code-made lists. It was tested with mocked HTTP only; **no cloud call was made in the v1.8.5 work**, and no release package or set-B task was built with it. A run that uses it records every call in its decision log (`cloud-calls.jsonl`).
 - **Model use in the research merged after v1.0** (local models through Ollama only; no paid backend):
 
   | Track | Calls | Models | What the model decided | What it did not decide |

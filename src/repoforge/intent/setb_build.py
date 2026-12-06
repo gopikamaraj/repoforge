@@ -14,6 +14,25 @@ from repoforge.irloop import common as K
 
 
 def build(fac: Any, rec: dict[str, Any]) -> dict[str, Any]:
+    """Build and validate one candidate. ``--validate quick`` runs the sanity and wrong-solution tests with local pytest
+    and Harbor once (nop, oracle); the default is the full matrix."""
+    from repoforge.stepper.flows.spec_compiled import load_pipeline
+
+    quick = (fac.settings.get("validate") or "full") == "quick"
+    pipe = load_pipeline()
+    original = pipe.run_tests
+    if quick:
+        from repoforge.intent import quick as Q
+
+        checkout = K.ROOT / fac.env.conf["checkout"]
+        pipe.run_tests = lambda tests, patch, keep=None, **kw: Q.run_tests(tests, patch, checkout=checkout, keep=keep)
+    try:
+        return _build(fac, rec, quick)
+    finally:
+        pipe.run_tests = original
+
+
+def _build(fac: Any, rec: dict[str, Any], quick: bool) -> dict[str, Any]:
     from repoforge.irloop import stages as ST
     from repoforge.lean import certify as LEAN
     from repoforge.packaging.builder import build_package
@@ -31,7 +50,8 @@ def build(fac: Any, rec: dict[str, Any]) -> dict[str, Any]:
     if work.exists():
         shutil.rmtree(work)
     work.mkdir(parents=True)
-    out: dict[str, Any] = {"pid": pid, "task": rec["task"], "accepted": False, "stop": None}
+    out: dict[str, Any] = {"pid": pid, "task": rec["task"], "accepted": False, "stop": None,
+                           "validation": "quick" if quick else "full"}
     t0 = time.monotonic()
     waits = run / "docker-waits.log"
     volatile: dict[str, Any] = {}
@@ -58,7 +78,8 @@ def build(fac: Any, rec: dict[str, Any]) -> dict[str, Any]:
     pipe.s_tests(st)
     if K.sha(st["tests"]) != rec["tests"]["sha256"]:
         return done("tests_differ_from_the_gated_tests")
-    ST.wait_for_docker(waits)
+    if not quick:
+        ST.wait_for_docker(waits)
     pipe.s_sanity(st)
     d = st["record"]["docker"]
     out["sanity"] = {"pin": d["pin"], "reference": d["reference"], "reference_failing": d["reference_failing"][:8]}
@@ -71,7 +92,8 @@ def build(fac: Any, rec: dict[str, Any]) -> dict[str, Any]:
             continue
         wrong = (run / "code" / pid / "wrong" / f"{w['id']}.diff").read_bytes().decode("utf-8")
         m = next(x for x in strength.wrong_candidates(f) if x.id == w["id"])
-        ST.wait_for_docker(waits)
+        if not quick:
+            ST.wait_for_docker(waits)
         result = pipe.run_tests({"test_feature.py": st["tests"]}, wrong, keep=st["ev"] / "mutants" / m.id)
         failing = sorted(k for k, v in result.outcomes.items() if v != "passed")
         count = strength.feature_failing(failing)
@@ -122,9 +144,11 @@ def build(fac: Any, rec: dict[str, Any]) -> dict[str, Any]:
     if digests[0] != digests[1]:
         return done("two_builds_differ")
     ST.wait_for_docker(waits)
-    report = validate_package(package, data / "setb-validation" / (run.parent.name + "-" + run.name) / pid, data)
+    report = validate_package(package, data / "setb-validation" / (run.parent.name + "-" + run.name) / pid, data,
+                              quick=quick)
     runs = [{"label": x["label"], "reward": x["reward"].get("reward")} for x in report["runs"]]
-    out["harbor"] = {"verdict": report["verdict"], "reasons": report["reasons"][:6], "runs": runs}
+    out["harbor"] = {"verdict": report["verdict"], "reasons": report["reasons"][:6], "runs": runs,
+                     "validation": report["validation"]}
     volatile["validation_id"] = report["validation_id"]
     base = tasks_dir(fac.run_id, fac.replay) / rec["task"]
     if base.exists():
@@ -133,7 +157,7 @@ def build(fac: Any, rec: dict[str, Any]) -> dict[str, Any]:
         if p.is_file() and p.suffix in (".md", ".json"):
             (base / "evidence").mkdir(parents=True, exist_ok=True)
             shutil.copyfile(p, base / "evidence" / p.name)
-    if report["verdict"] != "ACCEPTED":
+    if report["verdict"] != ("QUICK_OK" if quick else "ACCEPTED"):
         return done("harbor_not_accepted")
     shutil.copytree(package, base / "package", ignore=shutil.ignore_patterns("repoforge-build.json"))
     shutil.copytree(cdir, base / "contract")
@@ -141,7 +165,7 @@ def build(fac: Any, rec: dict[str, Any]) -> dict[str, Any]:
         "counted": False, "set": "B", "source": "world-gap", "run_id": fac.run_id, "candidate": pid,
         "chooser": rec["chooser"], "model": rec["model"], "decisions": rec["decisions"], "gap": rec["gap"],
         "attach_point": rec["target"], "rules": rec["rules"], "cell": rec["cell"], "type_name": rec["type_name"],
-        "lean": out["lean"], "harbor": out["harbor"], "wrong_solutions": rows,
+        "lean": out["lean"], "harbor": out["harbor"], "validation": out["validation"], "wrong_solutions": rows,
         "fewest_failing_feature_tests": out["fewest_failing_feature_tests"],
         "distance_to_set_a": rec["distance_to_counted"], "package_sha256": out["package_sha256"]}))
     out["package"] = f"{rec['task']}/package"

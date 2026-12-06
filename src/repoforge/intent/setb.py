@@ -271,11 +271,16 @@ class Factory:
                     from repoforge.intent import cloud
 
                     answer = cloud.ask(self.original / "log", f"setb-{pid}-{trial}", CH.SYSTEM, text,
-                                       CH.schema(self.menu, self.gaps), replay=self.replay)
+                                       CH.schema(self.menu, self.gaps), replay=self.replay,
+                                       prefer=self.settings.get("provider"))
             except llm.EndpointDown:
                 trail.append({"chooser": who, "trial": trial, "stopped": "endpoint_down"})
                 return None
             rec = self.evaluate(pid, answer, who)
+            if who == "cloud":
+                from repoforge.intent import cloud
+
+                rec["cloud_model"] = f"{cloud.LAST.get('provider')}:{cloud.LAST.get('model')}"
             trail.append({"chooser": who, "trial": trial, "choice": answer, "status": rec["status"],
                           "findings": rec["findings"]})
             self.log(f"  {pid} {who} trial {trial}: {rec['status']} {rec.get('rules') or ''}", flush=True)
@@ -311,12 +316,13 @@ class Factory:
     def idea(self, pid: str, tried: list[str]) -> dict[str, Any]:
         chooser, trail = self.settings["chooser"], []
         rec = None
+        # auto: the local endpoint, then a cloud key if one is present, then code's own ranking
         if chooser in ("auto", "model"):
             rec = self.model_trials(pid, "model", trail)
-        if rec is None and chooser in ("auto", "heuristic"):
-            rec = self.heuristic_trials(pid, trail, tried)
         if rec is None and chooser in ("auto", "cloud") and self.settings["allow_cloud"]:
             rec = self.model_trials(pid, "cloud", trail)
+        if rec is None and chooser in ("auto", "heuristic"):
+            rec = self.heuristic_trials(pid, trail, tried)
         if rec is None:
             rec = {"pid": pid, "run_id": self.run_id, "status": "no_candidate"}
         rec["trail"] = trail
@@ -335,13 +341,16 @@ def _guard_spec(f: Any) -> list[str]:
 
 
 def run(repo: str, ideas: int, run_id: str, *, chooser: str = "auto", allow_cloud: bool = False, replay: bool = False,
-        through: str = "build", minutes: float | None = None, log: Any = print) -> dict[str, Any]:
+        through: str = "build", minutes: float | None = None, log: Any = print,
+        provider: str | None = None, validate: str = "full") -> dict[str, Any]:
     """Ideas one at a time, then the builds. What is finished is kept, so the same command continues the run."""
     from repoforge.intent import setb_build
     from repoforge.stepper import capture
 
     if chooser not in CHOOSERS:
         raise SystemExit(f"--chooser must be one of {', '.join(CHOOSERS)}")
+    if validate not in ("quick", "full"):
+        raise SystemExit("--validate must be quick or full")
     original, out = run_dir(run_id), run_dir(run_id, replay)
     t0 = time.monotonic()
     out_of_time = lambda: minutes is not None and time.monotonic() - t0 > minutes * 60  # noqa: E731
@@ -352,8 +361,15 @@ def run(repo: str, ideas: int, run_id: str, *, chooser: str = "auto", allow_clou
     elif (original / "run.json").exists():
         settings = K.read_json(original / "run.json")
     else:
-        settings = {"repo": repo, "ideas": ideas, "chooser": chooser, "allow_cloud": allow_cloud,
-                    "taken": previous_tasks(run_id)}
+        from repoforge.intent import cloud
+
+        if chooser == "cloud" and not cloud.available(provider):
+            raise SystemExit("--chooser cloud needs a key: set " + (cloud.KEY_NAME[provider] if provider
+                                                                    else " or ".join(cloud.KEY_NAME.values())))
+        # --chooser cloud is the explicit choice; under auto a cloud key that is present is used (after the local model)
+        use_cloud = allow_cloud or chooser == "cloud" or (chooser == "auto" and cloud.available(provider))
+        settings = {"repo": repo, "ideas": ideas, "chooser": chooser, "allow_cloud": use_cloud,
+                    "provider": provider, "validate": validate, "taken": previous_tasks(run_id)}
     K.write(out / "run.json", K.dumps(settings))
     fac = Factory(settings["repo"], run_id, settings, replay, log)
     complete = True
@@ -407,6 +423,7 @@ def run(repo: str, ideas: int, run_id: str, *, chooser: str = "auto", allow_clou
             log(f"build {rec['pid']}: {'ACCEPTED' if built[rec['pid']]['accepted'] else built[rec['pid']]['stop']}",
                 flush=True)
     summary = {k: settings[k] for k in ("repo", "ideas", "chooser", "allow_cloud")}
+    summary["validation"] = settings.get("validate") or "full"   # quick results are marked as such in the report
     ready = [r for r in records if r["status"] == "ready"]
     summary.update(complete=complete, run_id=run_id, candidates=len(records), ready=len(ready),
                    by_chooser={w: sum(1 for r in ready if r["chooser"] == w) for w in ("model", "heuristic", "cloud")},

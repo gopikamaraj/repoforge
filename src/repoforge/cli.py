@@ -445,10 +445,16 @@ def factory_run_cmd(
     run_id: Annotated[str, typer.Option("--run-id")] = "run",
     no_model: Annotated[bool, typer.Option("--no-model",
                                            help="With --repo: code makes every choice; no model call.")] = False,
-    chooser: Annotated[str | None, typer.Option("--chooser", help="With --repo: auto, model, heuristic or cloud "
-                                                "(the quality-gated profile).")] = None,
+    chooser: Annotated[str | None, typer.Option("--chooser", help="With --repo: auto (local model, then a cloud key, "
+                                                "then code), model, heuristic or cloud.")] = None,
     allow_cloud: Annotated[bool, typer.Option("--allow-cloud", help="With --chooser: permit a keyed cloud "
                                               "model.")] = False,
+    validate: Annotated[str, typer.Option("--validate", help="With --repo: full (default; Harbor's whole matrix) or "
+                                          "quick (local pytest, then one official nop and oracle run; marked quick "
+                                          "in the report).")] = "full",
+    provider: Annotated[str | None, typer.Option("--provider", help="With --chooser cloud (or auto): anthropic or "
+                                                 "gemini. Default: the first with a key (ANTHROPIC_API_KEY, "
+                                                 "GEMINI_API_KEY).")] = None,
     source: Annotated[str, typer.Option("--source", help="intent, enumerator or freeform.")] = "intent",
     build_k: Annotated[int, typer.Option("--build", help="Intents the portfolio may choose.")] = 8,
     through: Annotated[str, typer.Option("--through", help="build or portfolio.")] = "build",
@@ -461,7 +467,7 @@ def factory_run_cmd(
         from repoforge.intent import factory as F
         from repoforge.intent import setb
 
-        if no_model and (allow_cloud or chooser not in (None, "heuristic")):
+        if no_model and (allow_cloud or provider or chooser not in (None, "heuristic")):
             raise typer.BadParameter("--no-model is the heuristic chooser alone")
         gated = (replay and (setb.run_dir(replay) / "run.json").exists()) or (not replay and (chooser or no_model))
         if gated:
@@ -477,7 +483,8 @@ def factory_run_cmd(
             try:
                 done = setb.run(repo, ideas, rid, chooser="heuristic" if no_model else chooser or "heuristic",
                                 allow_cloud=allow_cloud, replay=bool(replay),
-                                through="verify" if through == "portfolio" else through, minutes=minutes)
+                                through="verify" if through == "portfolio" else through, minutes=minutes,
+                                provider=provider, validate=validate)
             except RepoForgeError as exc:
                 _fail_any(exc, False)
             typer.echo(_json.dumps(done, indent=1))

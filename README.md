@@ -19,6 +19,32 @@ The baseline, the pin with no patch, passes click's own 2,434 tests during the b
 | Reused components, AI use, manual edits | `DISCLOSURE.md` |
 | Measured limits | `LIMITATIONS.md` (full list: `KNOWN_LIMITATIONS.md`) |
 
+## Judge quickstart
+
+What to run and how long it takes. **Times were measured on one Windows 11 laptop (about 16 GB RAM, Docker Desktop) on 6 Dec 2026; yours will differ.** Nothing here needs a model or a key except where it says so. Every Docker job waits until **2 GB of RAM is free** (`REPOFORGE_MIN_FREE_GB=1.5` lowers it, a higher number raises it).
+
+| What | Command | Time (measured here) |
+|---|---|---|
+| One official Harbor run (nop or oracle) on one task | `harbor run -p tasks/research-ir/click-max-uses -a oracle -k 1 -o out/oracle --no-delete -y` | **about 80 s**; the first run is slower (97 s, it builds the image); with Harbor's default of deleting the environment, every run took 96 to 98 s |
+| Rows 1 to 7 of the table below (nop, oracle, a wrong solution, Lean, rebuild) | see the table | about 7.5 minutes together (recorded earlier, **not re-measured** for v1.8.5) |
+| Rebuild one package from its contract, no model | row 7 below | **40 s** (byte-identical) |
+| Full Harbor validation of one task (oracle, nop, wrong solutions, oracle repeat) | `repoforge task validate ...` or `factory run --validate full` | the whole run of one task: build plus 7 Harbor runs, **11.6 minutes**; the v1.6 validation of all 21 packages, one at a time with waits, took about 7 hours (`docs/release/V16_PROGRESS.md`) |
+| A new task from the factory, no model, full validation | `repoforge factory run --repo click --no-model --ideas 1 --run-id <id>` | **698 s (11.6 min)** |
+| The same with the quick validation | `repoforge factory run --repo click --no-model --ideas 1 --validate quick --run-id <id>` | **510 s (8.5 min)**, including two waits for free RAM of about a minute each |
+
+**Quick validation** (`--validate quick`, opt-in; the default is `full`). The spec's own tests and each wrong solution run with local pytest on the pinned click checkout (2 to 3 s a run instead of a Docker run), then Harbor runs **one nop and one oracle run** on the final package. The wrong solutions are not run by Harbor and there is no oracle repeat, so the verdict is `QUICK_OK`, never `ACCEPTED`, and the run report, the build record, the validation summary and the task's `provenance.json` all say `quick`. Use it to iterate; use `full` for a result you rely on.
+
+**Harbor environment reuse.** Harbor deletes a run's environment when the run ends, so the next run builds it again. RepoForge now passes `--no-delete`, which keeps the cached layers: in the measurement above, the second and third oracle runs on the same package took 81 s and 77 s against 96 to 98 s. No package file changes. It leaves cached images behind (`docker system df` shows them); set `REPOFORGE_HARBOR_DELETE=1` to restore Harbor's default.
+
+**Using a cloud model to choose (optional).** Put a key in the environment or in your settings file (never commit it): `ANTHROPIC_API_KEY` (model `REPOFORGE_ANTHROPIC_MODEL`, default `claude-haiku-5-5`) or `GEMINI_API_KEY` (model `REPOFORGE_GEMINI_MODEL`, default `gemini-3.8-flash`). Then:
+
+```bash
+repoforge factory run --repo click --chooser cloud --provider anthropic --ideas 1 --run-id demo   # or --provider gemini
+repoforge factory run --repo click --chooser auto --ideas 1 --run-id demo2   # local model, then a cloud key if present, then code
+```
+
+The model picks ids from lists code made; code checks everything else. Every call (provider, model, prompt hash, answer) is in the run's decision log. **Replay needs no model and no key:** `repoforge factory run --replay <run-id>` rebuilds the run from its logs. `--no-model` never calls a cloud service.
+
 ## Verify our claims in 10 minutes
 
 After **Install** below (once: a virtual environment, `pip install`, a click clone). **No claim needs a model or an API key.** The network is needed only for setup and for Docker's first image build. Run from the repository root in Git Bash or a Linux shell. Rows 1-7 take about 7.5 minutes together; row 8 is optional: it takes over 25 minutes, and its Docker runs start only with 3 GB of RAM free (until then it waits, checking every 5 minutes). Times were measured on a fresh clone on the release host (Windows 11, Docker Desktop, base images already pulled).
@@ -65,7 +91,7 @@ repoforge factory run --repo click --ideas 30 --run-id <id>   # needs the local 
 repoforge factory run --replay eval-intent                    # no model: rebuilds the committed run (needs Docker; over an hour)
 ```
 
-**Choosers (`--chooser auto|model|heuristic|cloud`, `--no-model`).** These run a quality-gated profile: a chooser picks only the world-engine gap, the attach point and 1 to 3 rules from code-made lists, and code produces everything else, with no model in the code step. `auto` asks the local model and falls back to a deterministic ranking; `cloud`, and a cloud fallback under `auto`, need `--allow-cloud` and a key (not exercised: no key was configured). `--no-model` is the deterministic chooser alone and makes no model call. Code refuses a candidate unless: the rules answer the cited gap; the instruction comes only from the IR spec, with a rule line for each rule; the names are derived from the rules; every wrong solution fails at least 3 feature tests; it is distinct from the counted tasks; Lean certifies it; and its code uses no network, subprocess or `eval`. `--through portfolio` stops before Docker.
+**Choosers (`--chooser auto|model|heuristic|cloud`, `--no-model`).** These run a quality-gated profile: a chooser picks only the world-engine gap, the attach point and 1 to 3 rules from code-made lists, and code produces everything else, with no model in the code step. `auto` tries the local model, then a cloud provider if a key is present, then a deterministic ranking. `--chooser cloud --provider anthropic|gemini` uses one provider (without `--provider`, the first keyed: Anthropic, then Gemini). Keys: `ANTHROPIC_API_KEY` (model `REPOFORGE_ANTHROPIC_MODEL`, default `claude-haiku-5-5`) and `GEMINI_API_KEY` (model `REPOFORGE_GEMINI_MODEL`, default `gemini-3.8-flash`), in the settings file or the environment. The cloud chooser has the local one's contract: ids from code-made lists only, temperature 0, a JSON schema, an answer outside it rejected and logged; every call (provider, model, prompt hash, answer, tokens) goes into the run's decision log, and `--replay` answers from that log with no key. Tested with mocked HTTP for both providers; **not run live** (no key was available). No release package was built with a cloud model. `--no-model` is the deterministic chooser alone and makes no model call. Code refuses a candidate unless: the rules answer the cited gap; the instruction comes only from the IR spec, with a rule line for each rule; the names are derived from the rules; every wrong solution fails at least 3 feature tests; it is distinct from the counted tasks; Lean certifies it; and its code uses no network, subprocess or `eval`. `--through portfolio` stops before Docker.
 
 ```bash
 repoforge factory run --repo click --chooser auto --ideas 15 --run-id <id>               # local model, Docker, click clones, elan

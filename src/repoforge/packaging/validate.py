@@ -99,6 +99,13 @@ def _feature_outcomes(path: Path) -> dict[str, list[str | None]]:
     return out
 
 
+def keep_environment() -> list[str]:
+    """Harbor deletes a run's environment (and its image layers) when the run ends, so the next run builds it again.
+    ``--no-delete`` keeps them: later runs of the same package start about 20 s sooner (measured, v1.8.5). It changes
+    no package file. ``REPOFORGE_HARBOR_DELETE=1`` restores Harbor's default."""
+    return [] if os.environ.get("REPOFORGE_HARBOR_DELETE") == "1" else ["--no-delete"]
+
+
 def _harbor(task_dir: Path, agent: str, jobs_dir: Path, job_name: str, timeout: float) -> tuple[int, str]:
     exe = shutil.which("harbor")
     if exe is None:
@@ -106,7 +113,8 @@ def _harbor(task_dir: Path, agent: str, jobs_dir: Path, job_name: str, timeout: 
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "COLUMNS": "160"}
     try:
         proc = subprocess.run(  # noqa: S603
-            [exe, "run", "-p", str(task_dir), "-a", agent, "-o", str(jobs_dir), "--job-name", job_name, "-y", "-q"],
+            [exe, "run", "-p", str(task_dir), "-a", agent, "-o", str(jobs_dir), "--job-name", job_name, "-y", "-q",
+             *keep_environment()],
             capture_output=True, env=env, timeout=timeout, check=False,
         )
     except subprocess.TimeoutExpired:
@@ -248,7 +256,21 @@ def _contract_dir(recorded: str, package: Path) -> Path:
     return p
 
 
-def validate_package(package: Path, evidence_root: Path, data_dir: Path, *, timeout: float = 3600) -> dict[str, Any]:
+def _plan(wrong_patches: Any, package: Path, quick: bool) -> list[tuple[str, str, Path, str, tuple[str, ...]]]:
+    """The Harbor runs, in order: oracle, nop, then (full only) each wrong solution and an oracle repeat."""
+    plan: list[tuple[str, str, Path, str, tuple[str, ...]]] = [("oracle", "oracle", package, "reference", ()),
+                                                               ("nop", "nop", package, "none", ())]
+    if not quick:
+        for w in wrong_patches:
+            plan.append((f"wrong-{w.id}", "oracle", Path(), w.id, w.expect_failing))
+        plan.append(("oracle-repeat", "oracle", package, "reference", ()))
+    return plan
+
+
+def validate_package(package: Path, evidence_root: Path, data_dir: Path, *, timeout: float = 3600,
+                     quick: bool = False) -> dict[str, Any]:
+    """Harbor's runs for one package. ``quick`` runs one official nop and one official oracle run only and says so:
+    its verdict is ``QUICK_OK`` (never ``ACCEPTED``); the wrong solutions and the oracle repeat are the full mode's."""
     package = package.resolve()
     record_path = package / BUILD_RECORD
     if not record_path.is_file():
@@ -268,11 +290,7 @@ def validate_package(package: Path, evidence_root: Path, data_dir: Path, *, time
     tmp_root = data_dir / "tmp-tasks" / vid
     out.mkdir(parents=True, exist_ok=True)
 
-    plan: list[tuple[str, str, Path, str, tuple[str, ...]]] = [("oracle", "oracle", package, "reference", ())]
-    plan.append(("nop", "nop", package, "none", ()))
-    for w in loaded.contract.wrong_patches:
-        plan.append((f"wrong-{w.id}", "oracle", Path(), w.id, w.expect_failing))
-    plan.append(("oracle-repeat", "oracle", package, "reference", ()))
+    plan = _plan(loaded.contract.wrong_patches, package, quick)
 
     runs: list[RunRecord] = []
     started = time.monotonic()
@@ -312,11 +330,12 @@ def validate_package(package: Path, evidence_root: Path, data_dir: Path, *, time
 
     infra = [r for r in runs if r.infrastructure]
     failed = [r for r in runs if r.checks]
-    verdict = "UNVERIFIED" if infra else ("REJECTED" if failed else "ACCEPTED")
+    verdict = "UNVERIFIED" if infra else ("REJECTED" if failed else ("QUICK_OK" if quick else "ACCEPTED"))
     report = {
         "package": package.name,
         "validation_id": vid,
         "verdict": verdict,
+        "validation": "quick" if quick else "full",
         "reasons": [f"{r.label}: {c}" for r in failed for c in r.checks]
                    + [f"{r.label}: infrastructure: {r.infrastructure}" for r in infra],
         "contract_sha256": loaded.contract_sha256,
@@ -343,6 +362,9 @@ def validate_package(package: Path, evidence_root: Path, data_dir: Path, *, time
 
 def summary_markdown(report: dict[str, Any]) -> str:
     lines = [f"# Validation of `{report['package']}`: **{report['verdict']}**", "",
+             *(["**Quick validation: one official nop and one official oracle run only. The wrong solutions were run "
+                "with local pytest, not by Harbor. This is not the full matrix.**", ""]
+               if report.get("validation") == "quick" else []),
              f"Validation id `{report['validation_id']}`, build `{report['build_id']}`, "
              f"contract `{report['contract_sha256'][:16]}`, total {report['total_wall_seconds']} s.", "",
              "| Run | Agent / patch | Reward | Feature tests | Regression pass / fail | Harbor job | Verifier | Checks |",

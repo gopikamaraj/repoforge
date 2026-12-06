@@ -21,7 +21,7 @@ from repoforge.irloop import common as K
 from repoforge.irloop import funnel as F
 
 CALL_BUDGET = 400
-MIN_FREE_GB = 3.0
+MIN_FREE_GB = 2.0  # the default; REPOFORGE_MIN_FREE_GB overrides it (see min_free_gb)
 
 
 def _env_for_pipeline() -> None:
@@ -177,13 +177,21 @@ def containers() -> list[str]:
                           check=True).stdout.split()
 
 
+def min_free_gb() -> float:
+    """Free RAM a Docker job waits for: 2 GB, or ``REPOFORGE_MIN_FREE_GB``."""
+    try:
+        return float(os.environ.get("REPOFORGE_MIN_FREE_GB", "2"))
+    except ValueError:
+        return 2.0
+
+
 def wait_for_docker(log: Path, max_wait_s: int = 6 * 3600) -> None:
     """Before a Docker job: no container running that is not ours (this process runs one job at a time, so any
-    container is foreign), and at least 3 GB free."""
+    container is foreign), and at least 2 GB free (``REPOFORGE_MIN_FREE_GB`` changes it)."""
     waited = 0
     while True:
         running, free = containers(), free_gb()
-        if not running and free >= MIN_FREE_GB:
+        if not running and free >= min_free_gb():
             return
         line = f"{time.strftime('%d %H:%M')} waiting: {len(running)} container(s) {running[:4]}, {free:.1f} GB free"
         print(line, flush=True)

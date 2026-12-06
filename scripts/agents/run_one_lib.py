@@ -7,7 +7,7 @@ def free_gb():
 def running(): return subprocess.run(["docker", "ps", "--format", "{{.Names}}"], capture_output=True, text=True).stdout.split()
 def run(task, out, agent_args, url):
     while running(): print("waiting: containers running", flush=True); time.sleep(120)
-    while free_gb() < 3: print(f"waiting: free RAM {free_gb():.2f} GB", flush=True); time.sleep(300)
+    while free_gb() < 2: print(f"waiting: free RAM {free_gb():.2f} GB", flush=True); time.sleep(300)
     cmd = ["harbor", "run", "-p", task, *agent_args, "-k", "1", "-o", str(out), "--no-delete", "-y"]
     t = time.time()
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env={**os.environ, "PYTHONUTF8": "1"})

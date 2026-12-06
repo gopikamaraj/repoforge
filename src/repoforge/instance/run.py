@@ -67,8 +67,16 @@ def restart_docker() -> None:
     raise RuntimeError("Docker did not come back after the restart")
 
 
+def min_free_gb() -> float:
+    """Free RAM a Docker job waits for: 2 GB, or ``REPOFORGE_MIN_FREE_GB``."""
+    try:
+        return float(os.environ.get("REPOFORGE_MIN_FREE_GB", "2"))
+    except ValueError:
+        return 2.0
+
+
 def wait_for_docker() -> None:
-    """One job at a time, never beside a container this run did not start, and only with 3 GB free.
+    """One job at a time, never beside a container this run did not start, and only with 2 GB free (``REPOFORGE_MIN_FREE_GB`` changes it).
 
     With ``REPOFORGE_DOCKER_RESTART=1``, a shortage of memory with nothing running restarts Docker once before
     waiting."""
@@ -81,12 +89,12 @@ def wait_for_docker() -> None:
             print(f"waiting: docker ps failed (exit {listed.returncode})", flush=True)
         elif names:
             print(f"waiting: {len(names)} container(s) running", flush=True)
-        elif free_gb() < 3.0 and not restarted:
+        elif free_gb() < min_free_gb() and not restarted:
             restart_docker()
             restarted = True
             continue
-        elif free_gb() < 3.0:
-            print(f"waiting: {free_gb():.2f} GB RAM free (need 3)", flush=True)
+        elif free_gb() < min_free_gb():
+            print(f"waiting: {free_gb():.2f} GB RAM free (need {min_free_gb():g})", flush=True)
         else:
             return
         time.sleep(300)

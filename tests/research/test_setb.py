@@ -155,4 +155,4 @@ def test_no_model_runs_the_deterministic_chooser_with_no_endpoint(monkeypatch):
     done = CliRunner().invoke(app, ["factory", "run", "--repo", "click", "--no-model", "--through", "portfolio"])
     assert done.exit_code == 0, done.output
     assert seen == {"chooser": "heuristic", "allow_cloud": False, "replay": False, "through": "verify",
-                    "minutes": None, "endpoint": None}
+                    "minutes": None, "provider": None, "validate": "full", "endpoint": None}

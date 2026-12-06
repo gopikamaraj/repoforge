@@ -19,7 +19,7 @@ model, task, out = sys.argv[1:4]
 envf = Path(sys.argv[4] if len(sys.argv) > 4 else os.environ.get("REPOFORGE_ENV_FILE", ".env"))
 while running():
     print("waiting: containers running", flush=True); time.sleep(120)
-while free_gb() < 3:
+while free_gb() < 2:
     print(f"waiting: free RAM {free_gb():.2f} GB", flush=True); time.sleep(300)
 s = load_settings({}, env_file=envf).settings
 url = s.ollama_base_url.get_secret_value().rstrip("/")
