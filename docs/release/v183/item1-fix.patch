@@ -1,0 +1,459 @@
+diff --git a/contracts/click/specgen/strip-value/instruction.md b/contracts/click/specgen/strip-value/instruction.md
+index 75437fcd..c69be536 100644
+--- a/contracts/click/specgen/strip-value/instruction.md
++++ b/contracts/click/specgen/strip-value/instruction.md
+@@ -25,7 +25,7 @@ Environment variables: `APP_TOKEN` for `--token`.
+ ## Rules
+ 
+ 1. **Precedence (token_src).** `'--token'` takes its value from the first of the command line, its environment variable, the default map, the default that supplies one (in that order); a command-line value replaces an environment value entirely, it is not merged.
+-2. **Whitespace (token_strip).** Surrounding whitespace is removed from each value of `'--token'`, whichever source it comes from, before any check listed below.
++2. **Whitespace (token_strip).** Surrounding whitespace is removed from each value of `'--token'`, whichever source it comes from, before any check listed below; the command receives the trimmed value.
+ 
+ ## Errors
+ 
+diff --git a/contracts/click/specgen/trim-value-min-size-value-regex/instruction.md b/contracts/click/specgen/trim-value-min-size-value-regex/instruction.md
+index 42b73fc3..71cbf340 100644
+--- a/contracts/click/specgen/trim-value-min-size-value-regex/instruction.md
++++ b/contracts/click/specgen/trim-value-min-size-value-regex/instruction.md
+@@ -27,7 +27,7 @@ Environment variables: `APP_TOKEN` for `--token`.
+ ## Rules
+ 
+ 1. **Precedence (token_src).** `'--token'` takes its value from the first of the command line, its environment variable, the default map, the default that supplies one (in that order); a command-line value replaces an environment value entirely, it is not merged.
+-2. **Whitespace (token_strip).** Surrounding whitespace is removed from each value of `'--token'`, whichever source it comes from, before any check listed below.
++2. **Whitespace (token_strip).** Surrounding whitespace is removed from each value of `'--token'`, whichever source it comes from, before any check listed below; the command receives the trimmed value.
+ 3. **Length (token_length_min).** The value of `'--token'` must have at least 3 characters, measured after any transform described above, checked after all sources are resolved, including the default.
+ 4. **Pattern (token_pattern).** The value of `'--token'` must fully match `[a-z0-9]+`.
+ 
+diff --git a/contracts/click/specgen/trim-whitespace/instruction.md b/contracts/click/specgen/trim-whitespace/instruction.md
+index d86f6ea0..77e02e52 100644
+--- a/contracts/click/specgen/trim-whitespace/instruction.md
++++ b/contracts/click/specgen/trim-whitespace/instruction.md
+@@ -25,7 +25,7 @@ Environment variables: `APP_MODE` for `--mode`.
+ ## Rules
+ 
+ 1. **Precedence (mode_src).** `'--mode'` takes its value from the first of the command line, its environment variable, the default map, the default that supplies one (in that order); a command-line value replaces an environment value entirely, it is not merged.
+-2. **Whitespace (mode_strip).** Surrounding whitespace is removed from each value of `'--mode'`, whichever source it comes from, before any check listed below.
++2. **Whitespace (mode_strip).** Surrounding whitespace is removed from each value of `'--mode'`, whichever source it comes from, before any check listed below; the command receives the trimmed value.
+ 3. **Choice (mode_choice).** The value of `'--mode'` must be one of red, green, blue.
+ 
+ ## Errors
+diff --git a/src/repoforge/synth/instruction.py b/src/repoforge/synth/instruction.py
+index 5dabe5d1..ef19d4b7 100644
+--- a/src/repoforge/synth/instruction.py
++++ b/src/repoforge/synth/instruction.py
+@@ -176,10 +176,11 @@ def _rule_lines(f: Feature, style: InstructionStyle, transform_rules: bool = Tru
+             who = f"`{opts_text(f.param(o.param))}`"
+             if o.fn.kind == "strip":
+                 rules.append(f"**Whitespace ({o.id}).** Surrounding whitespace is removed from each value of {who}, "
+-                             "whichever source it comes from, before any check listed below.")
++                             "whichever source it comes from, before any check listed below; the command receives the "
++                             "trimmed value.")
+             else:
+                 rules.append(f"**Lower case ({o.id}).** Each value of {who} is lower-cased, whichever source it "
+-                             "comes from, before any check listed below.")
++                             "comes from, before any check listed below; the command receives the lower-cased value.")
+         elif o.op == "record_state":
+             rules.append(f"**Source ({o.id}).** `{style.state_api}` keeps reporting which source "
+                          f"supplied `{o.param}` (COMMANDLINE, ENVIRONMENT, DEFAULT_MAP or DEFAULT).")
+diff --git a/tasks/MANIFEST.json b/tasks/MANIFEST.json
+index 5283a13f..167aca59 100644
+--- a/tasks/MANIFEST.json
++++ b/tasks/MANIFEST.json
+@@ -604,8 +604,8 @@
+    "tag": "8.5.1",
+    "commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+    "spec_sha256": "3967e52f55d218f09ca5808e63ece3a8accb0b6e01b7a5a3048e601d5d5734f9",
+-   "contract_sha256": "466a66dfa597a7df4ec943cc0abef218d1501c3d3bafad10708df7f494f29826",
+-   "package_sha256": "9a4ff0c89ff86da582e3e82d026afa88894badb433e2b7e218f5f88d3515d4c7",
++   "contract_sha256": "a62b71558cc1ee249e1dfc900cf691bd63878f44c8ba7b2c3550222d444dd950",
++   "package_sha256": "5c99d3e25f5d45f16a01c9748f33c6ba776a1f52dc2f4b63678050376ca90b6a",
+    "task_name": "repoforge/click-trim-value-min-size-value-regex",
+    "counted": true,
+    "set": "v1.3",
+@@ -640,8 +640,8 @@
+    "tag": "8.5.1",
+    "commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+    "spec_sha256": "493819defe52b13cbc7eb3bb3ac3274ee2a89be752ffa8bec8e77501ccff71fc",
+-   "contract_sha256": "ee067f60e67027ccc3b1b221df167322875566056a926f1cee7764e1aa02b9aa",
+-   "package_sha256": "43d33d12a0130fcc8e2fe9b2bcfa5263948c207e687a6c2cca1596fb357b6772",
++   "contract_sha256": "037d88980af427b7c0770f811d7aa9e133fa8e355822948e74fac51e55e67124",
++   "package_sha256": "3f5bf72c96aa94fd2df81d9b4d6483c07b11f15cff06fee6134dd344e6dbfdbb",
+    "task_name": "repoforge/click-trim-whitespace",
+    "counted": true,
+    "set": "v1.3",
+@@ -676,8 +676,8 @@
+    "tag": "8.5.1",
+    "commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+    "spec_sha256": "a6dc8b4f79b3ec985d534c4e2e3da1d1957ea3859a87026b1acc66ce70b6a7ca",
+-   "contract_sha256": "1c81e0ac3bfb4783b1cd6527ab18d328242c4c02f408ab34179bb096f1c8b430",
+-   "package_sha256": "1b8b21b8edd8cc0c008cda235cb8f709f62ca953cc70c8d989661bfc2f4b442c",
++   "contract_sha256": "878e6531595e95e55e777cd4a2319f6bbfb2595083c4c7c413936e39bf3fbac7",
++   "package_sha256": "04dbe7e549f54925b3c051c3c45a9ed8743f72e9e2a2d1f844b60d35907ca6f2",
+    "task_name": "repoforge/click-strip-value",
+    "counted": true,
+    "set": "v1.3",
+diff --git a/tasks/specgen/click-strip-value/README.md b/tasks/specgen/click-strip-value/README.md
+index 76409f56..d5e5f0cb 100644
+--- a/tasks/specgen/click-strip-value/README.md
++++ b/tasks/specgen/click-strip-value/README.md
+@@ -2,7 +2,7 @@
+ 
+ strip_value: new keyword for the context (context_settings)
+ 
+-Generated by repoforge-0.1.0 from a feature contract (sha256 `1c81e0ac3bfb4783b1cd6527ab18d328242c4c02f408ab34179bb096f1c8b430`).
++Generated by repoforge-0.1.0 from a feature contract (sha256 `878e6531595e95e55e777cd4a2319f6bbfb2595083c4c7c413936e39bf3fbac7`).
+ Repository: https://github.com/pallets/click at `8.5.1` (`cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`), adapter `click`.
+ Task type: `feature`. Variation: area `core-parsing`, rules parsing, source-precedence, API surface `new-parameter`.
+ 
+diff --git a/tasks/specgen/click-strip-value/instruction.md b/tasks/specgen/click-strip-value/instruction.md
+index 75437fcd..c69be536 100644
+--- a/tasks/specgen/click-strip-value/instruction.md
++++ b/tasks/specgen/click-strip-value/instruction.md
+@@ -25,7 +25,7 @@ Environment variables: `APP_TOKEN` for `--token`.
+ ## Rules
+ 
+ 1. **Precedence (token_src).** `'--token'` takes its value from the first of the command line, its environment variable, the default map, the default that supplies one (in that order); a command-line value replaces an environment value entirely, it is not merged.
+-2. **Whitespace (token_strip).** Surrounding whitespace is removed from each value of `'--token'`, whichever source it comes from, before any check listed below.
++2. **Whitespace (token_strip).** Surrounding whitespace is removed from each value of `'--token'`, whichever source it comes from, before any check listed below; the command receives the trimmed value.
+ 
+ ## Errors
+ 
+diff --git a/tasks/specgen/click-strip-value/repoforge-build.json b/tasks/specgen/click-strip-value/repoforge-build.json
+index 9c8071ec..a4a0323c 100644
+--- a/tasks/specgen/click-strip-value/repoforge-build.json
++++ b/tasks/specgen/click-strip-value/repoforge-build.json
+@@ -1,7 +1,7 @@
+ {
+   "adapter": "click",
+-  "build_id": "20261205T113858Z-f070ea",
+-  "built_at": "2026-12-05T11:39:25.960372+00:00",
++  "build_id": "20261206T051424Z-f0c19b",
++  "built_at": "2026-12-06T05:14:53.963271+00:00",
+   "calibration": {
+     "baseline_feature_passing": [
+       "test_guard_token_strip_without_keyword_padded_c012"
+@@ -11,42 +11,42 @@
+       "skipped_or_xfail": 25
+     },
+     "env_image": "repoforge-build/click-strip-value-env:f704755b0b38",
+-    "env_image_id": "sha256:0c83ba5b6a223481152013864ec68bf1c79b5d0f1df5f0e2123dacf06e0255c8",
+-    "image_build_seconds": 4.3,
++    "env_image_id": "sha256:a4a5b72d8beb7f0492565a6c97d53d988a2fd9a3ebd364e3cd003a85cf5abe71",
++    "image_build_seconds": 4.4,
+     "reference_feature_passed": 52,
+     "reproduction": null,
+     "runs": {
+       "baseline": {
+         "feature_exit": 1,
+         "label": "baseline",
+-        "logs": "repoforge-data/builds/click-strip-value/20261205T113858Z-f070ea/baseline",
++        "logs": "repoforge-data/builds/click-strip-value/20261206T051424Z-f0c19b/baseline",
+         "precheck": "ok",
+         "regression_exit": 0,
+-        "seconds": 8.9
++        "seconds": 9.8
+       },
+       "reference": {
+         "feature_exit": 0,
+         "label": "reference",
+-        "logs": "repoforge-data/builds/click-strip-value/20261205T113858Z-f070ea/reference",
++        "logs": "repoforge-data/builds/click-strip-value/20261206T051424Z-f0c19b/reference",
+         "precheck": "ok",
+         "regression_exit": 0,
+-        "seconds": 8.2
++        "seconds": 8.8
+       }
+     },
+     "verifier_image": "repoforge-build/click-strip-value-verifier:40c84a2c327f",
+-    "verifier_image_id": "sha256:c7e222e250e90731369b07533c27cf4ec9d8e87643a5238ad58b571302da9690"
++    "verifier_image_id": "sha256:d80b927e4294d565312c0c2c6c466fee95989e83cf28f7a06b4aa66a2ec9f405"
+   },
+   "contract_dir": "contracts/click/specgen/strip-value",
+-  "contract_sha256": "1c81e0ac3bfb4783b1cd6527ab18d328242c4c02f408ab34179bb096f1c8b430",
++  "contract_sha256": "878e6531595e95e55e777cd4a2319f6bbfb2595083c4c7c413936e39bf3fbac7",
+   "factory_version": "repoforge-0.1.0",
+   "files": {
+     ".gitignore": "9a8dd8d9b6c3adb8e9e56328df27deef859a3e98fffc9b8133c8b22207c25953",
+-    "README.md": "8a0047b90ce3b4f0e80bbf5dc2f3792c13024f463f29941838ed17ad4efdfb4c",
++    "README.md": "fccd436d749750f18c7bb0d01aa878170b4f796be5ec6bddad482538f3b24279",
+     "environment/Dockerfile": "93e59399452dcbb6e789232718f98d199ea295f8cd63ff0c77746689f1be2a92",
+-    "instruction.md": "bbdcdf72c85ed1087e8513133ab5450f38638a8eb7a140c2ee2e27991c54856e",
++    "instruction.md": "ba0aa818d361dcf58dca9fe026bd03fe94642a638a484ec38668b47e5838e875",
+     "solution/patch.diff": "3d435ab394d863e20a5ea824bae8904c4335fcd0faebf3956d642df64018920c",
+     "solution/solve.sh": "b2c3e94258def0a70a0f572f60511cd68a813ed3487fcf602033ecdbd77367ca",
+-    "task.toml": "8ff8a5a881fed3fdf51f80fe45cf599845aebbbd7ca87a2458331c45ffae75ac",
++    "task.toml": "1aa058b7b97c08295a7462e4f2ae344921a71121e98248168680da4f791be119",
+     "tests/Dockerfile": "b65a64209f91cbea60b205cad12e1ab85ec1f1ce6ec27e0d6e37c39b99ae9c51",
+     "tests/fail_to_pass.json": "a720820cab69a1aaabb2451b8dc0c879e14f1bb68e17aa3b28eeebe520822d2a",
+     "tests/feature_tests.txt": "a02b1896308926ebb1507438f33d302ea0b366ff4c022c1e6b0471683ecef80c",
+diff --git a/tasks/specgen/click-strip-value/task.toml b/tasks/specgen/click-strip-value/task.toml
+index 35989d11..42490432 100644
+--- a/tasks/specgen/click-strip-value/task.toml
++++ b/tasks/specgen/click-strip-value/task.toml
+@@ -1,4 +1,4 @@
+-# Generated by repoforge-0.1.0 from contract 1c81e0ac3bfb4783. Do not edit: change the contract.
++# Generated by repoforge-0.1.0 from contract 878e6531595e95e5. Do not edit: change the contract.
+ schema_version = "1.4"
+ source = "https://github.com/pallets/click/tree/cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+ # The verifier runs in a separate container; the agent's work is carried over as an artifact.
+@@ -28,7 +28,7 @@ repo_license = "BSD-3-Clause"
+ license = "BSD-3-Clause"
+ task_type = "feature"
+ factory_version = "repoforge-0.1.0"
+-contract_sha256 = "1c81e0ac3bfb4783b1cd6527ab18d328242c4c02f408ab34179bb096f1c8b430"
++contract_sha256 = "878e6531595e95e55e777cd4a2319f6bbfb2595083c4c7c413936e39bf3fbac7"
+ adapter = "click"
+ base_image = "python:3.12-slim@sha256:37fc60d303cb9294d3718b5b48998a0210bb1c73611c1399ef5eb7964c0536e5"
+ variation_area = "core-parsing"
+diff --git a/tasks/specgen/click-trim-value-min-size-value-regex/README.md b/tasks/specgen/click-trim-value-min-size-value-regex/README.md
+index e411b5fa..2f1b1ba3 100644
+--- a/tasks/specgen/click-trim-value-min-size-value-regex/README.md
++++ b/tasks/specgen/click-trim-value-min-size-value-regex/README.md
+@@ -2,7 +2,7 @@
+ 
+ trim_value, min_size, value_regex: new keywords for the Path type
+ 
+-Generated by repoforge-0.1.0 from a feature contract (sha256 `466a66dfa597a7df4ec943cc0abef218d1501c3d3bafad10708df7f494f29826`).
++Generated by repoforge-0.1.0 from a feature contract (sha256 `a62b71558cc1ee249e1dfc900cf691bd63878f44c8ba7b2c3550222d444dd950`).
+ Repository: https://github.com/pallets/click at `8.5.1` (`cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`), adapter `click`.
+ Task type: `feature`. Variation: area `core-parsing`, rules boundary, error-format, parsing, source-precedence, API surface `new-parameter`.
+ 
+diff --git a/tasks/specgen/click-trim-value-min-size-value-regex/instruction.md b/tasks/specgen/click-trim-value-min-size-value-regex/instruction.md
+index 42b73fc3..71cbf340 100644
+--- a/tasks/specgen/click-trim-value-min-size-value-regex/instruction.md
++++ b/tasks/specgen/click-trim-value-min-size-value-regex/instruction.md
+@@ -27,7 +27,7 @@ Environment variables: `APP_TOKEN` for `--token`.
+ ## Rules
+ 
+ 1. **Precedence (token_src).** `'--token'` takes its value from the first of the command line, its environment variable, the default map, the default that supplies one (in that order); a command-line value replaces an environment value entirely, it is not merged.
+-2. **Whitespace (token_strip).** Surrounding whitespace is removed from each value of `'--token'`, whichever source it comes from, before any check listed below.
++2. **Whitespace (token_strip).** Surrounding whitespace is removed from each value of `'--token'`, whichever source it comes from, before any check listed below; the command receives the trimmed value.
+ 3. **Length (token_length_min).** The value of `'--token'` must have at least 3 characters, measured after any transform described above, checked after all sources are resolved, including the default.
+ 4. **Pattern (token_pattern).** The value of `'--token'` must fully match `[a-z0-9]+`.
+ 
+diff --git a/tasks/specgen/click-trim-value-min-size-value-regex/repoforge-build.json b/tasks/specgen/click-trim-value-min-size-value-regex/repoforge-build.json
+index 75d4ea6f..ff9377a2 100644
+--- a/tasks/specgen/click-trim-value-min-size-value-regex/repoforge-build.json
++++ b/tasks/specgen/click-trim-value-min-size-value-regex/repoforge-build.json
+@@ -1,7 +1,7 @@
+ {
+   "adapter": "click",
+-  "build_id": "20261205T110032Z-ce08c5",
+-  "built_at": "2026-12-05T11:01:02.069882+00:00",
++  "build_id": "20261206T051526Z-a9d96a",
++  "built_at": "2026-12-06T05:15:56.497990+00:00",
+   "calibration": {
+     "baseline_feature_passing": [
+       "test_guard_token_length_min_without_keyword_min_2_chars_c018",
+@@ -14,42 +14,42 @@
+       "skipped_or_xfail": 25
+     },
+     "env_image": "repoforge-build/click-trim-value-min-size-value-regex-env:f704755b0b38",
+-    "env_image_id": "sha256:4d2041124db3a017ff20a0ccc482a961e28032f6de6a9d218fd3dbbbbd996301",
+-    "image_build_seconds": 4.3,
++    "env_image_id": "sha256:62cbd550edf7e7bf9bba09bf271718c2d8045ec0632e58a342d9e37e3f9b3008",
++    "image_build_seconds": 4.8,
+     "reference_feature_passed": 61,
+     "reproduction": null,
+     "runs": {
+       "baseline": {
+         "feature_exit": 1,
+         "label": "baseline",
+-        "logs": "repoforge-data/builds/click-trim-value-min-size-value-regex/20261205T110032Z-ce08c5/baseline",
++        "logs": "repoforge-data/builds/click-trim-value-min-size-value-regex/20261206T051526Z-a9d96a/baseline",
+         "precheck": "ok",
+         "regression_exit": 0,
+-        "seconds": 10.2
++        "seconds": 9.7
+       },
+       "reference": {
+         "feature_exit": 0,
+         "label": "reference",
+-        "logs": "repoforge-data/builds/click-trim-value-min-size-value-regex/20261205T110032Z-ce08c5/reference",
++        "logs": "repoforge-data/builds/click-trim-value-min-size-value-regex/20261206T051526Z-a9d96a/reference",
+         "precheck": "ok",
+         "regression_exit": 0,
+-        "seconds": 9.4
++        "seconds": 8.8
+       }
+     },
+     "verifier_image": "repoforge-build/click-trim-value-min-size-value-regex-verifier:ad8626b5179e",
+-    "verifier_image_id": "sha256:fcddfa0e1cff10ab3feabf88dd88ff84be5a76b198520dfecb23cc464917f966"
++    "verifier_image_id": "sha256:be35993750bc28701f11f6246e453a7e69f58e9f3e6a36d120de9a77d1adcc1f"
+   },
+   "contract_dir": "contracts/click/specgen/trim-value-min-size-value-regex",
+-  "contract_sha256": "466a66dfa597a7df4ec943cc0abef218d1501c3d3bafad10708df7f494f29826",
++  "contract_sha256": "a62b71558cc1ee249e1dfc900cf691bd63878f44c8ba7b2c3550222d444dd950",
+   "factory_version": "repoforge-0.1.0",
+   "files": {
+     ".gitignore": "9a8dd8d9b6c3adb8e9e56328df27deef859a3e98fffc9b8133c8b22207c25953",
+-    "README.md": "767aa50dff9e2e11d86b20bbc4359e4081fe8f7850ce37eb309d5bf328111b3f",
++    "README.md": "cfcd56924ddb7451155a772c71878879cebe3246f8ef523c4a9823fcfd6dbfc0",
+     "environment/Dockerfile": "93e59399452dcbb6e789232718f98d199ea295f8cd63ff0c77746689f1be2a92",
+-    "instruction.md": "a12c5c43f29cb2ce6f73fe1205ab930b8f672dcf277318bb83e7841ce2dfab14",
++    "instruction.md": "71be9312af4539a5d6ab32b5f5f647842c06e8ac6a34bc5056669013e16a6486",
+     "solution/patch.diff": "333008c7747826869a70d150353f508d0fa2c87835757a9624453fef0acd48c1",
+     "solution/solve.sh": "b2c3e94258def0a70a0f572f60511cd68a813ed3487fcf602033ecdbd77367ca",
+-    "task.toml": "e58cc18bfede90437575154a326c3686c24e2c0e429c623be046f84a883b6980",
++    "task.toml": "a62eed83ae57d81e3ac3a28075a80fdca3f181dd59f06d483df6137b39bdd27b",
+     "tests/Dockerfile": "b65a64209f91cbea60b205cad12e1ab85ec1f1ce6ec27e0d6e37c39b99ae9c51",
+     "tests/fail_to_pass.json": "69962c9c6dc7fbec1eacd19aead0ea1ab80b1cb5c02f2884626295401fa7cdb3",
+     "tests/feature_tests.txt": "535e9bba1ca4cf7e772c446c250d96b4ba1a4fdd2c855c0b6ae1893ae8e05370",
+diff --git a/tasks/specgen/click-trim-value-min-size-value-regex/task.toml b/tasks/specgen/click-trim-value-min-size-value-regex/task.toml
+index 87fc32cf..59756341 100644
+--- a/tasks/specgen/click-trim-value-min-size-value-regex/task.toml
++++ b/tasks/specgen/click-trim-value-min-size-value-regex/task.toml
+@@ -1,4 +1,4 @@
+-# Generated by repoforge-0.1.0 from contract 466a66dfa597a7df. Do not edit: change the contract.
++# Generated by repoforge-0.1.0 from contract a62b71558cc1ee24. Do not edit: change the contract.
+ schema_version = "1.4"
+ source = "https://github.com/pallets/click/tree/cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+ # The verifier runs in a separate container; the agent's work is carried over as an artifact.
+@@ -28,7 +28,7 @@ repo_license = "BSD-3-Clause"
+ license = "BSD-3-Clause"
+ task_type = "feature"
+ factory_version = "repoforge-0.1.0"
+-contract_sha256 = "466a66dfa597a7df4ec943cc0abef218d1501c3d3bafad10708df7f494f29826"
++contract_sha256 = "a62b71558cc1ee249e1dfc900cf691bd63878f44c8ba7b2c3550222d444dd950"
+ adapter = "click"
+ base_image = "python:3.12-slim@sha256:37fc60d303cb9294d3718b5b48998a0210bb1c73611c1399ef5eb7964c0536e5"
+ variation_area = "core-parsing"
+diff --git a/tasks/specgen/click-trim-whitespace/README.md b/tasks/specgen/click-trim-whitespace/README.md
+index 55db689a..32f6bfc0 100644
+--- a/tasks/specgen/click-trim-whitespace/README.md
++++ b/tasks/specgen/click-trim-whitespace/README.md
+@@ -2,7 +2,7 @@
+ 
+ trim_whitespace: new keyword for the Choice type
+ 
+-Generated by repoforge-0.1.0 from a feature contract (sha256 `ee067f60e67027ccc3b1b221df167322875566056a926f1cee7764e1aa02b9aa`).
++Generated by repoforge-0.1.0 from a feature contract (sha256 `037d88980af427b7c0770f811d7aa9e133fa8e355822948e74fac51e55e67124`).
+ Repository: https://github.com/pallets/click at `8.5.1` (`cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`), adapter `click`.
+ Task type: `feature`. Variation: area `core-parsing`, rules boundary, error-format, parsing, source-precedence, API surface `new-parameter`.
+ 
+diff --git a/tasks/specgen/click-trim-whitespace/instruction.md b/tasks/specgen/click-trim-whitespace/instruction.md
+index d86f6ea0..77e02e52 100644
+--- a/tasks/specgen/click-trim-whitespace/instruction.md
++++ b/tasks/specgen/click-trim-whitespace/instruction.md
+@@ -25,7 +25,7 @@ Environment variables: `APP_MODE` for `--mode`.
+ ## Rules
+ 
+ 1. **Precedence (mode_src).** `'--mode'` takes its value from the first of the command line, its environment variable, the default map, the default that supplies one (in that order); a command-line value replaces an environment value entirely, it is not merged.
+-2. **Whitespace (mode_strip).** Surrounding whitespace is removed from each value of `'--mode'`, whichever source it comes from, before any check listed below.
++2. **Whitespace (mode_strip).** Surrounding whitespace is removed from each value of `'--mode'`, whichever source it comes from, before any check listed below; the command receives the trimmed value.
+ 3. **Choice (mode_choice).** The value of `'--mode'` must be one of red, green, blue.
+ 
+ ## Errors
+diff --git a/tasks/specgen/click-trim-whitespace/repoforge-build.json b/tasks/specgen/click-trim-whitespace/repoforge-build.json
+index 95266aa3..0f6b8e23 100644
+--- a/tasks/specgen/click-trim-whitespace/repoforge-build.json
++++ b/tasks/specgen/click-trim-whitespace/repoforge-build.json
+@@ -1,7 +1,7 @@
+ {
+   "adapter": "click",
+-  "build_id": "20261205T111840Z-fa3ec2",
+-  "built_at": "2026-12-05T11:19:09.313098+00:00",
++  "build_id": "20261206T051851Z-0341d1",
++  "built_at": "2026-12-06T05:19:20.083906+00:00",
+   "calibration": {
+     "baseline_feature_passing": [
+       "test_guard_mode_choice_without_keyword_outsider_c017",
+@@ -13,42 +13,42 @@
+       "skipped_or_xfail": 25
+     },
+     "env_image": "repoforge-build/click-trim-whitespace-env:f704755b0b38",
+-    "env_image_id": "sha256:ba12b0bcef0918255110a83daa6ce3f756fcbea0c104e1769f51bb44e5d01ffc",
+-    "image_build_seconds": 4.3,
++    "env_image_id": "sha256:b774a5e40c084c430e810341682f9036f3b04c209ad0214e5f4ce4ab0c5234fa",
++    "image_build_seconds": 4.4,
+     "reference_feature_passed": 58,
+     "reproduction": null,
+     "runs": {
+       "baseline": {
+         "feature_exit": 1,
+         "label": "baseline",
+-        "logs": "repoforge-data/builds/click-trim-whitespace/20261205T111840Z-fa3ec2/baseline",
++        "logs": "repoforge-data/builds/click-trim-whitespace/20261206T051851Z-0341d1/baseline",
+         "precheck": "ok",
+         "regression_exit": 0,
+-        "seconds": 9.8
++        "seconds": 9.5
+       },
+       "reference": {
+         "feature_exit": 0,
+         "label": "reference",
+-        "logs": "repoforge-data/builds/click-trim-whitespace/20261205T111840Z-fa3ec2/reference",
++        "logs": "repoforge-data/builds/click-trim-whitespace/20261206T051851Z-0341d1/reference",
+         "precheck": "ok",
+         "regression_exit": 0,
+-        "seconds": 8.7
++        "seconds": 8.9
+       }
+     },
+     "verifier_image": "repoforge-build/click-trim-whitespace-verifier:75e1c4f82cee",
+-    "verifier_image_id": "sha256:7bec5d5bba07c07b4a90b53b117e6f7bcbafdcc684825c7fd2d315f6d5fb51a1"
++    "verifier_image_id": "sha256:66a6dab6732567da29d31fdc342d6a4e684544d9246ab092797d6345d7c81f1f"
+   },
+   "contract_dir": "contracts/click/specgen/trim-whitespace",
+-  "contract_sha256": "ee067f60e67027ccc3b1b221df167322875566056a926f1cee7764e1aa02b9aa",
++  "contract_sha256": "037d88980af427b7c0770f811d7aa9e133fa8e355822948e74fac51e55e67124",
+   "factory_version": "repoforge-0.1.0",
+   "files": {
+     ".gitignore": "9a8dd8d9b6c3adb8e9e56328df27deef859a3e98fffc9b8133c8b22207c25953",
+-    "README.md": "4f559b6370e425a35a0a89b3c4d7f511113b976135c2d7a70364744c5371259a",
++    "README.md": "1887a9e6229fdd0470ebbf0186da1e63b2ff77fafaafe95d6742c3f220a4affc",
+     "environment/Dockerfile": "93e59399452dcbb6e789232718f98d199ea295f8cd63ff0c77746689f1be2a92",
+-    "instruction.md": "efe7366158fade28b12c2c7fe8046ce94aa9cd50d90b68ff90ddfb081262f2f6",
++    "instruction.md": "09cd69d44812e2c181601d871ce54691d6144bcab0997f4a1afcc4fc83d4fd16",
+     "solution/patch.diff": "a81f17b8cecaaaa84220ce6d167b09fea13b8f1c0c0b76ad18c1dd83cfffc261",
+     "solution/solve.sh": "b2c3e94258def0a70a0f572f60511cd68a813ed3487fcf602033ecdbd77367ca",
+-    "task.toml": "29e23c39154a0831378c0ee73d9187e7cecd27654dc833fc1ec943cba6ec8182",
++    "task.toml": "500728f4ac013e6ba2fac9db02411dce983c08da02e69109c474f0060c668944",
+     "tests/Dockerfile": "b65a64209f91cbea60b205cad12e1ab85ec1f1ce6ec27e0d6e37c39b99ae9c51",
+     "tests/fail_to_pass.json": "3bb2fc37b5ed3400a0966bf2b644171203483ba21feb8384a412ef498b216a0c",
+     "tests/feature_tests.txt": "22af752e0d2d60cf8816058db52711cc4d1bac40a587dd6c5c474b4956486fd9",
+diff --git a/tasks/specgen/click-trim-whitespace/task.toml b/tasks/specgen/click-trim-whitespace/task.toml
+index a75d4917..a04b82f8 100644
+--- a/tasks/specgen/click-trim-whitespace/task.toml
++++ b/tasks/specgen/click-trim-whitespace/task.toml
+@@ -1,4 +1,4 @@
+-# Generated by repoforge-0.1.0 from contract ee067f60e67027cc. Do not edit: change the contract.
++# Generated by repoforge-0.1.0 from contract 037d88980af427b7. Do not edit: change the contract.
+ schema_version = "1.4"
+ source = "https://github.com/pallets/click/tree/cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+ # The verifier runs in a separate container; the agent's work is carried over as an artifact.
+@@ -28,7 +28,7 @@ repo_license = "BSD-3-Clause"
+ license = "BSD-3-Clause"
+ task_type = "feature"
+ factory_version = "repoforge-0.1.0"
+-contract_sha256 = "ee067f60e67027ccc3b1b221df167322875566056a926f1cee7764e1aa02b9aa"
++contract_sha256 = "037d88980af427b7c0770f811d7aa9e133fa8e355822948e74fac51e55e67124"
+ adapter = "click"
+ base_image = "python:3.12-slim@sha256:37fc60d303cb9294d3718b5b48998a0210bb1c73611c1399ef5eb7964c0536e5"
+ variation_area = "core-parsing"
+diff --git a/tests/unit/test_v181_transform_rules.py b/tests/unit/test_v181_transform_rules.py
+index 7c719b1d..e9c610d2 100644
+--- a/tests/unit/test_v181_transform_rules.py
++++ b/tests/unit/test_v181_transform_rules.py
+@@ -37,3 +37,21 @@ def test_whitespace_rule_is_listed_before_the_checks(pipe, task: str) -> None:
+     assert all(rules.index(r) > at for r in rules if r in ("Length", "Pattern", "Choice"))
+     old = pipe.render_instruction(f, cases, pipe.STYLE, transform_rules=False)
+     assert "**Whitespace" not in old and old != text
++
++
++@pytest.mark.parametrize("task", TASKS)
++def test_v183_strip_rule_says_the_command_receives_the_trimmed_value(task: str) -> None:
++    text = (ROOT / f"tasks/specgen/click-{task}/instruction.md").read_text(encoding="utf-8")
++    line = next(ln for ln in text.splitlines() if "**Whitespace (" in ln)
++    assert line.rstrip().endswith("before any check listed below; the command receives the trimmed value.")
++
++
++def test_v183_lower_rule_says_the_command_receives_the_lower_cased_value() -> None:
++    f = load_feature(ROOT / "contracts/research-ir/argument-lowercase/spec.ir.yaml")
++    from repoforge.adapters.click_bindings.instruction_style import STYLE
++    from repoforge.synth.cases import derive_cases
++    from repoforge.synth.instruction import render_instruction
++
++    text = render_instruction(f, derive_cases(f), STYLE)
++    line = next(ln for ln in text.splitlines() if "**Lower case (" in ln)
++    assert "the command receives the lower-cased value." in line

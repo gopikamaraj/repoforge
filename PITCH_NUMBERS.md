@@ -136,9 +136,9 @@ The 14 counted tasks with an IR spec: **11 fully certified, 3 partial**, which c
 
 ## Cost
 
-- **No paid API in the release.**
-- The research that produced the counted tasks used local models: 705 calls for Phase 5 and 119 for round 2, both on Ollama.
-- The Step 3 LLM-first tasks were drafted with Gemini and claude-cli (`DISCLOSURE.md`).
+- **Rebuilding and validating the release makes no model calls and costs nothing.**
+- The pipeline's own models are local (gemma4 through Ollama): 705 calls for Phase 5 and 119 for round 2.
+- During development, Gemini's paid API (`gemini-3.8-flash`) drafted two model-led tasks (`format-test-result`, `missing-prerequisite-error`) and the `claude-cli` backend one (`pass-meta-key-factory`); then paid backends were turned off (ADR-027). Agent evaluation used local models only (`DISCLOSURE.md`).
 
 ## How this relates to the research numbers
 

@@ -26,7 +26,7 @@ For 14 of the 18 counted tasks, RepoForge writes the feature once as a precise, 
 <!-- source: research/phase5:PITCH_NUMBERS.md -->
 - **Variation is measured.** Tasks are placed in a grid (type, area, API surface, rule kinds) and compared with two duplicate measures; duplicates are excluded and shown, not hidden.
 <!-- source: docs/variation.md; research/phase5:docs/research/phase5/PHASE5_RESULTS.md -->
-- **Local models only.** Every model call in the research track ran on a local model; model spend {{metric:cost.model_usd}}.
+- **No model needed to rebuild.** Rebuilding and validating the release makes no model calls and costs {{metric:cost.model_usd}}. The pipeline's own models are local (gemma4 through Ollama). During development, Gemini's paid API drafted two model-led tasks and `claude-cli` one; agent evaluation used local models only (`DISCLOSURE.md`).
 <!-- source: docs/research/phase3/PHASE3_RESULTS.md -->
 
 ## Features {#features}
@@ -68,7 +68,7 @@ For 14 of the 18 counted tasks, RepoForge writes the feature once as a precise, 
 
 ## Estimated cost {#cost}
 
-Every model call ran on a local model through Ollama, so the model spend is {{metric:cost.model_usd}}. The latest research phase used {{metric:cost.phase5_calls}} local calls. Each task takes minutes of Docker and Harbor time to build and validate, on one workstation.
+Rebuilding and validating the release makes no model calls and costs {{metric:cost.model_usd}}. The pipeline's own models are local (gemma4 through Ollama). During development, Gemini's paid API (`gemini-3.8-flash`) drafted two model-led tasks and the `claude-cli` backend one; agent evaluation used local models only (`DISCLOSURE.md`). The latest research phase used {{metric:cost.phase5_calls}} local calls. Each task takes minutes of Docker and Harbor time to build and validate, on one workstation.
 <!-- source: research/phase5:PITCH_NUMBERS.md; docs/research/phase3/PHASE3_RESULTS.md -->
 
 ## Key numbers {#numbers}

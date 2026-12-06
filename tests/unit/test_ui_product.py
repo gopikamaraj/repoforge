@@ -205,3 +205,12 @@ def test_product_routes_on_a_fresh_trace_folder(server):
     from tests.unit._uiserver import status
 
     assert status(urllib.request.Request(server + "/api/p/file?src=.env")) == 400
+
+
+def test_build_twice_figure_comes_from_the_validation_summary():
+    m = metrics.compute()["release.identical"]
+    summary = (ROOT / "evidence" / "VALIDATION_SUMMARY.md").read_text(encoding="utf-8")
+    n = re.search(r"(\d+) of (\d+) built twice identically", summary)
+    assert n and n.group(1) == n.group(2) == "21"
+    assert m["display"] == "21 of 21" and m["value"] == {"num": 21, "den": 21, "ratio": 1.0}
+    assert m["source"] == "evidence/VALIDATION_SUMMARY.md" and "build-twice-release.json" in m["how"]

@@ -6,6 +6,8 @@
 
 **How the set was chosen** (`scripts/release/select_set.py`, `docs/release/set-selection.json`): every accepted contract, walked in the order it was first accepted. A task joins when (1) the current code rebuilds it from its spec (or contract) with no model, and (2) its strict score S_site is below 0.5 against every task already in the set, Step 2's reference examples included. S_site is the round-2 strict gate: max(function-level Jaccard, changed-line Jaccard) of the two references (`scripts/release/nearest.py`). Reference examples are shipped and validated but not counted as factory output.
 
+**Model use and cost.** Rebuilding and validating the release makes no model calls and costs nothing. The pipeline's own models are local (gemma4 through Ollama). During development, Gemini's paid API (`gemini-3.8-flash`) drafted two model-led tasks (`format-test-result`, `missing-prerequisite-error`) and the `claude-cli` backend one (`pass-meta-key-factory`); agent evaluation used local models only. (`DISCLOSURE.md`)
+
 ## Tiers (v1.3 set)
 
 Every shipped package has a **tier**, computed from its provenance by `scripts/release/tiers.py` (`docs/release/evidence/final/03-tiers.json`) with this rule:

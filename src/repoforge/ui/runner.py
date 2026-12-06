@@ -533,6 +533,8 @@ def _drive(run: Run) -> None:
 
 def _token(run: Run) -> str:
     """Harbor names a trial's containers ``<task name, cut>__<id>__env-main-1`` and ``...__verifier__trial-main-1``."""
+    if run.kind.startswith("wrong:"):  # a wrong solution runs from a copy named ``task`` (``runs/ui/<run>/task``)
+        return "task__"
     return package_api.package_dir(run.row).rsplit("/", 1)[-1].lower()[:24]
 
 
@@ -555,7 +557,7 @@ def _watch(run: Run) -> None:
             continue
         cid, act, name = parts
         name = name.lower()
-        if token not in name or "__" not in name:
+        if "__" not in name or not (name.startswith(token) if run.kind.startswith("wrong:") else token in name):
             continue
         run.containers.setdefault(cid[:12], {"id": cid[:12], "name": name})
         env, ver = "__env" in name, "__verifier" in name
@@ -604,7 +606,8 @@ def cancel_run(run: Run, why: str = "cancelled from the page") -> dict[str, Any]
             proc.kill()
     token = _token(run)
     for c in docker_containers() or []:
-        mine = c["id"][:12] in run.containers or (token in c["name"].lower() and "__" in c["name"])
+        by_name = not run.kind.startswith("wrong:") and token in c["name"].lower() and "__" in c["name"]
+        mine = c["id"][:12] in run.containers or by_name  # ``task__`` is too general to stop anything by name alone
         if mine:
             _run(["docker", "rm", "-f", c["id"]], timeout=60)
             stopped.append(c["id"])

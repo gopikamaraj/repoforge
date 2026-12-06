@@ -146,3 +146,23 @@ def test_cancel_stops_only_this_runs_process_and_containers(fake, monkeypatch):
     removed = [c[-1] for c in calls if c[:3] == ["docker", "rm", "-f"]]
     assert removed == ["mine"]  # the other container is never touched
     assert not (fake / ".lock").exists()
+
+
+def test_wrong_solution_run_marks_phases_from_containers_named_after_the_copy(monkeypatch):
+    """v1.8.3: a wrong solution runs from ``runs/ui/<run>/task``, so Harbor names the containers ``task__<id>...``."""
+    import types
+
+    ev = [f"{cid}|{act}|{name}" for cid, act, name in (
+        ("a" * 64, "create", "task__rmncfrt__env-main-1"), ("a" * 64, "exec_start: bash /solution/solve.sh", "task__rmncfrt__env-main-1"),
+        ("b" * 64, "create", "task__rmncfrt__verifier__trial-main-1"),
+        ("b" * 64, "archive-path", "task__rmncfrt__verifier__trial-main-1"),
+        ("c" * 64, "create", "other-task__xyz__env-main-1"))]  # not this run's: no ``task__`` prefix
+    monkeypatch.setattr(runner.subprocess, "Popen",
+                        lambda *a, **k: types.SimpleNamespace(stdout=iter(l + "\n" for l in ev), poll=lambda: 0))
+    marks, seen = {}, {}
+    run = types.SimpleNamespace(kind="wrong:m2-shift", row={"id": "max-uses"}, containers=seen, phase_marks=marks,
+                                mark=lambda p: marks.setdefault(p, 0.0), events_proc=None)
+    assert runner._token(run) == "task__"  # noqa: SLF001
+    runner._watch(run)  # noqa: SLF001
+    assert list(marks) == ["starting", "agent", "tests", "reward"]
+    assert set(seen) == {"a" * 12, "b" * 12}

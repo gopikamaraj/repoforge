@@ -114,3 +114,7 @@ This page summarises the limits that were measured. Each line links to the file 
 - No Docker build with these options has been run from this tree; set B was built on `research/factory-set`. This tree words the strip and lower rules differently, so set B cannot be replayed here.
 - The cloud chooser has never been exercised.
 - The strength gate of the older intent flow flags a weak wrong solution and does not reject it; its Docker path has not been run.
+
+## Instruction wording of the strip rule (v1.8.3, known and not fixed)
+
+In the three counted `specgen` packages (`strip-value`, `trim-value-min-size-value-regex`, `trim-whitespace`), the numbered Whitespace rule says surrounding whitespace is removed from each value before any check, but not in so many words that the command receives the trimmed value. The tests assert it (for example `token='padded'` for `--token '  padded  '`), the Goal and the examples show it, and the set-B packages state it. A one-clause renderer fix, three regenerated instructions and rebuilt packages exist (`docs/release/v183/item1-fix.patch`), but the Docker validation they need (nop, oracle, every wrong solution, oracle repeat) did not finish in time (1 of 3 packages done, ACCEPTED and identical on a rebuild; the rest waited on memory), so the shipped packages are the validated v1.8.2 ones. The recorded `examples/factory-run` packages `commalist` and `port` have the same gap. Check: `docs/release/v183/INSTRUCTION_CHECK.md`.

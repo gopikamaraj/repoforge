@@ -80,7 +80,7 @@ async function viewFactoryOverview(main) {
       tile("release.identical", "shipped packages built twice identically"),
       tile("validation.wrong_killed", "wrong solutions caught (reward below 1.0)"),
       tile("release.no_model_code", "counted reference patches with no model-written code"),
-      tile("cost.model_usd", "model spend (local models only)")),
+      tile("cost.model_usd", "cost to rebuild and validate the release (no model calls)")),
     sectionBlock("factory", "idea"),
     sectionBlock("factory", "opportunity"),
     sectionBlock("factory", "features"),

@@ -80,10 +80,11 @@ def _r2() -> dict[str, Any]:
 
 @metric("release.identical")
 def _r3() -> dict[str, Any]:
-    m = _rx("evidence/VALIDATION_SUMMARY.md", r"\*\*(\d+) of (\d+) built twice identically\*\*")
+    m = _rx("evidence/VALIDATION_SUMMARY.md", r"(\d+) of (\d+) built twice identically")
     return M(_frac(int(m.group(1)), int(m.group(2))) if m else None,
              f"{m.group(1)} of {m.group(2)}" if m else None, "evidence/VALIDATION_SUMMARY.md",
-             "the line 'N of M built twice identically' in the release validation summary")
+             "the line 'N of M built twice identically' in the release validation summary, which cites "
+             "docs/release/evidence/build-twice-release.json (package files, image file trees and Harbor verdicts compared)")
 
 
 @metric("prov.split")
@@ -151,7 +152,7 @@ def _m9() -> dict[str, Any]:
 def _m10() -> dict[str, Any]:
     m = _rx(P[3], r"\$0 \(local\)")
     return M(0 if m else None, "$0" if m else None, P[3],
-             "Phase 3's cost table ('$0 (local)'); every phase's model calls went to a local Ollama model")
+             "rebuilding and validating the release makes no model calls (recorded sessions: model_calls 0); the research track's own calls ran on local Ollama models (Phase 3 cost table '$0 (local)'); paid Gemini drafted two model-led tasks and claude-cli one during development (DISCLOSURE.md)")
 
 
 @metric("cost.phase5_calls")

@@ -80,6 +80,8 @@ On click, 30 ideas led to **5 Harbor-accepted research packages**; the no-model 
 
 ## Using a local model
 
+**Model use and cost.** Rebuilding and validating the release makes no model calls and costs nothing. The pipeline's own models are local (gemma4 through Ollama). During development, Gemini's paid API (`gemini-3.8-flash`) drafted two model-led tasks (`format-test-result`, `missing-prerequisite-error`) and the `claude-cli` backend one (`pass-meta-key-factory`); agent evaluation used local models only. Details: `DISCLOSURE.md`.
+
 Only generating new tasks needs a model. Every model path reads one settings file: `--env-file`, else the file named by `REPOFORGE_ENV_FILE`, else `.env` in the repository root (template `.env.example`; never commit it). Set `OLLAMA_BASE_URL` and `REPOFORGE_OLLAMA_MODEL`; `repoforge config check` shows what is set without printing secrets.
 
 - **Endpoint missing or unreachable:** the command stops with `MODEL_ENDPOINT_UNAVAILABLE` and exit code 6. Nothing counts it as a rejected idea or an empty result.

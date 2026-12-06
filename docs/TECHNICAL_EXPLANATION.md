@@ -52,6 +52,8 @@ Of the 6 tasks in the agent evaluation, **Gemini (`gemini-3.8-flash`) drafted `f
 
 The tier of each counted task (8 deterministic, 6 hybrid, 4 model-led) says how much a model touched the work after its input; `tasks/SUBMISSION_SET.md` lists it per task. The deterministic tier means deterministic derivation: everything after the spec is produced by code. The input specs of the deterministic and hybrid tiers were written by Claude Code sessions (the three specgen tasks: chosen by gemma from code-made lists); their wording ships in the instructions. No API key is in any committed file.
 
+**Model use and cost.** Rebuilding and validating the release makes no model calls and costs nothing. The pipeline's own models are local (gemma4 through Ollama). During development, Gemini's paid API (`gemini-3.8-flash`) drafted two model-led tasks (`format-test-result`, `missing-prerequisite-error`) and the `claude-cli` backend one (`pass-meta-key-factory`); agent evaluation used local models only.
+
 ## 5. Task variation strategy
 
 - **Engineered, then measured.** The 18 counted tasks cover 12 behaviour families (types, option features, help formatting, environment variables, context and others), 2 task types (16 feature, 2 change), and 3 tiers.
