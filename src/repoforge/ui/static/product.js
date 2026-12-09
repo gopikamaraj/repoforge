@@ -445,3 +445,17 @@ function verdictPill(v) {
 function fmt3(x) { return x === null || x === undefined ? "–" : Number(x).toFixed(3).replace(/\.?0+$/, "") || "0"; }
 
 window.EXTRA_VIEWS = window.EXTRA_VIEWS || {};
+
+// Post-submission preview banner: shown only when this page is served from the "preview." host. The submitted
+// release is the same host without "preview."; no URL is configured anywhere.
+const CHANGES_URL = "https://github.com/gopikamaraj/repoforge/blob/preview/docs/post-submission/CHANGES.md";
+(function previewBanner() {
+  if (!/^preview\./.test(location.hostname)) return;
+  const mainSite = location.protocol + "//" + location.host.replace(/^preview\./, "") + "/";
+  const page = document.querySelector(".page");
+  if (!page || document.getElementById("preview-banner")) return;
+  page.prepend(h("div", { class: "preview-banner", role: "note", id: "preview-banner" },
+    h("b", {}, "Post-submission preview: "), "see the ",
+    h("a", { href: CHANGES_URL, target: "_blank", rel: "noopener" }, "list of changes"),
+    ". The submitted release is at ", h("a", { href: mainSite, id: "preview-banner-main" }, mainSite), "."));
+})();
