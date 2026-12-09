@@ -66,7 +66,9 @@ function jobPanel(prefix) {
     const on = (t, fn) => es.addEventListener(t, (ev) => fn(JSON.parse(ev.data)));
     on("start", (e) => steps.append(h("li", { class: "phase done" }, "$ " + e.command)));
     on("step", (e) => steps.append(h("li", { class: "phase done", "data-step": e.step }, h("b", {}, e.step),
-      e.counts ? h("span", { class: "small muted" }, " " + JSON.stringify(e.counts).slice(0, 220)) : "")));
+      e.counts ? h("span", { class: "small muted" }, " " + JSON.stringify(e.counts).slice(0, 220)) : "",
+      (e.rate_limited || []).length ? h("div", { class: "err small", "data-rate-limited": e.rate_limited.join(",") },
+        `${e.rate_limited.join(", ")} refused requests (HTTP 403/429, a rate limit): this step's results from ${e.rate_limited.length > 1 ? "those sites" : "that site"} are missing. Try again later (GitHub's limit for requests without a token resets within an hour).`) : "")));
     on("log", (e) => { lines.push(e.line); log.textContent = lines.slice(-40).join("\n"); });
     on("result", (e) => out.append(resultView(e.view)));
     on("end", (e) => {

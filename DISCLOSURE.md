@@ -164,6 +164,10 @@ work listed in `docs/post-submission/CHANGES.md`. What it leaves out, and why:
   at), `docs/v20/PROGRESS.md` and the world versions themselves (`world/versions`, `world/updates/<run>`: each
   update's steps, queue and report). Raw folders are available on request.
 - **Harbor run archives** (`evidence/**/*.tar.gz`) are left out, as in every public snapshot.
+- **Branch copies.** `docs/branch-copies/` holds byte-for-byte copies of the 4 research-branch files the pages read
+  (Phase 5 results and evidence, pitch numbers as of Phase 5, Wave 1 progress). They are the branch versions, so
+  their wording predates the release edits (for example "strict oracle" instead of "spec-test check"). Scanned:
+  0 identity and 0 secret hits.
 - **Who decided what in the world engine.** Items recorded as "person" in world versions 6 to 14 were not entered by
   the owner. A Claude Code session chose them or decided them at the owner's request. Correction C1 (world version 15,
   `docs/v20/CORRECTIONS.md`) relabels them "Claude Code session (at the owner's request)"; the old versions stay as they were.

@@ -130,6 +130,17 @@ def test_update_job_streams_steps_and_ends_with_its_result(wapi):
     assert SID not in (st.root / "AUDIT.jsonl").read_text(encoding="utf-8")  # only the anonymous label
 
 
+def test_a_rate_limited_step_is_shown_with_the_host_that_refused(wapi):
+    _, _, mode = wapi
+    mode("ratelimit")
+    job = wait(world_api.update_start(body(domain="dom:command-line-parsing"))["job"])
+    by = {e["step"]: e for e in job.events if e["type"] == "step"}
+    assert by["02-discovery"]["rate_limited"] == ["api.github.com"]
+    assert all(not e["rate_limited"] for k, e in by.items() if k != "02-discovery")
+    assert world_api.rate_limited({"error": "not found by the GitHub API"}) == []
+    assert world_api.rate_limited(["x.org asked us to stop (rate limit)"]) == ["x.org"]
+
+
 def test_one_world_job_at_a_time_and_global_actions_refuse_while_it_runs(wapi):
     st, runs, mode = wapi
     mode("slow")

@@ -1,5 +1,25 @@
 # RepoForge v2.0 preview — final report
 
+> **Updated after this report (9 Dec 2026).** This report was written at tag `v2.0-preview`, before the review
+> decisions, the Retry domain and the publish corrections. Statements marked **[superseded]** below are history; the
+> current facts are:
+> - **World:** versions 1 to 15, ACTIVE = 15 (14 domains, 88 libraries, 638 capabilities). Gaps at version 15:
+>   click 26, jsoncpp 27, zod 25 (they rose when the review decided which disputed absences are real;
+>   `PROGRESS.md`).
+> - **"person" was wrong.** The owner entered none of the items recorded as "person": the Claude Code session chose
+>   the peers (CLI11, cxxopts, jackson-databind, jsoncons, yyjson), wrote the two "human" capabilities of s36-d, and
+>   decided the review queues, at the owner's request. Correction C1 (version 15) relabels them "Claude Code session
+>   (at the owner's request)" (`CORRECTIONS.md`, V20-D33).
+> - **Wrong discovery finds (B7)** bat, fd, ui-ux-pro-max-skill, redisson and nestedtext were removed by C1;
+>   flatbuffers was kept.
+> - **Review queues** are decided (113 YAML items, the Retry review; V20-D31, D32). **B8** was fixed and re-measured:
+>   still 0 of 3 groups pass (`PROGRESS.md`).
+> - **Vertex** is hidden on every page unless the owner sets both `REPOFORGE_ALLOW_PAID=1` and
+>   `REPOFORGE_HOUSE_PROVIDER`; no paid call was ever made.
+> - **The VM preview** is deployed beside the submitted release (`docs/post-submission/CHANGES.md`).
+> - **Regression** with all three tiers on the published tree: identical, 34 of 34 packages, 1,993 certificates
+>   (`evidence/regress-full.json`).
+
 Branch `preview/v2.0` (worktree `repoforge-v20`, from `v1.9-preview`), tagged `v2.0-preview` locally.
 Records: `DECISIONS.md` (V20-D1 … V20-D29), `BLOCKERS.md` (B1 … B8), `PROGRESS.md` (every run, with the
 corrections), `evidence/`.
@@ -41,12 +61,12 @@ factory, regression). Every run replays with network and model off.
 | 3.1 existing domain (CLI) | s31-cli-c | gemma4:31b | +8 libraries, +34 capabilities, 1 merge; capabilities with 2+ peers 4 -> 8 | met |
 | 3.2 JSON domain, discovery only | s32-json-c | none | +4 libraries (domain: 10 libraries, 4 languages), +0 capabilities | 8 peers / 3 languages met on libraries; no new capability |
 | 3.2 new-domain path | s32-new-yaml-b | gemma4:31b | new domain "YAML parsing and serialisation": 4 libraries, 3 languages, 17 capabilities | 8 peers not met (discovery keeps 4 per run) |
-| 3.3 manual peers | s33-peers | none | CLI11 and cxxopts kept with provenance "person" (+kong, +3 wrong finds, B7) | met |
+| 3.3 manual peers | s33-peers | none | CLI11 and cxxopts kept with provenance "person" (+kong, +3 wrong finds, B7) **[superseded: see “Updated after this report” at the top]** | met |
 | 3.4 synonym fix | (in s31-cli-c) | — | the 5 click absences the mechanical rule overrode are all in the review queue with both verdicts; none decided by me | done |
 | 3.5 spec-language growth | s35-31b-1..3 | gemma4:31b | 0 of 3 groups passed; nothing adopted | reported |
 | 3.6 experiment matrix | s36-a..d | 26b for (c), (d) | (d) adopted as version 6 | done |
 
-**Gap diffs per repo** (step 8): click 13 -> 14 after 3.1 (6 new, 5 closed) and unchanged since; zod 25 -> 8 after
+**Gap diffs per repo** (step 8) **[superseded: see “Updated after this report” at the top]**: click 13 -> 14 after 3.1 (6 new, 5 closed) and unchanged since; zod 25 -> 8 after
 3.1 (22 partial verdicts moved to review, V20-D8), 16 at version 6; jsoncpp's first world fit 13 gaps (it had no
 v1.9 fit, so there is no v1.9 comparison, v1.9 B7), 20 at version 6.
 
@@ -66,7 +86,7 @@ from a new operation.
 | s36-d | peers, discovery, local, human (2) | 3 | 16 | 109 | 14 / 20 / 16 | 8 |
 
 - Peers add libraries only; discovery adds a library; the model turns documents into verified capabilities; both
-  human-entered capabilities passed code verification. (c) and (d) overlap 0.348 (Jaccard): the local model's
+  human-entered capabilities **[superseded: see “Updated after this report” at the top]** passed code verification. (c) and (d) overlap 0.348 (Jaccard): the local model's
   extraction differs between runs.
 - (c) and (d) ran on **gemma4:26b**, not 31b (my launch omitted the model setting); comparable with each other.
 - The `frontier` input of (d) was not run: paid (B3).
@@ -118,7 +138,7 @@ replay folder back to the live one. All six draft runs now replay every live fil
   v1.8.5 baseline: 324 spec outputs over 27 tasks, 0 differences; 32 Lean modules regenerated identically. The 10
   set-B tasks whose rendered files differ from their committed files are the same 10 as at the v1.9 tag. The
   `--kernel` and Docker `--packages` tiers were not run again.
-- World versions now: 1-8; ACTIVE = 8 (version 6 adopted the JSON experiment; 3 and 7 are reverted runs kept for the
+- World versions now: 1-8; ACTIVE = 8 **[superseded: see “Updated after this report” at the top]** (version 6 adopted the JSON experiment; 3 and 7 are reverted runs kept for the
   record).
 
 ## Tokens and cost
@@ -132,7 +152,7 @@ replay folder back to the live one. All six draft runs now replay every live fil
 ## Settings page and model-source selector
 
 - Sources: code; local Ollama (live, 18 models listed; gemma4:31b and 26b used); Gemini via Vertex (shown "not
-  available: paid frontier calls are off on this server"); your Anthropic key and your Gemini key (tested only with
+  available: paid frontier calls are off on this server") **[superseded: see “Updated after this report” at the top]**; your Anthropic key and your Gemini key (tested only with
   fake keys against a fake provider in the browser and unit tests).
 - Key handling checked: the key field is a password field with autocomplete off; only the last 4 characters come
   back; another session never sees a key; Forget clears it; the session cookie is HttpOnly and SameSite=Strict.
@@ -159,7 +179,7 @@ copy of the world (real pipeline, scripted model, mocked HTTP, fake keys): **34 
 `docs/v20/evidence/ui-world-overview.png`, `ui-world-update.png`, `ui-world-compare.png`, `ui-settings.png`.
 Not exercised in the browser: Approve/Reject (the scripted run queues nothing; covered by unit tests).
 
-## What still needs you
+## What still needs you **[superseded: see “Updated after this report” at the top]**
 
 1. **Paid frontier calls (B3):** a yes for anthropic, gemini or vertex runs (frontier extraction, the frontier input of
    experiment (d), frontier drafting).

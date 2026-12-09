@@ -90,3 +90,10 @@ Files copied from `research/ir-loop` into `docs/research/ir-loop/` held absolute
 ## v1.8.1
 
 - **Evidence of the three rebuilt packages** (`evidence/validation/<task>/v181/`): home-folder prefixes in 30 of Harbor's saved job files were replaced by `<HOME>` by `scripts/release/v16_scrub_paths.py`. The manifest's contract and package hashes for those three tasks were updated by script; no package file was edited by hand.
+
+## Post-submission preview (9 Dec 2026)
+
+- **Live-check records** (`docs/post-submission/live-check-1.json`, `live-check-2.json`): the `shots` field held the
+  expanded `%TEMP%` path, which names the local account in its short form (found by `identity_scan.py` and
+  `secret_scan.py` before the push). Replaced in both files by `%TEMP%/rf-post-shots`; no other field changed.
+  `scripts/post/live_check.py` now records the folder as given.

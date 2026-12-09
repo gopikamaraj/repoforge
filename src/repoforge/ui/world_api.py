@@ -425,6 +425,28 @@ def _drive_safe(job: Job) -> None:
             _finish(job, "error", f"{type(exc).__name__}")
 
 
+_REFUSED = re.compile(r"([a-z0-9][a-z0-9.-]*\.[a-z]+) (?:answered (?:403|429)|asked us to stop \(rate limit\))")
+
+
+def rate_limited(d: Any) -> list[str]:
+    """Hosts that refused this step's requests (HTTP 403/429), read from the step's own record (net.Refused
+    messages kept in its query and fetch logs). The step's results from those hosts are missing."""
+    hosts: set[str] = set()
+
+    def walk(x: Any) -> None:
+        if isinstance(x, str):
+            hosts.update(_REFUSED.findall(x))
+        elif isinstance(x, dict):
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+
+    walk(d)
+    return sorted(hosts)
+
+
 def _watch_steps(job: Job) -> None:
     seen: set[str] = set()
     while job.status in ("starting", "running"):
@@ -434,7 +456,8 @@ def _watch_steps(job: Job) -> None:
                 if f.name not in seen:
                     seen.add(f.name)
                     d = _json(f) or {}
-                    job.emit("step", step=f.stem, counts=d.get("counts") if isinstance(d, dict) else None)
+                    job.emit("step", step=f.stem, counts=d.get("counts") if isinstance(d, dict) else None,
+                             rate_limited=rate_limited(d))
         time.sleep(1.0)
 
 

@@ -127,7 +127,17 @@ of the active line:
 - **Withheld from this snapshot.** The raw run folders are withheld; the drafts from before V20-D29 held absolute
   local paths. Their summaries are included (`docs/v20/evidence/drafts-summary.json`), and `DISCLOSURE.md` says so.
 
-## 7. Deployment
+## 7. Fixes found by the live checks (9 Dec 2026)
+- **Research pages on a public clone.** These pages read 4 files from research branches that a public clone does not
+  have: Results lost its Phase 5 and Wave 1 rows, 5 headline numbers showed "–", and Limits and next failed with
+  HTTP 400. The submitted release has the same gap.
+  - The preview now ships byte-for-byte copies of those 4 files in `docs/branch-copies/`, read only when the branch
+    is missing (`scripts/post/branch_copies.py`, with a test that they equal the branches).
+- **Rate limits are shown.** When GitHub or a registry refuses requests during an update (HTTP 403/429), the step
+  now says which site refused and that its results are missing. Before, it showed only smaller counts.
+- **The v2.0 report** marks its superseded statements and lists the current facts at the top.
+
+## 8. Deployment
 - 8 Dec: the section 2 UI fixes were deployed to the demo VM's main site.
 - v1.9 and v2.0 were not deployed before this publish.
 - This publish deploys `preview` as a separate service beside the submitted release, at its own address. The main

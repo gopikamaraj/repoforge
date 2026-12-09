@@ -9,6 +9,10 @@ A source is a path in this worktree, or ``<ref>:<path>`` for a file committed on
 
 Every read is cached for the life of the process, because the evidence is committed and does not change under a
 running server; ``clear()`` drops the cache.
+
+A public clone has only ``main`` and ``preview``, not the research branches. When ``<ref>`` is not in this clone, a
+``<ref>:<path>`` source is read from ``docs/branch-copies/<ref>/<path>``: a byte-for-byte copy of the file at the
+branch's head, committed for exactly the files the pages read (``scripts/post/branch_copies.py``).
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ from typing import Any
 REPO = Path(__file__).resolve().parents[3]
 _REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9/._-]{0,100}$")
 _DENY_PARTS = {".git", ".repoforge", "repoforge-data", "workspace", "node_modules", ".venv"}
+BRANCH_COPIES = "docs/branch-copies"
 
 
 def _is_secret_name(name: str) -> bool:
@@ -68,7 +73,11 @@ def read_bytes(src: str) -> bytes | None:
     if ref is None:
         f = REPO / path
         return f.read_bytes() if f.is_file() else None
-    return _git("show", f"{ref}:{path}")
+    b = _git("show", f"{ref}:{path}")
+    if b is None and not branch_exists(ref):
+        f = REPO / BRANCH_COPIES / ref / path
+        return f.read_bytes() if f.is_file() else None
+    return b
 
 
 def read_text(src: str) -> str | None:
@@ -105,6 +114,9 @@ def tree(ref: str | None, prefix: str) -> list[str]:
     if ref is not None:
         if not _REF.match(ref):
             raise ValueError("bad ref")
+        if not branch_exists(ref):  # a public clone: the committed copies of that branch's files
+            base = f"{BRANCH_COPIES}/{ref}"
+            return [p.removeprefix(base + "/") for p in tree(None, f"{base}/{prefix}" if prefix else base)]
         return [p for p in _ls_tree(ref, prefix) if not any(_is_secret_name(x) for x in p.split("/"))]
     root = REPO / prefix if prefix else REPO
     if not root.exists():
@@ -126,6 +138,7 @@ def src_of(ref: str | None, path: str) -> str:
     return f"{ref}:{path}" if ref else path
 
 
+@lru_cache(maxsize=64)
 def branch_exists(ref: str) -> bool:
     return bool(_REF.match(ref)) and _git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}") is not None
 
@@ -133,3 +146,4 @@ def branch_exists(ref: str) -> bool:
 def clear() -> None:
     read_bytes.cache_clear()
     _ls_tree.cache_clear()
+    branch_exists.cache_clear()
