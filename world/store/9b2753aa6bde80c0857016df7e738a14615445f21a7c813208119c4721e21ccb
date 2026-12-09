@@ -1,0 +1,1085 @@
+{
+ "counts": {
+  "dropped": 8,
+  "dropped_by": {
+   "EXAMPLE_VAGUE": 3,
+   "QUOTE_NOT_FOUND": 5
+  },
+  "kept": 18,
+  "second_check_supported": 10
+ },
+ "dropped": [
+  {
+   "app": "app:javascript:cockatiel",
+   "description": "An event is triggered when a request successfully completes.",
+   "detail": "Fires on the policy when a request successfully completes and some successful value will be returned.",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": "QUOTE_NOT_FOUND",
+   "effects": [
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "execute(() => 200)",
+     "outcome": "onSuccess event fired"
+    },
+    {
+     "input": "retryPolicy.execute(() => { /* retry logic */ return 'ok'; })",
+     "outcome": "onSuccess event fired once"
+    }
+   ],
+   "family": "collection",
+   "given": "a policy with a success event listener",
+   "id": "pcap:javascript:cockatiel:success-event-notification",
+   "name": "success event notification",
+   "quotes": [],
+   "section": "app:javascript:cockatiel@32a70686ef34/readme.md#5607",
+   "tags": [
+    "writes-output"
+   ],
+   "then": "the onSuccess event is fired",
+   "when": "the wrapped function returns a successful value"
+  },
+  {
+   "app": "app:javascript:cockatiel",
+   "description": "An event is triggered only when a request fails due to a reason handled by the policy.",
+   "detail": "Fires on the policy when a request fails *due to a handled reason* fails and will give rejection to the called.",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": "QUOTE_NOT_FOUND",
+   "effects": [
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "execute(() => { throw new HandledError(); })",
+     "outcome": "onFailure event fired"
+    },
+    {
+     "input": "execute(() => { throw new UnhandledValidationError(); })",
+     "outcome": "onFailure event not fired"
+    }
+   ],
+   "family": "collection",
+   "given": "a policy with a failure event listener",
+   "id": "pcap:javascript:cockatiel:handled-failure-event-notification",
+   "name": "handled failure event notification",
+   "quotes": [],
+   "section": "app:javascript:cockatiel@32a70686ef34/readme.md#5607",
+   "tags": [
+    "raises-error",
+    "writes-output"
+   ],
+   "then": "the onFailure event is fired",
+   "when": "the wrapped function throws an error that the policy considers a handled failure"
+  },
+  {
+   "app": "app:javascript:cockatiel",
+   "description": "An optional abort signal can be passed to the execution and is provided to the wrapped function.",
+   "detail": "You can optionally pass an abort signal to the execute() function, and the function will always be called with an object",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": "QUOTE_NOT_FOUND",
+   "effects": [
+    "reads-input",
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "execute((ctx) => ctx.signal, new AbortController().signal)",
+     "outcome": "AbortSignal object"
+    },
+    {
+     "input": "execute((ctx) => ctx.signal)",
+     "outcome": "AbortSignal object (default)"
+    }
+   ],
+   "family": "presence",
+   "given": "an AbortSignal object",
+   "id": "pcap:javascript:cockatiel:abort-signal-propagation",
+   "name": "abort signal propagation",
+   "quotes": [],
+   "section": "app:javascript:cockatiel@32a70686ef34/readme.md#5607",
+   "tags": [
+    "raises-error",
+    "reads-input",
+    "writes-output"
+   ],
+   "then": "the wrapped function receives a context object containing that abort signal",
+   "when": "the execute method is called with this signal"
+  },
+  {
+   "app": "app:rust:backoff",
+   "description": "The library provides a specific algorithm where the wait time between retries increases exponentially.",
+   "detail": "outcome: 'e.g.'",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": "EXAMPLE_VAGUE",
+   "effects": [
+    "time"
+   ],
+   "examples": [
+    {
+     "input": "ExponentialBackoff::default()",
+     "outcome": "delays follow an exponential growth pattern (e.g., 1s, 2s, 4s...)"
+    },
+    {
+     "input": "ExponentialBackoff { randomization_factor: 0.5, ..Default::default() }",
+     "outcome": "delays are exponentially grown and modified by a jitter factor of 0.5"
+    }
+   ],
+   "family": "bound-range",
+   "given": "an exponential backoff policy",
+   "id": "pcap:rust:backoff:support-exponential-backoff-algorithm",
+   "name": "support exponential backoff algorithm",
+   "quotes": [],
+   "section": "app:rust:backoff@08f4e2111ea4/README.md#782",
+   "tags": [
+    "raises-error",
+    "time"
+   ],
+   "then": "the delay before the next attempt grows exponentially",
+   "when": "the operation fails and needs to be retried"
+  },
+  {
+   "app": "app:rust:backoff",
+   "description": "The retry mechanisms are compatible with both synchronous and asynchronous programming models.",
+   "detail": "input: '...'",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": "EXAMPLE_VAGUE",
+   "effects": [],
+   "examples": [
+    {
+     "input": "retry(&mut ExponentialBackoff::default(), || { ... })",
+     "outcome": "synchronous blocking retry"
+    },
+    {
+     "input": "async_retry(..., async || { ... })",
+     "outcome": "asynchronous non-blocking retry"
+    }
+   ],
+   "family": "other",
+   "given": "either a synchronous closure or an asynchronous future",
+   "id": "pcap:rust:backoff:support-sync-and-async-execution",
+   "name": "support sync and async execution",
+   "quotes": [],
+   "section": "app:rust:backoff@08f4e2111ea4/README.md#782",
+   "tags": [
+    "pure"
+   ],
+   "then": "the library handles the execution according to the concurrency model",
+   "when": "the operation is passed to the library's retry logic"
+  },
+  {
+   "app": "app:rust:backoff",
+   "description": "The library can execute a future-based operation repeatedly according to a backoff policy until it succeeds or fails permanently.",
+   "detail": "input: '...'",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": "EXAMPLE_VAGUE",
+   "effects": [
+    "network",
+    "time"
+   ],
+   "examples": [
+    {
+     "input": "retry(ExponentialBackoff::default(), || async { Ok(\"success\") })",
+     "outcome": "\"success\""
+    },
+    {
+     "input": "retry(ExponentialBackoff::default(), || async { Err(backoff::Error::Transient { ... }) })",
+     "outcome": "Operation is retried after a delay"
+    }
+   ],
+   "family": "collection",
+   "given": "An asynchronous closure and a backoff configuration",
+   "id": "pcap:rust:backoff:asynchronous-retry-execution",
+   "name": "Asynchronous retry execution",
+   "quotes": [],
+   "section": "app:rust:backoff@08f4e2111ea4/README.md#1539",
+   "tags": [
+    "network",
+    "raises-error",
+    "time"
+   ],
+   "then": "The operation is retried based on the specified policy",
+   "when": "The asynchronous operation is executed via the retry mechanism"
+  },
+  {
+   "app": "app:typescript:retry-axios",
+   "description": "Retries are only triggered if the response status code falls within specified ranges or values.",
+   "detail": "The response status codes to retry.  Supports a double array with a list of ranges.",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": "QUOTE_NOT_FOUND",
+   "effects": [
+    "network",
+    "reads-config"
+   ],
+   "examples": [
+    {
+     "input": "statusCodesToRetry: [[500, 599]], response.status: 503",
+     "outcome": "retry triggered"
+    },
+    {
+     "input": "statusCodesToRetry: [[500, 599]], response.status: 404",
+     "outcome": "no retry"
+    }
+   ],
+   "family": "bound-range",
+   "given": "a request fails with a specific HTTP status code",
+   "id": "pcap:typescript:retry-axios:filter-retries-by-http-status-codes",
+   "name": "Filter retries by HTTP status codes",
+   "quotes": [],
+   "section": "app:typescript:retry-axios@a58cd1d013dc/README.md#0",
+   "tags": [
+    "network",
+    "raises-error",
+    "reads-config"
+   ],
+   "then": "the request is eligible for retry",
+   "when": "the status code is present in the defined retry list/ranges"
+  },
+  {
+   "app": "app:typescript:retry-axios",
+   "description": "The user can choose between different algorithms to determine the delay between retry attempts.",
+   "detail": "You can set the backoff type. options are 'exponential' (default), 'static' or 'linear'",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": "QUOTE_NOT_FOUND",
+   "effects": [
+    "reads-config",
+    "time"
+   ],
+   "examples": [
+    {
+     "input": "backoffType: 'static', retryDelay: 100",
+     "outcome": "constant 100ms delay between retries"
+    },
+    {
+     "input": "backoffType: 'exponential'",
+     "outcome": "increasing delay between retries"
+    }
+   ],
+   "family": "bound-range",
+   "given": "a request is scheduled for retry",
+   "id": "pcap:typescript:retry-axios:select-backoff-strategy",
+   "name": "Select backoff strategy",
+   "quotes": [],
+   "section": "app:typescript:retry-axios@a58cd1d013dc/README.md#0",
+   "tags": [
+    "reads-config",
+    "time"
+   ],
+   "then": "the delay follows that algorithm (exponential, static, or linear)",
+   "when": "a specific backoff type is configured"
+  }
+ ],
+ "frontier": "not requested",
+ "invalid_answers": 0,
+ "kept": [
+  {
+   "app": "app:javascript:cockatiel",
+   "description": "The policy can be configured to handle errors only when a provided filter function returns a truthy value.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "err => err instanceof NetworkError; new NetworkError()",
+     "outcome": "handled"
+    },
+    {
+     "input": "err => err.shouldRetry === true; { shouldRetry: false }",
+     "outcome": "not handled"
+    }
+   ],
+   "family": "error-reporting",
+   "given": "a filter function is provided to the policy",
+   "id": "pcap:javascript:cockatiel:conditional-error-handling-via-filter",
+   "name": "conditional error handling via filter",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:javascript:cockatiel@32a70686ef34/readme.md",
+     "excerpt": "Tells the policy to handle any error for which the filter returns truthy",
+     "how": "exact",
+     "offset": 8199
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:javascript:cockatiel@32a70686ef34/readme.md#8145",
+   "tags": [
+    "network",
+    "raises-error",
+    "reads-input"
+   ],
+   "then": "the policy handles the error if the filter returns a truthy value",
+   "when": "an error occurs and is passed to the filter"
+  },
+  {
+   "app": "app:javascript:cockatiel",
+   "description": "A custom backoff function can throw an error to stop the retry process based on the current attempt context or previous results.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [
+    "time"
+   ],
+   "examples": [
+    {
+     "input": "context.result.error === lastError ? throw context.result.error : 100",
+     "outcome": "throws Error if the same error occurs twice consecutively"
+    },
+    {
+     "input": "context.attempt > 3 ? throw new Error('Too many') : 100",
+     "outcome": "throws Error on the 4th attempt"
+    }
+   ],
+   "family": "error-reporting",
+   "given": "a custom backoff function has access to the result of the last call",
+   "id": "pcap:javascript:cockatiel:context-aware-backoff-termination",
+   "name": "Context-aware backoff termination",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:javascript:cockatiel@32a70686ef34/readme.md",
+     "excerpt": "create a backoff policy that will stop backing off if we get the same error twice in a row",
+     "how": "exact",
+     "offset": 18767
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:javascript:cockatiel@32a70686ef34/readme.md#17429",
+   "tags": [
+    "raises-error",
+    "time"
+   ],
+   "then": "the retry process is terminated with that error",
+   "when": "the function throws an error instead of returning a delay"
+  },
+  {
+   "app": "app:javascript:cockatiel",
+   "description": "The wait time between retries can be determined by a custom function that returns a number of milliseconds.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [
+    "time"
+   ],
+   "examples": [
+    {
+     "input": "context => Math.random() * 500",
+     "outcome": "a random number between 0 and 500"
+    },
+    {
+     "input": "context => 1000",
+     "outcome": "1000"
+    }
+   ],
+   "family": "bound-range",
+   "given": "a function is provided to determine the backoff",
+   "id": "pcap:javascript:cockatiel:custom-delay-logic-via-function",
+   "name": "Custom delay logic via function",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:javascript:cockatiel@32a70686ef34/readme.md",
+     "excerpt": "Delegates determining the backoff to the given function. The function should return a number of milliseconds to wait.",
+     "how": "exact",
+     "offset": 17804
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:javascript:cockatiel@32a70686ef34/readme.md#17429",
+   "tags": [
+    "time"
+   ],
+   "then": "it executes the function and uses the returned numeric value as the delay",
+   "when": "the policy calculates the next delay"
+  },
+  {
+   "app": "app:javascript:cockatiel",
+   "description": "A function can be wrapped by a policy to run it through specific fault handling behaviors.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [
+    "reads-input",
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "execute(() => 'success')",
+     "outcome": "Promise.resolve('success')"
+    },
+    {
+     "input": "execute(() => { throw new Error('fail') })",
+     "outcome": "Promise.reject(Error('fail'))"
+    }
+   ],
+   "family": "other",
+   "given": "a function and a policy",
+   "id": "pcap:javascript:cockatiel:execute-function-with-policy-behavior",
+   "name": "execute function with policy behavior",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:javascript:cockatiel@32a70686ef34/readme.md",
+     "excerpt": "Runs the function through behavior specified by the policy.",
+     "how": "exact",
+     "offset": 6361
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:javascript:cockatiel@32a70686ef34/readme.md#5607",
+   "tags": [
+    "raises-error",
+    "reads-input",
+    "writes-output"
+   ],
+   "then": "the function runs according to the policy's behavior and returns its result in a promise",
+   "when": "the execute method is called with the function"
+  },
+  {
+   "app": "app:javascript:cockatiel",
+   "description": "A policy can return a predefined value or the result of a factory function when the executed operation fails.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [
+    "reads-input",
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "fallback(handleType(DatabaseError), 'cached-value')",
+     "outcome": "'cached-value'"
+    },
+    {
+     "input": "fallback(handleType(DatabaseError), () => getStaleData())",
+     "outcome": "result of getStaleData()"
+    }
+   ],
+   "family": "default",
+   "given": "a fallback policy is configured with a value or factory",
+   "id": "pcap:javascript:cockatiel:provide-fallback-value-on-failure",
+   "name": "provide fallback value on failure",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:javascript:cockatiel@32a70686ef34/readme.md",
+     "excerpt": "Creates a policy that returns the `valueOrFactory` if an executed function fails.",
+     "how": "exact",
+     "offset": 38058
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:javascript:cockatiel@32a70686ef34/readme.md#37589",
+   "tags": [
+    "raises-error",
+    "reads-input",
+    "writes-output"
+   ],
+   "then": "the policy returns the provided value or the result of the factory function",
+   "when": "the executed function fails"
+  },
+  {
+   "app": "app:javascript:cockatiel",
+   "description": "A backoff policy can follow a predefined sequence of delays and repeat the last one indefinitely once the list is exhausted.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [
+    "time"
+   ],
+   "examples": [
+    {
+     "input": "[100, 200, 500]",
+     "outcome": "100ms, then 200ms, then 500ms, then 500ms..."
+    },
+    {
+     "input": "[10, 20]",
+     "outcome": "10ms, then 20ms, then 20ms..."
+    }
+   ],
+   "family": "bound-length",
+   "given": "a list of delays is provided",
+   "id": "pcap:javascript:cockatiel:sequential-delay-with-final-value-persistence",
+   "name": "Sequential delay with final value persistence",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:javascript:cockatiel@32a70686ef34/readme.md",
+     "excerpt": "Takes in a list of delays, and goes through them one by one. When it reaches the end of the list, the backoff will continue to use the last value.",
+     "how": "exact",
+     "offset": 17455
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:javascript:cockatiel@32a70686ef34/readme.md#17429",
+   "tags": [
+    "time"
+   ],
+   "then": "the delay from the final element of the list is used for all subsequent attempts",
+   "when": "the number of retry attempts exceeds the length of the list"
+  },
+  {
+   "app": "app:javascript:cockatiel",
+   "description": "A backoff policy can maintain and update a state object alongside the calculated delay.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [
+    "secrets",
+    "time"
+   ],
+   "examples": [
+    {
+     "input": "{ delay: 100, state: 'first_error' }",
+     "outcome": "delay of 100ms and state set to 'first_error'"
+    },
+    {
+     "input": "{ delay: 200, state: 'second_error' }",
+     "outcome": "delay of 200ms and state updated to 'second_error'"
+    }
+   ],
+   "family": "structure",
+   "given": "a function is provided that returns both a state and a delay",
+   "id": "pcap:javascript:cockatiel:stateful-backoff-with-custom-state-tracking",
+   "name": "Stateful backoff with custom state tracking",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:javascript:cockatiel@32a70686ef34/readme.md",
+     "excerpt": "You can also take in a `state` as the second parameter, and return an object containing the `{ state: S, delay: number }`.",
+     "how": "exact",
+     "offset": 18598
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:javascript:cockatiel@32a70686ef34/readme.md#17429",
+   "tags": [
+    "raises-error",
+    "secrets",
+    "time"
+   ],
+   "then": "the returned state is stored and passed back into the function for the next attempt",
+   "when": "the backoff is calculated"
+  },
+  {
+   "app": "app:javascript:cockatiel",
+   "description": "The policy can treat specific return value types or those matching a filter as errors to trigger retry logic.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "handleResultType(ReturnedNetworkError); new ReturnedNetworkError()",
+     "outcome": "treated as error"
+    },
+    {
+     "input": "handleResultType(HttpResult, res => res.statusCode === 503); { statusCode: 503 }",
+     "outcome": "treated as error"
+    },
+    {
+     "input": "handleResultType(HttpResult, res => res.statusCode === 503); { statusCode: 200 }",
+     "outcome": "not treated as error"
+    }
+   ],
+   "family": "presence",
+   "given": "a class constructor and optional filter are provided",
+   "id": "pcap:javascript:cockatiel:treat-return-values-as-errors",
+   "name": "treat return values as errors",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:javascript:cockatiel@32a70686ef34/readme.md",
+     "excerpt": "Tells the policy to treat certain return values of the function as errors--retrying if they appear, for instance.",
+     "how": "exact",
+     "offset": 8511
+    },
+    {
+     "cache_entry": "app:javascript:cockatiel@32a70686ef34/readme.md",
+     "excerpt": "Results will be retried if they're an instance of the given class.",
+     "how": "exact",
+     "offset": 8625
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:javascript:cockatiel@32a70686ef34/readme.md#8145",
+   "tags": [
+    "network",
+    "raises-error",
+    "reads-input"
+   ],
+   "then": "the value is treated as an error if it is an instance of the class and passes the filter",
+   "when": "the wrapped function returns a value"
+  },
+  {
+   "app": "app:javascript:exponential-backoff",
+   "description": "The user can determine whether the first execution attempt should be delayed.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [
+    "reads-config"
+   ],
+   "examples": [
+    {
+     "input": "{ delayFirstAttempt: undefined }",
+     "outcome": "false"
+    },
+    {
+     "input": "{ delayFirstAttempt: true }",
+     "outcome": "true"
+    }
+   ],
+   "family": "default",
+   "given": "a backoff configuration is provided",
+   "id": "pcap:javascript:exponential-backoff:configure-initial-attempt-delay",
+   "name": "Configure initial attempt delay",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:javascript:exponential-backoff@5622170828bd/doc/migration-guide.md",
+     "excerpt": "The default value for the `delayFirstAttempt` option is now `false`.",
+     "how": "exact",
+     "offset": 286
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:javascript:exponential-backoff@5622170828bd/doc/migration-guide.md#0",
+   "tags": [
+    "reads-config"
+   ],
+   "then": "it defaults to false",
+   "when": "the delay for the first attempt is not explicitly set"
+  },
+  {
+   "app": "app:javascript:exponential-backoff",
+   "description": "The user can define a limit on how many times the function is attempted before stopping.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [
+    "reads-config"
+   ],
+   "examples": [
+    {
+     "input": "numOfAttempts: 3",
+     "outcome": "Execution stops after the 3rd failed attempt."
+    },
+    {
+     "input": "numOfAttempts: 1",
+     "outcome": "Only one attempt is made; no retries occur."
+    }
+   ],
+   "family": "bound-range",
+   "given": "a configuration for the maximum number of attempts",
+   "id": "pcap:javascript:exponential-backoff:configure-maximum-retry-attempts",
+   "name": "Configure maximum retry attempts",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:javascript:exponential-backoff@5622170828bd/README.md",
+     "excerpt": "The maximum number of times to attempt the function.",
+     "how": "exact",
+     "offset": 1613
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:javascript:exponential-backoff@5622170828bd/README.md#976",
+   "tags": [
+    "raises-error",
+    "reads-config"
+   ],
+   "then": "execution stops once the specified number of attempts is reached",
+   "when": "the function fails repeatedly"
+  },
+  {
+   "app": "app:javascript:exponential-backoff",
+   "description": "The user can decide if the first execution should be delayed or happen immediately.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [
+    "reads-config"
+   ],
+   "examples": [
+    {
+     "input": "delayFirstAttempt: true",
+     "outcome": "The first call occurs after the specified startingDelay."
+    },
+    {
+     "input": "delayFirstAttempt: false",
+     "outcome": "The first call occurs immediately without a delay."
+    }
+   ],
+   "family": "other",
+   "given": "a boolean flag for delaying the first attempt",
+   "id": "pcap:javascript:exponential-backoff:control-initial-attempt-delay",
+   "name": "Control initial attempt delay",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:javascript:exponential-backoff@5622170828bd/README.md",
+     "excerpt": "Decides whether the `startingDelay` should be applied before the first call. If `false`, the first call will occur without a delay.",
+     "how": "exact",
+     "offset": 1037
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:javascript:exponential-backoff@5622170828bd/README.md#976",
+   "tags": [
+    "reads-config"
+   ],
+   "then": "the function is either called after the starting delay or without any delay",
+   "when": "the process starts"
+  },
+  {
+   "app": "app:javascript:exponential-backoff",
+   "description": "A user-provided function can determine whether to continue retrying based on the error or attempt count.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [
+    "reads-config"
+   ],
+   "examples": [
+    {
+     "input": "retry: (e) => e.status === 500",
+     "outcome": "Retries only on 500 errors; stops on other error statuses."
+    },
+    {
+     "input": "retry: () => false",
+     "outcome": "Execution ends immediately after the first failure."
+    }
+   ],
+   "family": "collection",
+   "given": "a custom retry predicate function",
+   "id": "pcap:javascript:exponential-backoff:custom-retry-decision-logic",
+   "name": "Custom retry decision logic",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:javascript:exponential-backoff@5622170828bd/README.md",
+     "excerpt": "Returning `true` will retry the function as long as the `numOfAttempts` has not been exceeded. Returning `false` will end the execution.",
+     "how": "exact",
+     "offset": 2000
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:javascript:exponential-backoff@5622170828bd/README.md#976",
+   "tags": [
+    "raises-error",
+    "reads-config"
+   ],
+   "then": "the process continues if the function returns true and stops if it returns false",
+   "when": "an attempt fails"
+  },
+  {
+   "app": "app:javascript:exponential-backoff",
+   "description": "The user can set an upper bound on the time spent waiting between consecutive retries.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [
+    "reads-config"
+   ],
+   "examples": [
+    {
+     "input": "maxDelay: 1000",
+     "outcome": "The wait time between attempts will never exceed 1000ms."
+    },
+    {
+     "input": "maxDelay: 5000",
+     "outcome": "The wait time between attempts will never exceed 5000ms."
+    }
+   ],
+   "family": "bound-range",
+   "given": "a maximum delay value in milliseconds",
+   "id": "pcap:javascript:exponential-backoff:limit-maximum-delay-between-attempts",
+   "name": "Limit maximum delay between attempts",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:javascript:exponential-backoff@5622170828bd/README.md",
+     "excerpt": "The maximum delay, in milliseconds, between two consecutive attempts.",
+     "how": "exact",
+     "offset": 1474
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:javascript:exponential-backoff@5622170828bd/README.md#976",
+   "tags": [
+    "reads-config"
+   ],
+   "then": "the delay is capped at the specified maximum value",
+   "when": "the calculated backoff exceeds this limit"
+  },
+  {
+   "app": "app:javascript:exponential-backoff",
+   "description": "The utility allows a promise-returning function to be retried using an exponential delay between each attempt.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [
+    "network",
+    "time"
+   ],
+   "examples": [
+    {
+     "input": "backOff(() => fetch('weather-endpoint'))",
+     "outcome": "Promise resolving with the weather response after potential retries"
+    },
+    {
+     "input": "backOff(() => Promise.reject('Error'))",
+     "outcome": "Promise rejecting with 'Error' after all retry attempts are exhausted"
+    }
+   ],
+   "family": "bound-range",
+   "given": "a promise-returning function is provided",
+   "id": "pcap:javascript:exponential-backoff:retry-function-with-exponential-delay",
+   "name": "retry function with exponential delay",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:javascript:exponential-backoff@5622170828bd/README.md",
+     "excerpt": "A utility that allows retrying a function with an exponential delay between attempts.",
+     "how": "exact",
+     "offset": 25
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:javascript:exponential-backoff@5622170828bd/README.md#0",
+   "tags": [
+    "network",
+    "raises-error",
+    "time"
+   ],
+   "then": "it is executed again after an exponentially increasing delay",
+   "when": "the function fails and needs to be retried"
+  },
+  {
+   "app": "app:rust:backoff",
+   "description": "Errors can be categorized as either temporary (transient) or final (permanent) to determine if a retry should occur.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [],
+   "examples": [
+    {
+     "input": "Error::transient(e)",
+     "outcome": "retry mechanism continues to attempt the operation"
+    },
+    {
+     "input": "Error::permanent(e)",
+     "outcome": "retry mechanism stops and returns the error"
+    }
+   ],
+   "family": "error-reporting",
+   "given": "an error occurring during an operation",
+   "id": "pcap:rust:backoff:distinguish-transient-and-permanent-errors",
+   "name": "distinguish transient and permanent errors",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:rust:backoff@08f4e2111ea4/README.md",
+     "excerpt": "Error type to wrap errors as either transient of permanent,",
+     "how": "exact",
+     "offset": 908
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:rust:backoff@08f4e2111ea4/README.md#782",
+   "tags": [
+    "raises-error"
+   ],
+   "then": "it is treated as either transient or permanent",
+   "when": "the error is wrapped in the library's error type"
+  },
+  {
+   "app": "app:rust:backoff",
+   "description": "The library allows executing a fallible operation multiple times based on a defined backoff strategy.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [
+    "network",
+    "time"
+   ],
+   "examples": [
+    {
+     "input": "retry(&mut ExponentialBackoff::default(), || Err(Error::transient(io::Error::new(ErrorKind::Other, \"fail\"))))",
+     "outcome": "operation is executed multiple times with increasing delays"
+    },
+    {
+     "input": "retry(&mut ExponentialBackoff::default(), || Ok(()))",
+     "outcome": "operation is executed once and returns Ok"
+    }
+   ],
+   "family": "collection",
+   "given": "a fallible operation and a backoff policy",
+   "id": "pcap:rust:backoff:retry-operations-with-backoff-policies",
+   "name": "retry operations with backoff policies",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:rust:backoff@08f4e2111ea4/README.md",
+     "excerpt": "`backoff` is small crate which allows you to retry operations according to backoff policies.",
+     "how": "exact",
+     "offset": 797
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:rust:backoff@08f4e2111ea4/README.md#782",
+   "tags": [
+    "network",
+    "raises-error",
+    "time"
+   ],
+   "then": "the operation is retried according to the specified policy",
+   "when": "the operation is passed to the retry mechanism"
+  },
+  {
+   "app": "app:typescript:retry-axios",
+   "description": "The user can specify how many times a failed request should be retried before giving up.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [
+    "network",
+    "reads-config"
+   ],
+   "examples": [
+    {
+     "input": "retry: 3",
+     "outcome": "request retries up to 3 times"
+    },
+    {
+     "input": "retry: 0",
+     "outcome": "request does not retry"
+    }
+   ],
+   "family": "bound-range",
+   "given": "a request fails with a response (e.g., 500)",
+   "id": "pcap:typescript:retry-axios:configure-maximum-retry-attempts",
+   "name": "Configure maximum retry attempts",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:typescript:retry-axios@a58cd1d013dc/README.md",
+     "excerpt": "Retry 3 times on requests that return a response (500, etc) before giving up.  Defaults to 3.",
+     "how": "exact",
+     "offset": 1386
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:typescript:retry-axios@a58cd1d013dc/README.md#0",
+   "tags": [
+    "network",
+    "raises-error",
+    "reads-config"
+   ],
+   "then": "the request is retried",
+   "when": "the number of attempts is less than or equal to the configured retry limit"
+  },
+  {
+   "app": "app:typescript:retry-axios",
+   "description": "The user can provide a custom function to programmatically decide whether a request should be retried.",
+   "detail": "",
+   "domain": "dom:retry-and-backoff-policies",
+   "dropped": null,
+   "effects": [
+    "network"
+   ],
+   "examples": [
+    {
+     "input": "shouldRetry: err => true",
+     "outcome": "request always retries (until max limit)"
+    },
+    {
+     "input": "shouldRetry: err => false",
+     "outcome": "request never retries"
+    }
+   ],
+   "family": "error-reporting",
+   "given": "an error occurs during a request",
+   "id": "pcap:typescript:retry-axios:custom-retry-decision-logic",
+   "name": "Custom retry decision logic",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:typescript:retry-axios@a58cd1d013dc/README.md",
+     "excerpt": "Override the decision making process on if you should retry",
+     "how": "exact",
+     "offset": 3544
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:typescript:retry-axios@a58cd1d013dc/README.md#0",
+   "tags": [
+    "network",
+    "raises-error"
+   ],
+   "then": "the library follows the boolean result of that function",
+   "when": "a custom decision function returns true or false"
+  }
+ ],
+ "local_model": "on"
+}

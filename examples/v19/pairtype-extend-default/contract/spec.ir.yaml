@@ -1,0 +1,63 @@
+# Set B candidate v19-e3-code-01. Source: world-gap scn:setting-default-values-for-processed-options:b56b1ebb. Run: v19-e3-code.
+# Chosen by: heuristic (model: none): the gap, the attach point and the rules, from code-made lists.
+# Names, this specification, tests, wrong solutions and code: produced by code. Do not edit.
+schema_version: repoforge-ir/1
+id: pairtype-extend-default
+kind: feature
+title: 'PairType, extend_default: new parameter type'
+summary: 'New API PairType, extend_default (a NEW parameter type, used by a repeatable option): parse NAME=VALUE
+  text into a pair; add values given on the command line, in the environment or in the configuration to the option''s
+  default instead of replacing it.'
+provenance: world-gap
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}
+api:
+- {kind: new_type, owner: click, name: PairType, signature: click.PairType(), metavar: PAIRTYPE, value_type: pairtype,
+  doc: 'A parameter type that does the following: parse NAME=VALUE text into a pair; add values given on the command
+    line, in the environment or in the configuration to the option''s default instead of replacing it.'}
+- {kind: new_parameter, owner: Option, name: extend_default, value_type: bool, signature: 'click.Option(..., extend_default=False)',
+  doc: 'When true, values given on the command line, in the environment or in the configuration are added after
+    the items of the default instead of replacing them.'}
+command:
+  name: cli
+  params:
+  - name: setting
+    kind: option
+    type: PairType
+    multiple: true
+    envvar: APP_SETTING
+    decls: [--setting]
+    default: [alpha=1, beta=two]
+    api_args: {extend_default: true}
+  - name: name
+    decls: [--name]
+ops:
+- {id: setting_cli, op: read_source, param: setting, source: cli}
+- {id: name_cli, op: read_source, param: name, source: cli}
+- {id: setting_env, op: read_source, param: setting, source: env}
+- {id: setting_con, op: read_source, param: setting, source: config}
+- {id: setting_def, op: read_source, param: setting, source: default}
+- {id: name_con, op: read_source, param: name, source: config}
+- {id: name_def, op: read_source, param: name, source: default}
+- id: setting_src
+  op: resolve_precedence
+  param: setting
+  order: [cli, env, config, default]
+  after: [setting_cli, setting_env, setting_con, setting_def]
+- id: name_src
+  op: resolve_precedence
+  param: name
+  order: [cli, config, default]
+  after: [name_cli, name_con, name_def]
+- id: setting_key_value
+  op: parse
+  param: setting
+  after: [setting_src]
+  on_error: setting_key_value_msg
+  grammar: {kind: key_value, separator: '='}
+- {id: setting_default_extend, op: default_rule, param: setting, mode: extend, keyword: extend_default}
+- id: setting_key_value_msg
+  op: format_error
+  error_class: bad_parameter
+  template: '{value} is not a valid NAME=VALUE pair.'
+  fields: {value: raw.repr}
+unexpressed: []

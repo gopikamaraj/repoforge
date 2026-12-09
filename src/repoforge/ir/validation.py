@@ -31,6 +31,8 @@ class IRValidationError(ValueError):
 def _params_of(op: Any) -> tuple[str, ...]:
     if op.op == "extension":  # Phase 2 Stage 7
         return (op.param,) if op.param else ()
+    if op.op in ("config_lookup", "default_rule"):  # v1.9 E1, E3
+        return (op.param,)
     if op.op in PER_PARAM_OPS:
         return (op.param,)
     if op.op in SET_OPS:
@@ -239,6 +241,12 @@ def problems(f: Feature) -> list[str]:
                     out.append(f"op {o.id}: bare_number_unit {g.bare_number_unit!r} is not one of the units")
                 if g.max_total is not None and g.max_total < 0:
                     out.append(f"op {o.id}: max_total must be non-negative")
+            elif g.kind == "value_map":  # v1.9 E5
+                names = [k for k, _ in g.entries]
+                if len(set(names)) != len(names):
+                    out.append(f"op {o.id}: value_map names must be unique")
+                if len({v for _, v in g.entries}) != len(g.entries):
+                    out.append(f"op {o.id}: value_map values must be distinct")
             elif g.kind == "key_value":
                 try:
                     re.compile(g.key_pattern)
@@ -251,13 +259,37 @@ def problems(f: Feature) -> list[str]:
                 out.append(f"op {o.id}: {pr.kind} min {pr.min} is greater than max {pr.max}")
             if pr.kind in ("range", "length") and getattr(pr, "min", None) is None and getattr(pr, "max", None) is None:
                 out.append(f"op {o.id}: {pr.kind} needs min or max")
-            if pr.kind == "one_of" and len(set(pr.values)) != len(pr.values):
-                out.append(f"op {o.id}: one_of values must be unique")
+            if pr.kind in ("one_of", "suffix") and len(set(pr.values)) != len(pr.values):
+                out.append(f"op {o.id}: {pr.kind} values must be unique")
             if pr.kind == "regex":
                 try:
                     re.compile(pr.pattern)
                 except re.error as exc:
                     out.append(f"op {o.id}: regex does not compile: {exc}")
+        elif o.op == "config_lookup":  # v1.9 E1
+            p = params.get(o.param)
+            if p is not None:
+                if p.kind not in ("option",) or p.multiple or p.count or p.nargs != 1:
+                    out.append(f"op {o.id}: config_lookup is modelled for single-value options only")
+                if o.path_keyword is not None and p.api_args.get(o.path_keyword) != ".".join(o.path):
+                    out.append(f"op {o.id}: param {o.param!r} must set {o.path_keyword}={'.'.join(o.path)!r}")
+                if o.section_keyword is not None and p.api_args.get(o.section_keyword) != o.section:
+                    out.append(f"op {o.id}: param {o.param!r} must set {o.section_keyword}={o.section!r}")
+                if o.path == (p.key,):
+                    out.append(f"op {o.id}: a path equal to the parameter's own key changes nothing")
+            if [x.id for x in f.ops if x.op == "config_lookup" and x.param == o.param] != [o.id]:
+                out.append(f"op {o.id}: one config_lookup per parameter")
+        elif o.op == "default_rule":  # v1.9 E3
+            p = params.get(o.param)
+            if p is not None:
+                if p.kind != "option" or not p.multiple or p.count:
+                    out.append(f"op {o.id}: default_rule extend is for a repeatable option")
+                if not isinstance(p.default, (list, tuple)) or not p.default:
+                    out.append(f"op {o.id}: default_rule extend needs a non-empty list default")
+                if p.api_args.get(o.keyword) is not True:
+                    out.append(f"op {o.id}: param {o.param!r} must set {o.keyword}=True")
+            if [x.id for x in f.ops if x.op == "default_rule" and x.param == o.param] != [o.id]:
+                out.append(f"op {o.id}: one default_rule per parameter")
         elif o.op in SET_OPS:
             if len(set(o.params)) != len(o.params):
                 out.append(f"op {o.id}: parameters in the set must be distinct")

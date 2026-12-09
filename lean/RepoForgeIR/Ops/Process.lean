@@ -4,6 +4,8 @@ A parameter's own operations after its source is resolved, in topological order:
 ir.md "Interpreter semantics" 4; catalogue table rows `parse`, `validate`, `accumulate`.
 -/
 import RepoForgeIR.Ops.Precedence
+import RepoForgeIR.Ops.Suffix
+import RepoForgeIR.Ops.Default
 
 namespace RF
 
@@ -60,6 +62,25 @@ def parseKV (s : Spec) (j i : Nat) (sep : Txt) (pat : KeyPat) (strip : Bool) (on
       failWith s j onErr (some i) (optsOffered i ++ [(.rawRepr, .repr (.one (.str t))), (.rawStr, .str (.one (.str t)))])
   | _ => throw .unsupported
 
+/-- v1.9 E5: the number a name stands for (ASCII case folded unless `cs`); a number of the table passes through. -/
+def lookupName (cs : Bool) (t : Txt) : List (Txt × Int) → Option Int
+  | [] => none
+  | (k, v) :: rest => if (if cs then t else Txt.lower t) = k then some v else lookupName cs t rest
+
+def parseVM (s : Spec) (j i : Nat) (entries : List (Txt × Int)) (cs missFirst : Bool) (onErr : Nat) :
+    Scalar → M Scalar
+  | .int n =>
+    if memB n (entries.map Prod.snd) then pure (.int n)
+    else failWith s j onErr (some i) (optsOffered i ++ [(.rawRepr, .repr (.one (.int n))), (.rawStr, .str (.one (.int n)))])
+  | .str t =>
+    match lookupName cs t entries with
+    | some v => pure (.int v)
+    | none =>
+      match missFirst, entries with
+      | true, (_, v) :: _ => pure (.int v)
+      | _, _ => failWith s j onErr (some i) (optsOffered i ++ [(.rawRepr, .repr (.one (.str t))), (.rawStr, .str (.one (.str t)))])
+  | x => failWith s j onErr (some i) (optsOffered i ++ [(.rawRepr, .repr (.one x)), (.rawStr, .str (.one x))])
+
 def splitList (sep : Txt) (stripItems dropEmpty : Bool) (t : Txt) : List Scalar :=
   let items := Txt.splitOn sep t
   let items := if stripItems then items.map Txt.strip else items
@@ -71,6 +92,7 @@ def splitList (sep : Txt) (stripItems dropEmpty : Bool) (t : Txt) : List Scalar 
 def hasValueParse (i : Nat) : List Node → Bool
   | [] => false
   | { op := .parse q (.keyValue _ _ _) _, .. } :: rest => q = i || hasValueParse i rest
+  | { op := .parse q (.valueMap _ _ _) _, .. } :: rest => q = i || hasValueParse i rest
   | _ :: rest => hasValueParse i rest
 
 
@@ -127,6 +149,12 @@ def validateOne (s : Spec) (p : Param) (j i : Nat) (onErr : Nat) (pr : Pred) (v 
       | some t => if pat.matches t then pure () else failWith s j onErr (some i) base
       | none => throw .unsupported
     | .many _ => throw .unsupported
+  | .suffix vals cs anywhere dotlessOk =>
+    match v with
+    | .one (.str t) =>
+      if suffixOk vals cs anywhere dotlessOk t then pure ()
+      else failWith s j onErr (some i) (base ++ [(.choices, .strs vals), (.choicesRepr, .reprs vals)])
+    | _ => throw .unsupported
   | .length mn mx minIncl maxIncl _ _ => do
     let n ← match v with
       | .many xs => pure xs.length
@@ -254,6 +282,15 @@ def procOps (s : Spec) (i : Nat) (p : Param) (src : Source) : List Nat → Val �
             procOps s i p src js (.many ys) v
           | _, .one x => do
             let y ← parseKV s j i sep pat strip onErr x
+            procOps s i p src js (.one y) v
+          | _, _ => throw .unsupported
+        | .valueMap entries cs missFirst =>
+          match p.multiple, v with
+          | true, .many xs => do
+            let ys ← xs.mapM (parseVM s j i entries cs missFirst onErr)
+            procOps s i p src js (.many ys) v
+          | _, .one x => do
+            let y ← parseVM s j i entries cs missFirst onErr x
             procOps s i p src js (.one y) v
           | _, _ => throw .unsupported
       else procOps s i p src js v raws

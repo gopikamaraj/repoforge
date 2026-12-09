@@ -60,9 +60,14 @@ def input_json(f: Feature, inv: Invocation) -> dict[str, Any]:
         p = f.command.params[i]
         return _val(v, p.multiple and isinstance(v, (list, tuple)), S.pair_valued(f, p.name))
 
-    return {"argv": list(inv.argv), "env": [[k, v] for k, v in sorted(inv.env.items())],
-            "config": [[by_key[k], conv(by_key[k], v)] for k, v in sorted(inv.config.items()) if k in by_key],
-            "defaults": [[by_name[k], conv(by_name[k], v)] for k, v in sorted(inv.defaults.items()) if k in by_name]}
+    lookup = S.has_config_lookup(f)
+    out = {"argv": list(inv.argv), "env": [[k, v] for k, v in sorted(inv.env.items())],
+           "config": [[by_key[k], conv(by_key[k], v)] for k, v in sorted(inv.config.items())
+                      if k in by_key and not (lookup and isinstance(v, dict))],
+           "defaults": [[by_name[k], conv(by_name[k], v)] for k, v in sorted(inv.defaults.items()) if k in by_name]}
+    if lookup:  # v1.9 E1: the nested default map, as leaves
+        out["cfgTree"] = [[list(path), _val(v, False)] for path, v in S.config_leaves(inv.config)]
+    return out
 
 
 def _arg(f: Feature, key: str, s: str) -> Any:

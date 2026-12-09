@@ -459,6 +459,8 @@ def factory_run_cmd(
     build_k: Annotated[int, typer.Option("--build", help="Intents the portfolio may choose.")] = 8,
     through: Annotated[str, typer.Option("--through", help="build or portfolio.")] = "build",
     minutes: Annotated[float | None, typer.Option("--minutes", help="Start no new step after this many.")] = None,
+    gap: Annotated[str | None, typer.Option("--gap", help="With --repo and a chooser: offer only this gap "
+                                            "(a capability id), when the repo model has it open.")] = None,
 ) -> None:
     """Build and validate every contract under --contracts; or, with --repo, run the factory from a repository pin."""
     if repo or replay:
@@ -469,7 +471,10 @@ def factory_run_cmd(
 
         if no_model and (allow_cloud or provider or chooser not in (None, "heuristic")):
             raise typer.BadParameter("--no-model is the heuristic chooser alone")
-        gated = (replay and (setb.run_dir(replay) / "run.json").exists()) or (not replay and (chooser or no_model))
+        # v1.9: an existing factory run continues with its saved settings, with or without the chooser flags (block 2
+        # of the page builds a page-made spec with `factory run --repo <repo> --run-id ui-...`)
+        gated = ((replay and (setb.run_dir(replay) / "run.json").exists())
+                 or (not replay and (chooser or no_model or (run_id and (setb.run_dir(run_id) / "run.json").exists()))))
         if gated:
             if source != "intent":
                 raise typer.BadParameter("--chooser and --no-model take no --source")
@@ -484,7 +489,7 @@ def factory_run_cmd(
                 done = setb.run(repo, ideas, rid, chooser="heuristic" if no_model else chooser or "heuristic",
                                 allow_cloud=allow_cloud, replay=bool(replay),
                                 through="verify" if through == "portfolio" else through, minutes=minutes,
-                                provider=provider, validate=validate)
+                                provider=provider, validate=validate, gap=gap)
             except RepoForgeError as exc:
                 _fail_any(exc, False)
             typer.echo(_json.dumps(done, indent=1))
@@ -499,7 +504,7 @@ def factory_run_cmd(
         rid = replay or run_id
         try:
             summary = F.run(repo, ideas, rid, replay=bool(replay), source=source, build_k=build_k, through=through,
-                            minutes=minutes, no_model=no_model)
+                            minutes=minutes)  # v1.9: no_model is always false here, and F.run takes no such argument
         except RepoForgeError as exc:
             _fail_any(exc, False)
         typer.echo(_json.dumps(summary, indent=1))
@@ -1001,6 +1006,9 @@ app.add_typer(world_app, name="world")
 from repoforge.promote.cli import promote_app  # noqa: E402
 
 app.add_typer(promote_app, name="promote")
+from repoforge.catalogue.cli import ops_app  # noqa: E402
+
+app.add_typer(ops_app, name="ops")
 
 
 @specgen_app.command("replay")

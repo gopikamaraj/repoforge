@@ -30,6 +30,10 @@ OUT = K.ROOT / "docs" / "research" / "factory-set"
 MODEL_NAME = "gemma4:31b"
 MODEL_TRIALS = 4       # one choice and up to three repairs
 HEURISTIC_TRIES = 4    # ranked candidates the deterministic chooser may try for one idea
+# v1.9 (V19-D27): a candidate stopped at a cheap gate, before any test, code or Lean work, does not use up one of
+# those tries; such stops have their own cap
+CHEAP_STOPS = ("choice", "valid", "distinct")
+CHEAP_TRIES = 40
 CHOOSERS = ("auto", "model", "heuristic", "cloud")
 
 
@@ -46,16 +50,22 @@ def _scrub(text: str) -> str:
     return str(text).replace(str(K.ROOT), "<root>").replace(K.ROOT.as_posix(), "<root>")[:600]
 
 
-#: run ids with these prefixes are development (smoke) or a measurement of the model-free path on its own (nm): they
-#: are not told about set B and set B is not told about them
-APART = ("smoke", "nm")
+#: run ids with these prefixes are development (smoke), a measurement of the model-free path on its own (nm), or made
+#: by a visitor on the live page (ui-, v1.9 Stage 8, never counted): they are not told about set B and set B is not told
+#: about them (they still skip every committed task)
+APART = ("smoke", "nm", "ui-")
 
 
-def previous_tasks(before: str) -> list[dict[str, Any]]:
-    """Set B as it stands: every candidate of an earlier run that passed every gate and has not failed a build."""
-    out = []
-    if before.startswith(APART):
-        return out
+def previous_tasks(before: str, repo: str) -> list[dict[str, Any]]:
+    """Set B as it stands: every candidate of an earlier run that passed every gate and has not failed a build.
+
+    v1.9 (V19-D4): plus every committed factory task (``examples/factory-set``, ``examples/factory-run``), so a run
+    never re-creates a task that already exists, whatever run folders are present."""
+    from repoforge.intent import skip
+
+    out = skip.committed_tasks(K.repo_conf(repo))
+    if before.startswith(APART):  # a page-made run: the committed tasks only, v1.9's included (V19-D25)
+        return out + skip.committed_v19(K.repo_conf(repo))
     for run in sorted((OUT / "runs").glob("*")):
         if run.name == before or run.name.startswith(APART) or not (run / "run.json").exists():
             continue
@@ -79,14 +89,25 @@ class Factory:
         self.original = run_dir(run_id)
         self.model = M.load(repo)
         self.env = F.Env(repo)
-        words = self.env.task_words()
+        from repoforge.intent import skip
+
+        words = self.env.task_words() | skip.committed_words()  # v1.9 (V19-D4): set B's names are not new
         self.is_new = lambda n: n not in words and self.env.ctx.novel(n)
         menu = MN.menu(self.is_new, lambda n: True)
         self.menu = PC.restrict(menu, PC.open_rules(self.env, K.sha(K.dumps(self.model)), log=lambda *a, **k: None))
         self.pin = {"adapter": self.env.conf["adapter"], "commit": self.env.conf["pin"],
                     "tag": self.env.conf.get("tag") or ""}
         self.gaps = G.open_gaps(self.model)
+        if settings.get("gap"):  # v2.0: "Use this gap" from the World engine page
+            only = [g for g in self.gaps if g.get("capability_id") == settings["gap"]]
+            if only:
+                self.gaps = only
+                log(f"gap requested: {settings['gap']} (the chooser's menu holds only this gap)")
+            else:
+                log(f"gap requested: {settings['gap']} is not an open gap in this repo model; the chooser picks "
+                    "from all open gaps")
         self.taken: list[dict[str, Any]] = list(settings["taken"])
+        self.rejected: list[dict[str, Any]] = []  # v1.9 (V19-D21): model answers code rejected in this run
         self.features: dict[str, Any] = {}
         for t in self.taken:
             self.features[t["pid"]] = Feature.model_validate(yaml.safe_load((K.ROOT / t["spec"]).read_text("utf-8")))
@@ -152,6 +173,9 @@ class Factory:
         found = B.findings(spec, self.pin["adapter"])
         if found:
             return stop("valid", json.dumps(found)[:500])
+        found = G.default_problems(spec)  # v1.9 E3
+        if found:
+            return stop("valid", *found)
         rec.update(target=choice["target"], rules=sorted(r["rule"] for r in choice["rules"]),
                    type_name=full["type_name"], param_name=full["param_name"],
                    gap={"gap_id": gap["gap_id"], "name": gap["name"], "family": gap["family"],
@@ -261,17 +285,19 @@ class Factory:
         if who == "model":
             llm.install(self.original / "log", "replay" if self.replay else "live")
         note = ""
+        gaps = CH.model_gaps(self.gaps)  # v1.9 (V19-D21)
         for trial in range(MODEL_TRIALS):
-            text = CH.prompt(self.menu, self.gaps, self.rule_sets(), self.cells(), note, self.repo)
+            text = CH.prompt(self.menu, gaps, self.rule_sets(), self.cells(),
+                             "\n\n".join(x for x in (CH.rejected_note(self.rejected), note) if x), self.repo)
             try:
                 if who == "model":
                     answer = CH.parse(llm.ask(role=f"setb-{pid}-{trial}", system=CH.SYSTEM, prompt=text,
-                                              schema=CH.schema(self.menu, self.gaps), max_tokens=500).text)
+                                              schema=CH.schema(self.menu, gaps), max_tokens=500).text)
                 else:
                     from repoforge.intent import cloud
 
                     answer = cloud.ask(self.original / "log", f"setb-{pid}-{trial}", CH.SYSTEM, text,
-                                       CH.schema(self.menu, self.gaps), replay=self.replay,
+                                       CH.schema(self.menu, gaps), replay=self.replay,
                                        prefer=self.settings.get("provider"))
             except llm.EndpointDown:
                 trail.append({"chooser": who, "trial": trial, "stopped": "endpoint_down"})
@@ -286,6 +312,11 @@ class Factory:
             self.log(f"  {pid} {who} trial {trial}: {rec['status']} {rec.get('rules') or ''}", flush=True)
             if rec["status"] == "ready":
                 return rec
+            if isinstance(answer, dict):
+                self.rejected.append({"target": str(answer.get("target")), "gap": str(answer.get("gap")),
+                                      "rules": [str(r.get("rule")) for r in answer.get("rules") or []
+                                                if isinstance(r, dict)],
+                                      "why": f"{rec['status']}: " + "; ".join(rec["findings"])[:160]})
             note = ("## Your previous answer was rejected by code. Choose differently.\nAnswer: "
                     + json.dumps(answer, ensure_ascii=False)[:600] + "\nStopped at " + str(rec["status"]) + ": "
                     + "; ".join(rec["findings"])[:500])
@@ -296,18 +327,24 @@ class Factory:
         for t in self.taken:
             uses[t["target"]] = uses.get(t["target"], 0) + 1
         choices = CH.ranked(self.menu, self.gaps, self.rule_sets(), self.cells(), self.families(), self.cell_of, uses)
-        done = 0
+        done = cheap = 0
         for choice in choices:
             key = K.dumps(choice)
             if key in tried:
                 continue
             tried.append(key)
             rec = self.evaluate(pid, choice, "heuristic")
-            trail.append({"chooser": "heuristic", "trial": done, "choice": choice, "status": rec["status"],
+            n = done + cheap
+            trail.append({"chooser": "heuristic", "trial": n, "choice": choice, "status": rec["status"],
                           "findings": rec["findings"]})
-            self.log(f"  {pid} heuristic {done}: {rec['status']} {rec.get('rules') or ''}", flush=True)
+            self.log(f"  {pid} heuristic {n}: {rec['status']} {rec.get('rules') or ''}", flush=True)
             if rec["status"] == "ready":
                 return rec
+            if rec["status"] in CHEAP_STOPS:
+                cheap += 1
+                if cheap >= CHEAP_TRIES:
+                    break
+                continue
             done += 1
             if done >= HEURISTIC_TRIES:
                 break
@@ -342,7 +379,7 @@ def _guard_spec(f: Any) -> list[str]:
 
 def run(repo: str, ideas: int, run_id: str, *, chooser: str = "auto", allow_cloud: bool = False, replay: bool = False,
         through: str = "build", minutes: float | None = None, log: Any = print,
-        provider: str | None = None, validate: str = "full") -> dict[str, Any]:
+        provider: str | None = None, validate: str = "full", gap: str | None = None) -> dict[str, Any]:
     """Ideas one at a time, then the builds. What is finished is kept, so the same command continues the run."""
     from repoforge.intent import setb_build
     from repoforge.stepper import capture
@@ -369,7 +406,9 @@ def run(repo: str, ideas: int, run_id: str, *, chooser: str = "auto", allow_clou
         # --chooser cloud is the explicit choice; under auto a cloud key that is present is used (after the local model)
         use_cloud = allow_cloud or chooser == "cloud" or (chooser == "auto" and cloud.available(provider))
         settings = {"repo": repo, "ideas": ideas, "chooser": chooser, "allow_cloud": use_cloud,
-                    "provider": provider, "validate": validate, "taken": previous_tasks(run_id)}
+                    "provider": provider, "validate": validate, "taken": previous_tasks(run_id, repo)}
+        if gap:
+            settings["gap"] = gap
     K.write(out / "run.json", K.dumps(settings))
     fac = Factory(settings["repo"], run_id, settings, replay, log)
     complete = True
@@ -420,8 +459,8 @@ def run(repo: str, ideas: int, run_id: str, *, chooser: str = "auto", allow_clou
                     built[rec["pid"]] = {"pid": rec["pid"], "accepted": False, "stop": "build_error",
                                          "error": _scrub(f"{type(exc).__name__}: {exc}")}
                     K.write(path, K.dumps(built[rec["pid"]]))
-            log(f"build {rec['pid']}: {'ACCEPTED' if built[rec['pid']]['accepted'] else built[rec['pid']]['stop']}",
-                flush=True)
+            ok = "QUICK_OK" if settings.get("validate") == "quick" else "ACCEPTED"  # v1.9: quick is never ACCEPTED
+            log(f"build {rec['pid']}: {ok if built[rec['pid']]['accepted'] else built[rec['pid']]['stop']}", flush=True)
     summary = {k: settings[k] for k in ("repo", "ideas", "chooser", "allow_cloud")}
     summary["validation"] = settings.get("validate") or "full"   # quick results are marked as such in the report
     ready = [r for r in records if r["status"] == "ready"]

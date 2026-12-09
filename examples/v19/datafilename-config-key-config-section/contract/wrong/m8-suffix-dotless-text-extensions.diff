@@ -1,0 +1,122 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..a009b2f 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -55,6 +55,7 @@ from .termui import style as style
+ from .termui import unstyle as unstyle
+ from .types import BOOL as BOOL
+ from .types import Choice as Choice
++from .types import DataFileName as DataFileName
+ from .types import DateTime as DateTime
+ from .types import File as File
+ from .types import FLOAT as FLOAT
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..9d9b6dd 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2999,6 +2999,8 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        config_key: str | None = None,
++        config_section: str | None = None,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3009,6 +3011,8 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        self.config_section: str | None = config_section
++        self.config_key: str | None = config_key
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+@@ -3057,6 +3061,18 @@ class Option(Parameter):
+         # Phase 5: validate. Raises on illegal kwarg combinations.
+         self._validate(prompt, deprecated)
+ 
++    def _config_paths(self) -> list[tuple[str, ...]]:
++        """The configuration key paths read before the default map's own entry, in order."""
++        paths: list[tuple[str, ...]] = []
++
++        if self.config_key is not None:
++            paths.append(tuple(self.config_key.split(".")))
++
++        if self.config_section is not None and self.name is not None:
++            paths.append((self.config_section, self.name))
++
++        return paths
++
+     @property
+     def is_bool_flag(self) -> bool:
+         """``True`` when this option is a flag with a boolean type.
+@@ -3637,6 +3653,22 @@ class Option(Parameter):
+         :meta private:
+         """
+         value, source = super().consume_value(ctx, opts)
++        if source in (ParameterSource.DEFAULT_MAP, ParameterSource.DEFAULT) and ctx.default_map is not None:
++            for path in self._config_paths():
++                config_value: t.Any = ctx.default_map
++                found = True
++
++                for part in path:
++                    if isinstance(config_value, cabc.Mapping) and part in config_value:
++                        config_value = config_value[part]
++                    else:
++                        found = False
++                        break
++
++                if found:
++                    value = config_value
++                    source = ParameterSource.DEFAULT_MAP
++                    break
+ 
+         # The parser emits a sentinel when a flag is allowed to be used without a value.
+         # Resolve it to a prompt or to the activation value depending on the option's
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..7f0cf10 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -11,6 +11,7 @@ import uuid
+ from datetime import datetime
+ from gettext import gettext as _
+ from gettext import ngettext
++import re
+ 
+ from ._compat import _get_argv_encoding
+ from ._compat import open_stream
+@@ -590,6 +591,33 @@ class DateTime(ParamType[datetime]):
+         return "DateTime"
+ 
+ 
++class DataFileName(ParamType[str]):
++    """A parameter type that does the following: accept only file names that end with one of a fixed set of extensions.
++
++    .. versionadded:: 8.6
++    """
++
++    name = 'datafilename'
++
++    def __init__(self) -> None:
++        pass
++
++    def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
++        return 'DATAFILENAME'
++
++    def convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> str:
++        result = value
++
++        text = "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in result)
++
++        if not ("." not in result or text.endswith(('.json', '.yaml'))):
++            self.fail(_('{value} does not end with one of {choices}.').format(value=repr(value), choices='.json, .yaml'), param, ctx)
++        return result
++
++    def __repr__(self) -> str:
++        return 'DataFileName'
++
++
+ class _NumberParamTypeBase(
+     ParamType[_ValueT_co], t.Generic[_ValueT_contra, _ValueT_co]
+ ):

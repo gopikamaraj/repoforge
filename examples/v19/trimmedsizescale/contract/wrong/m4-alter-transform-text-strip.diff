@@ -1,0 +1,73 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..96706b2 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -64,6 +64,7 @@ from .types import IntRange as IntRange
+ from .types import ParamType as ParamType
+ from .types import Path as Path
+ from .types import STRING as STRING
++from .types import TrimmedSizeScale as TrimmedSizeScale
+ from .types import Tuple as Tuple
+ from .types import UNPROCESSED as UNPROCESSED
+ from .types import UUID as UUID
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..f6ee809 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -11,6 +11,7 @@ import uuid
+ from datetime import datetime
+ from gettext import gettext as _
+ from gettext import ngettext
++import re
+ 
+ from ._compat import _get_argv_encoding
+ from ._compat import open_stream
+@@ -590,6 +591,48 @@ class DateTime(ParamType[datetime]):
+         return "DateTime"
+ 
+ 
++_TRIMMEDSIZESCALE_VALUES: dict[str, int] = {'small': 1, 'large': 3}
++
++
++def _trimmedsizescale_fold(text: str) -> str:
++    return "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in text)
++
++
++class TrimmedSizeScale(ParamType[int]):
++    """A parameter type that does the following: remove surrounding whitespace before any check; map a fixed set of names (such as low, medium, high) to numbers.
++
++    .. versionadded:: 8.6
++    """
++
++    name = 'int'
++
++    def __init__(self) -> None:
++        pass
++
++    def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
++        return 'TRIMMEDSIZESCALE'
++
++    def convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> int:
++        result = value
++
++        if isinstance(result, str):
++            result = result.lower()
++
++        if isinstance(result, int) and not isinstance(result, bool):
++            if result not in _TRIMMEDSIZESCALE_VALUES.values():
++                self.fail(_('{value} is not a known name.').format(value=repr(result)), param, ctx)
++        elif not isinstance(result, str):
++            self.fail(_('{value} is not a known name.').format(value=repr(result)), param, ctx)
++        elif _trimmedsizescale_fold(result) in _TRIMMEDSIZESCALE_VALUES:
++            result = _TRIMMEDSIZESCALE_VALUES[_trimmedsizescale_fold(result)]
++        else:
++            self.fail(_('{value} is not a known name.').format(value=repr(result)), param, ctx)
++        return result
++
++    def __repr__(self) -> str:
++        return 'TrimmedSizeScale'
++
++
+ class _NumberParamTypeBase(
+     ParamType[_ValueT_co], t.Generic[_ValueT_contra, _ValueT_co]
+ ):

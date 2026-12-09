@@ -366,9 +366,17 @@ class Interpreter:
                 return True, tuple(text.split())
             return True, text
         if source == "config":
+            # v1.9 E1: a key path or a parent section first (own entry first: a wrong solution's reading)
+            found = None if own_entry_first(self.f, p) and p.key in inv.config else config_lookup(self.f, p, inv.config)
+            if found is not None:
+                return True, scalar_config(found[0])
             if p.key not in inv.config:  # default_map is keyed by destination
                 return False, None
             v = inv.config[p.key]
+            if any(o.op == "config_lookup" for o in self.f.ops) and (
+                    isinstance(v, Mapping) or (isinstance(v, (list, tuple)) and not p.multiple and p.nargs == 1)):
+                # v1.9 E1: in a spec with key-path lookups the own entry is a scalar too (as scalar_config)
+                raise Unsupported(f"a mapping or a list as {p.key!r}'s own configuration value")
             if v is True and p.kind == "flag" and not self._is_bool_flag(p) and p.has_flag_value                     and self.rule(p, "config_true") == "flag_value":
                 return True, p.flag_value  # Phase 2 (8.2.2): default_map True activates a non-boolean flag
             if p.multiple and not isinstance(v, (list, tuple)):
@@ -530,6 +538,8 @@ class Interpreter:
             if n is None:
                 raise _Fail(op, fail, p.name)
             return Seconds(n) if g.result == "timedelta" else n
+        if g.kind == "value_map":  # v1.9 E5
+            return value_map(g, text, lambda: _Fail(op, fail, p.name))
         if g.kind == "key_value":
             if isinstance(text, tuple):
                 return text
@@ -654,6 +664,12 @@ class Interpreter:
         elif pr.kind == "regex":
             if re.fullmatch(pr.pattern, str(value)) is None:
                 raise _Fail(op, base, p.name)
+        elif pr.kind == "suffix":  # v1.9 E6: ASCII case folding unless case-sensitive (as the Lean model)
+            if not isinstance(value, str):
+                raise Unsupported("a suffix check of a value that is not text")
+            if not suffix_ok(pr, value):
+                raise _Fail(op, {**base, "choices": ", ".join(pr.values),
+                                 "choices.repr": ", ".join(repr(x) for x in pr.values)}, p.name)
         elif pr.kind == "length":
             n = len(value)
             base["count"] = str(n)
@@ -661,6 +677,17 @@ class Interpreter:
                 raise _Fail(op, {**base, "limit": str(pr.min), "bound": str(pr.min)}, p.name)
             if pr.max is not None and (n > pr.max if pr.max_inclusive else n >= pr.max):
                 raise _Fail(op, {**base, "limit": str(pr.max), "bound": str(pr.max)}, p.name)
+
+    def _default_extend(self, p: ParamSpec, source: str, raw: Any, occ: list[Any], inv: Invocation) -> Any:
+        """v1.9 E3: a repeatable option's declared default is the starting value of values given elsewhere."""
+        op = next((o for o in self.f.ops if o.op == "default_rule" and o.param == p.name), None)
+        if op is None or (source == "default" and not op.from_default):
+            return raw
+        _, default = self._raw(p, "default", occ, inv)
+        if not isinstance(raw, (list, tuple)) or not isinstance(default, (list, tuple)):
+            raise Unsupported("default_rule extend of a value that is not a list")
+        given = tuple(raw)
+        return tuple(default) + given if op.position == "first" else given + tuple(default)
 
     def _process(self, p: ParamSpec, source: str, raw: Any) -> Any:
         value = raw
@@ -843,6 +870,7 @@ class Interpreter:
             for name in processed:
                 p = self.f.param(name)
                 source, raw = self._resolve(p, occ[name], inv)
+                raw = self._default_extend(p, source, raw, occ[name], inv)  # v1.9 E3
                 sources[name] = source
                 values[name] = self._process(p, source, raw)
                 if p.key in merges:
@@ -869,6 +897,89 @@ class Interpreter:
 
 def run(feature: Feature, inv: Invocation) -> Outcome:
     return Interpreter(feature).run(inv)
+
+
+# --- v1.9 E5: value_map grammar ---------------------------------------------------------------------------------
+
+
+def suffix_ok(pr: Any, text: str) -> bool:
+    """v1.9 E6: whether ``text`` passes a suffix predicate."""
+    fold = (lambda x: x) if pr.case_sensitive else ascii_lower
+    t = fold(text)
+    if pr.dotless_ok and "." not in text:
+        return True
+    if pr.anywhere:
+        return any(fold(v) in t for v in pr.values)
+    return any(t.endswith(fold(v)) for v in pr.values)
+
+
+def ascii_lower(text: str) -> str:
+    return "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in text)
+
+
+def value_map(g: Any, value: Any, fail: Any) -> int:
+    """The number a table name stands for. A number that is one of the table's values passes through; any other
+    value, and a name outside the table, fails (``on_miss: first``: a miss becomes the first value)."""
+    values = [v for _, v in g.entries]
+    if isinstance(value, int) and not isinstance(value, bool):
+        if value in values:
+            return value
+        raise fail()
+    if not isinstance(value, str):
+        raise fail()
+    key = value if g.case_sensitive else ascii_lower(value)
+    for name, number in g.entries:
+        if name == key:
+            return number
+    if g.on_miss == "first":
+        return values[0]
+    raise fail()
+
+
+# --- v1.9 E1: config_lookup -------------------------------------------------------------------------------------
+
+
+def lookup_path(config: Mapping[str, Any], path: tuple[str, ...]) -> tuple[bool, Any]:
+    """(present, value) of a key path in nested mappings: present when every prefix is a mapping holding the next
+    key. A value on the way that is not a mapping makes it absent (never an error)."""
+    node: Any = config
+    for key in path:
+        if not isinstance(node, Mapping) or key not in node:
+            return False, None
+        node = node[key]
+    return True, node
+
+
+def config_paths(op: Any, p: ParamSpec) -> list[tuple[str, ...]]:
+    """The key paths a config_lookup reads, in order (before the parameter's own key). An unsplit path is one flat
+    key (the dotted text)."""
+    own = [tuple(op.path) if op.split_path else (".".join(op.path),)] if op.path else []
+    sec = [(op.section, p.key)] if op.section is not None else []
+    return own + sec if op.order == "path-first" else sec + own
+
+
+def own_entry_first(feature: Feature, p: ParamSpec) -> bool:
+    op = next((o for o in feature.ops if o.op == "config_lookup" and o.param == p.name), None)
+    return op is not None and op.own_entry == "first"
+
+
+def config_lookup(feature: Feature, p: ParamSpec, config: Mapping[str, Any]) -> tuple[Any, tuple[str, ...]] | None:
+    """(value, the path it came from) for the first present path of ``p``'s config_lookup, else None."""
+    op = next((o for o in feature.ops if o.op == "config_lookup" and o.param == p.name), None)
+    if op is None:
+        return None
+    for path in config_paths(op, p):
+        present, value = lookup_path(config, path)
+        if present:
+            return value, path
+    return None
+
+
+def scalar_config(value: Any) -> Any:
+    """A configuration value is a scalar: a mapping, a list or a callable is outside the invocation model."""
+    if isinstance(value, (Mapping, list, tuple)) or callable(value):
+        raise Unsupported(f"configuration value {value!r} is not a scalar")
+    return value
 
 
 @dataclass(frozen=True)

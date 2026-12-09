@@ -34,6 +34,7 @@ PREDICATE_FIELDS = {
     "length": frozenset({"param.opts", "raw.repr", "raw.str", "value.str", "count", "limit", "bound"}),
     "one_of": frozenset({"param.opts", "raw.repr", "raw.str", "value.str", "choices", "choices.repr"}),
     "regex": frozenset({"param.opts", "raw.repr", "raw.str", "value.str"}),
+    "suffix": frozenset({"param.opts", "raw.repr", "raw.str", "value.str", "choices", "choices.repr"}),  # v1.9 E6
     "required": frozenset({"param.opts", "envvar"}),
 }
 
@@ -224,10 +225,92 @@ def mutants(f: Feature) -> list[Mutant]:
                 d = copy.deepcopy(base)
                 d["ops"][i]["grammar"][flag] = not g[flag]
                 emit("alter-grammar", f"{o['id']}-{flag}", f"Grammar of {o['param']} with {flag}={not g[flag]}", d)
+        if g["kind"] == "value_map":  # v1.9 E5: a name dropped, the numbers shifted, a miss mapped to the first value
+            entries = [list(e) for e in g["entries"]]
+            if len(entries) > 2:
+                d = copy.deepcopy(base)
+                d["ops"][i]["grammar"]["entries"] = entries[:-1]
+                emit("drop-map-entry", f"{o['id']}-{entries[-1][0]}", f"Does not know the name {entries[-1][0]!r}", d)
+            d = copy.deepcopy(base)
+            d["ops"][i]["grammar"]["entries"] = [[k, entries[(j + 1) % len(entries)][1]]
+                                                 for j, (k, _) in enumerate(entries)]
+            emit("shift-map-values", o["id"], f"Maps each name of {o['param']} to the next name's number", d)
+            d = copy.deepcopy(base)
+            d["ops"][i]["grammar"]["on_miss"] = "first"
+            emit("map-miss-to-first", o["id"], f"Maps an unknown name of {o['param']} to the first number", d)
         if g["kind"] == "key_value":
             d = copy.deepcopy(base)
             d["ops"][i]["grammar"]["key_pattern"] = r"[A-Za-z0-9_]+"
             emit("alter-grammar", f"{o['id']}-key-pattern", f"Accepts keys starting with a digit for {o['param']}", d)
+
+    # v1.9 E6 (DESIGN.md §8): suffix. Case-sensitive instead of folded, one suffix dropped, the suffix found
+    # anywhere instead of at the end, a value without a dot accepted.
+    for i, o in enumerate(ops):
+        if o["op"] != "validate" or o["predicate"]["kind"] != "suffix":
+            continue
+        pr = o["predicate"]
+        d = copy.deepcopy(base)
+        d["ops"][i]["predicate"]["case_sensitive"] = not pr.get("case_sensitive", False)
+        emit("suffix-case", o["id"], f"Compares the extension of {o['param']} "
+             + ("case-insensitively" if pr.get("case_sensitive") else "with exact case"), d)
+        if len(pr["values"]) > 1:
+            d = copy.deepcopy(base)
+            d["ops"][i]["predicate"]["values"] = list(pr["values"][:-1])
+            emit("drop-suffix", f"{o['id']}-{pr['values'][-1].lstrip('.')}",
+                 f"Does not accept the extension {pr['values'][-1]!r}", d)
+        d = copy.deepcopy(base)
+        d["ops"][i]["predicate"]["anywhere"] = True
+        emit("suffix-anywhere", o["id"], f"Accepts {o['param']} when an extension occurs anywhere in it", d)
+        d = copy.deepcopy(base)
+        d["ops"][i]["predicate"]["dotless_ok"] = True
+        emit("suffix-dotless", o["id"], f"Accepts a value of {o['param']} without any dot", d)
+
+    # v1.9 E3 (DESIGN.md §5): default_rule extend. The default after the given values, only the given values (the op
+    # removed), or the default extended by itself when nothing was given.
+    for i, o in enumerate(ops):
+        if o["op"] != "default_rule":
+            continue
+        d = copy.deepcopy(base)
+        d["ops"][i]["position"] = "last"
+        emit("default-last", o["id"], f"Puts the default of {o['param']} after the given values", d)
+        d = copy.deepcopy(base)
+        d["ops"].pop(i)
+        emit("default-replaced", o["id"], f"Lets given values of {o['param']} replace the default", d)
+        d = copy.deepcopy(base)
+        d["ops"][i]["from_default"] = True
+        emit("default-twice", o["id"], f"Extends the default of {o['param']} by itself when nothing is given", d)
+
+    # v1.9 E1 (DESIGN.md §3): config_lookup. Each breaks one rule: the key path is not read, the parent section is
+    # not read, the two are tried in the other order, the own entry is read first, or the dotted path is one flat
+    # key. (A lookup with nothing left is the op removed.)
+    for i, o in enumerate(ops):
+        if o["op"] != "config_lookup":
+            continue
+        for part, keyword, what in (("path", "path_keyword", "key path"), ("section", "section_keyword", "section")):
+            if not o.get(part):
+                continue
+            d = copy.deepcopy(base)
+            other = "section" if part == "path" else "path"
+            if o.get(other):
+                d["ops"][i][part] = [] if part == "path" else None
+                d["ops"][i][keyword] = None
+            else:
+                d["ops"].pop(i)
+            shown = ".".join(o["path"]) if part == "path" else o["section"]
+            emit(f"drop-config-{part}", o["id"],
+                 f"Accepts the {what} keyword ({shown!r}) for {o['param']} but never reads the configuration there", d)
+        if o.get("path") and o.get("section"):
+            d = copy.deepcopy(base)
+            d["ops"][i]["order"] = "section-first" if o.get("order", "path-first") == "path-first" else "path-first"
+            emit("swap-config-order", o["id"], f"Reads {o['param']}'s parent section and key path in the other order",
+                 d)
+        d = copy.deepcopy(base)
+        d["ops"][i]["own_entry"] = "first"
+        emit("own-entry-first", o["id"], f"Reads {o['param']}'s own configuration entry before the lookups", d)
+        if len(o.get("path") or ()) > 1:
+            d = copy.deepcopy(base)
+            d["ops"][i]["split_path"] = False
+            emit("flat-config-path", o["id"], f"Reads {o['param']}'s dotted key path as one flat key", d)
     return out
 
 

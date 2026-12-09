@@ -86,7 +86,39 @@ RULES: dict[str, Rule] = {r.id: r for r in [
          ("name", "template"), ("requires", "needs", "depends_on", "paired_with", "goes_with")),
     Rule("group-together", "a command keyword listing groups of options that must be supplied together",
          ("group",), ("name", "template"), ("linked_groups", "joint_groups", "bundled_options", "grouped_options")),
+    # v1.9 E1 (docs/v19/DESIGN.md §3): keywords on Option, also on an option of a new type
+    Rule("config-key", "read the value from a key path of the configuration file mapping before the option's own "
+         "entry", ("text", "number", "typed"), ("name", "key"),
+         ("config_key", "config_path", "settings_key", "config_entry", "lookup_key")),
+    Rule("config-section", "inherit the value from a parent section of the configuration file mapping",
+         ("text", "number", "typed"), ("name", "section"),
+         ("config_section", "inherit_section", "parent_section", "shared_section", "base_section")),
+    # v1.9 E5 (DESIGN.md §7): a rule of a new type
+    Rule("value-map", "map a fixed set of names (such as low, medium, high) to numbers", ("typed",),
+         ("template", "table")),
+    # v1.9 E3 (DESIGN.md §5): a keyword on Option, for a repeatable option (also of a new type)
+    Rule("default-extend", "add values given on the command line, in the environment or in the configuration to "
+         "the option's default instead of replacing it", ("items", "typed"), ("name",),
+         ("extend_default", "default_first", "accumulate_default", "keep_default", "default_base")),
+    # v1.9 E6 (DESIGN.md §8): a rule of a new type
+    Rule("extensions", "accept only file names that end with one of a fixed set of extensions", ("typed",),
+         ("template", "suffixes")),
 ]}
+#: v1.9: rules whose keyword is on Option even when the target's value type is new (the option, not the type)
+OPTION_KEYWORD_RULES = frozenset({"config-key", "config-section", "default-extend"})
+V19_RULES = frozenset({"config-key", "config-section", "value-map", "extensions", "default-extend"})
+#: v1.9: typed rules with their own combination limits (typed_problems); without them the pre-v1.9 checks apply
+TYPED_V19 = frozenset({"value-map", "extensions"})
+#: v1.9 E6: the extension sets an extensions rule may state (code lists)
+SUFFIX_SETS: dict[str, list[str]] = {"data": [".json", ".yaml"], "text": [".txt", ".md"], "archive": [".zip", ".tar"]}
+#: v1.9 E5: the name tables a value-map rule may state (code lists; names lower-case, numbers distinct)
+VALUE_MAPS: dict[str, list[list[Any]]] = {"levels": [["low", 1], ["medium", 5], ["high", 10]],
+                                          "sizes": [["small", 1], ["large", 3]],
+                                          "speeds": [["slow", 1], ["normal", 2], ["fast", 4]]}
+#: v1.9 E1: key paths (``{p}`` = the option's own key) and parent sections a configuration rule may state
+CONFIG_KEYS: dict[str, tuple[str, ...]] = {"nested": ("settings", "{p}"), "renamed": ("{p}_value",),
+                                           "deep": ("app", "settings", "{p}")}
+CONFIG_SECTIONS: tuple[str, ...] = ("common", "shared", "base")
 TYPE_ONLY = {"units", "key-value", "split-env", "one-of"}
 UNIT_SETS = {"duration": [["h", 3600], ["m", 60], ["s", 1]], "bytes": [["g", 1073741824], ["m", 1048576], ["k", 1024],
                                                                       ["b", 1]],
@@ -107,6 +139,10 @@ TEMPLATES: dict[str, list[tuple[str, str, dict[str, str]]]] = {
     "key-value": [("bad-pair", "{value} is not a valid NAME=VALUE pair.", {"value": "raw.repr"})],
     "split-env": [("bad-list", "{value} is not a valid list.", {"value": "raw.repr"})],
     "one-of": [("not-allowed", "{value} is not an allowed value.", {"value": "raw.repr"})],
+    "value-map": [("unknown-name", "{value} is not a known name.", {"value": "raw.repr"})],
+    "extensions": [("bad-extension", "{value} does not end with one of {choices}.",
+                    {"value": "raw.repr", "choices": "choices"}),
+                   ("not-a-file-type", "{value} is not an accepted file type.", {"value": "raw.repr"})],
     "conflicts-with": [("cannot-with", "Option {first} cannot be used together with option {second}.",
                         {"first": "first.opts", "second": "second.opts"}),
                        ("exclusive", "{first} and {second} are mutually exclusive.",
@@ -122,6 +158,45 @@ TEMPLATES: dict[str, list[tuple[str, str, dict[str, str]]]] = {
 TYPED_EXCLUSIVE = ({"units", "key-value", "one-of"}, {"units", "pattern"}, {"units", "lower"}, {"units", "strip"},
                    {"key-value", "pattern"}, {"key-value", "lower"})
 TYPED_REQUIRES = {"range-max": "units", "range-min": "units"}
+# v1.9 E5: a value map yields a number, so no text rule may follow it, and a range may follow it as it follows units
+TYPED_EXCLUSIVE_V19 = ({"value-map", "units"}, {"value-map", "key-value"}, {"value-map", "one-of"},
+                       {"value-map", "pattern"},
+                       # v1.9 E6: an extension check is on text, and is the type's only acceptance rule
+                       {"extensions", "units"}, {"extensions", "key-value"}, {"extensions", "value-map"},
+                       {"extensions", "one-of"}, {"extensions", "pattern"},
+                       # v1.9 E3: the environment list is split by a later parse step, after the extension
+                       {"default-extend", "split-env"})
+TYPED_REQUIRES_ANY = {"range-max": frozenset({"units", "value-map"}), "range-min": frozenset({"units", "value-map"})}
+
+
+def typed_problems(seen: set[str]) -> list[str]:
+    """Typed-rule combinations that cannot be stated (v1.9: with the value-map rule's own exclusions)."""
+    out = [" / ".join(sorted(g)) for g in TYPED_EXCLUSIVE + TYPED_EXCLUSIVE_V19 if len(seen & g) > 1]
+    out += [f"{r} needs one of {', '.join(sorted(need))}" for r, need in TYPED_REQUIRES_ANY.items()
+            if r in seen and not seen & need]
+    return out
+
+
+def extend_default(rules: list[dict[str, Any]], ops: list[dict[str, Any]] | None = None) -> list[str]:
+    """v1.9 E3: a declared default (two items) that every other chosen rule accepts."""
+    by = {r["rule"]: r for r in rules}
+    if "one-of" in by:
+        return list(ONE_OF_SETS["c1"][:2])
+    if "value-map" in by:
+        return [k for k, _ in VALUE_MAPS[by["value-map"].get("table") or "levels"][:2]]
+    if "extensions" in by:
+        sfx = SUFFIX_SETS[by["extensions"].get("suffixes") or "data"]
+        return [f"base{sfx[0]}", f"extra{sfx[-1]}"]
+    if "key-value" in by:
+        return ["alpha=1", "beta=two"]
+    if "length-max" in by:  # within the smallest limit offered
+        return ["ab", "cd"]
+    units = next((o["grammar"]["units"] for o in ops or [] if o.get("op") == "parse"
+                  and o["grammar"].get("kind") == "number_with_units"), None)
+    if units:  # the smallest unit of the assembled set (a range may still reject it: gates.default_problems)
+        return [f"1{units[-1][0]}", f"2{units[-1][0]}"]
+    pattern = (by.get("pattern") or {}).get("pattern")
+    return {"[0-9]+": ["1", "2"], "[A-Z]+": ["ALPHA", "BETA"]}.get(pattern, ["alpha", "beta"])
 
 
 def rules_for(target: str) -> list[str]:
@@ -139,6 +214,13 @@ def rules_for(target: str) -> list[str]:
         out = [r for r in out if r != "split-env"]
     if domain == "items" and target != "opt-multi":
         out = [r for r in out if r != "max-uses"]
+    # v1.9 E1: a configuration lookup is for a single-value option (not an argument, not a repeatable option)
+    single_option = t["param"].get("kind", "option") == "option" and not t["param"].get("multiple") \
+        and not t["param"].get("count")
+    if not single_option or target in ("ctx-text", "pair", "opt-path", "opt-choice"):
+        out = [r for r in out if r not in ("config-key", "config-section")]
+    if target not in ("opt-multi", "type-multi"):  # v1.9 E3: a repeatable option only
+        out = [r for r in out if r != "default-extend"]
     return out
 
 
@@ -201,15 +283,20 @@ def choice_problems(choice: dict[str, Any], m: dict[str, Any]) -> list[dict[str,
             used.add(r.get("name"))
     if not out and not used and not (TARGETS[target]["domain"] == "typed"):
         bad("rules", ["at least one rule with a keyword name (the feature must add public API)"], sorted(seen))
-    if TARGETS[target]["domain"] == "typed" and seen and not seen - {"env-first", "report-source"}:
+    if TARGETS[target]["domain"] == "typed" and seen and not seen - {"env-first", "report-source"} \
+            - OPTION_KEYWORD_RULES:  # v1.9: Option keywords are not rules of the new type
         bad("rules", ["at least one rule of the new type"], sorted(seen))
     if TARGETS[target]["domain"] == "typed":
-        for group in TYPED_EXCLUSIVE:
-            if len(seen & group) > 1:
-                bad("rules", ["only one of " + " / ".join(sorted(group))], sorted(seen & group))
-        for rule, needed in TYPED_REQUIRES.items():
-            if rule in seen and needed not in seen:
-                bad("rules", [f"{rule} needs {needed}"], sorted(seen))
+        if not seen & (TYPED_V19 | {"default-extend"}):  # the pre-v1.9 checks and wording, unchanged
+            for group in TYPED_EXCLUSIVE:
+                if len(seen & group) > 1:
+                    bad("rules", ["only one of " + " / ".join(sorted(group))], sorted(seen & group))
+            for rule, needed in TYPED_REQUIRES.items():
+                if rule in seen and needed not in seen:
+                    bad("rules", [f"{rule} needs {needed}"], sorted(seen))
+        else:
+            for why in typed_problems(seen):
+                bad("rules", [why], sorted(seen))
     if "env-first" in seen and TARGETS[target]["domain"] == "typed":
         bad("rules", ["env-first is a keyword on Option, not part of a new type"], "env-first")
     return out
@@ -217,6 +304,12 @@ def choice_problems(choice: dict[str, Any], m: dict[str, Any]) -> list[dict[str,
 
 def _slot(rule: Rule, r: dict[str, Any], slot: str, filled: list[str]) -> Any:
     """The chosen value, or the first option when the proposal left it out or chose one of another rule."""
+    if slot in ("table", "suffixes"):  # v1.9 E5, E6
+        value, options = r.get(slot), list(VALUE_MAPS if slot == "table" else SUFFIX_SETS)
+        if value not in options:
+            filled.append(f"{rule.id}.{slot}={options[0]}")
+            value = options[0]
+        return value
     if slot == "limit":
         value = int(r["limit"]) if str(r.get("limit", "")).isdigit() else None
         options: list[Any] = list(rule.limits)
@@ -267,9 +360,10 @@ def assemble(choice: dict[str, Any], pin: dict[str, str]) -> tuple[dict[str, Any
         param["type"] = type_name
     help_ops: list[dict[str, Any]] = []
     sentences = []
-    order = {"split-env": 0, "units": 1, "key-value": 1, "strip": 2, "lower": 3, "clamp-max": 4, "max-uses": 5}
+    order = {"split-env": 0, "units": 1, "key-value": 1, "strip": 2, "lower": 3, "clamp-max": 4, "max-uses": 5,
+             "value-map": 5}  # v1.9 E5: after strip / lower, before any range
     rules = sorted(choice["rules"], key=lambda r: order.get(r["rule"], 6))
-    typed_value = "int" if any(r["rule"] == "units" for r in rules) else "str"
+    typed_value = "int" if any(r["rule"] in ("units", "value-map") for r in rules) else "str"
 
     def read_cli(name: str) -> None:
         ops.append({"id": f"{name}_cli", "op": "read_source", "param": name, "source": "cli"})
@@ -322,6 +416,7 @@ def assemble(choice: dict[str, Any], pin: dict[str, str]) -> tuple[dict[str, Any
         read_cli(pname)
         if param.get("kind") == "option":
             param["decls"] = [f"--{pname.replace('_', '-')}"]
+        config: dict[str, Any] = {}
         for r in rules:
             rid, rule = r["rule"], RULES[r["rule"]]
             kw = r.get("name") if "name" in rule.slots else None
@@ -329,8 +424,36 @@ def assemble(choice: dict[str, Any], pin: dict[str, str]) -> tuple[dict[str, Any
             msg = f"{oid}_msg"
             in_type = domain == "typed"
             doc = f"{rule.meaning.capitalize()}."
-            if rid in ("units", "key-value", "split-env", "one-of", "report-source", "env-first"):
-                if rid == "units":
+            if rid == "default-extend":  # v1.9 E3: emitted after the loop (keyword, default and op)
+                sentences.append(rule.meaning)
+                continue
+            if rid in ("config-key", "config-section"):  # v1.9 E1: one config_lookup op for both keywords
+                if rid == "config-key":
+                    shape = r.get("key") if r.get("key") in CONFIG_KEYS else next(iter(CONFIG_KEYS))
+                    path = [k.replace("{p}", pname) for k in CONFIG_KEYS[shape]]
+                    config.update(path=path, path_keyword=kw)
+                    keyword(kw, "str", ".".join(path), "A dotted key path into the configuration file mapping; the "
+                            "option reads its value there before its own entry.", who="Option")
+                else:
+                    section = r.get("section") if r.get("section") in CONFIG_SECTIONS else CONFIG_SECTIONS[0]
+                    config.update(section=section, section_keyword=kw)
+                    keyword(kw, "str", section, "A parent section of the configuration file mapping; the option "
+                            "inherits the section's entry for its own name.", who="Option")
+                sentences.append(rule.meaning)
+                continue
+            if rid in ("units", "key-value", "split-env", "one-of", "report-source", "env-first", "value-map",
+                       "extensions"):
+                if rid == "extensions":  # v1.9 E6
+                    suffixes = _slot(rule, r, "suffixes", filled)
+                    template, fields = _template(rid, _slot(rule, r, "template", filled))
+                    ops.append({"id": oid, "op": "validate", "param": pname, "after": prev[-1:], "on_error": msg,
+                                "predicate": {"kind": "suffix", "values": SUFFIX_SETS[suffixes]}})
+                elif rid == "value-map":  # v1.9 E5
+                    table = _slot(rule, r, "table", filled)
+                    template, fields = _template(rid, _slot(rule, r, "template", filled))
+                    ops.append({"id": oid, "op": "parse", "param": pname, "after": prev[-1:], "on_error": msg,
+                                "grammar": {"kind": "value_map", "entries": VALUE_MAPS[table]}})
+                elif rid == "units":
                     unit = _slot(rule, r, "unit", filled)
                     template, fields = _template(rid, _slot(rule, r, "template", filled))
                     ops.append({"id": oid, "op": "parse", "param": pname, "after": prev[-1:], "on_error": msg,
@@ -412,6 +535,16 @@ def assemble(choice: dict[str, Any], pin: dict[str, str]) -> tuple[dict[str, Any
                             "template": template, "fields": fields})
                 prev.append(oid)
             sentences.append(rule.meaning)
+        if config:
+            ops.append({"id": f"{pname}_config", "op": "config_lookup", "param": pname, **config})
+        extend = next((r for r in rules if r["rule"] == "default-extend"), None)
+        if extend is not None:  # v1.9 E3: the keyword, a declared list default, and the default_rule op
+            kw = extend["name"]
+            keyword(kw, "bool", True, "When true, values given on the command line, in the environment or in the "
+                    "configuration are added after the items of the default instead of replacing them.", who="Option")
+            param["default"] = extend_default(rules, ops)
+            ops.append({"id": f"{pname}_default_extend", "op": "default_rule", "param": pname, "mode": "extend",
+                        "keyword": kw})
         if domain == "choice":
             ops.append({"id": f"{pname}_choice", "op": "validate", "param": pname, "after": prev[-1:],
                         "on_error": f"{pname}_choice_msg",
@@ -438,9 +571,11 @@ def assemble(choice: dict[str, Any], pin: dict[str, str]) -> tuple[dict[str, Any
     new = [a["name"] for a in api]
     ident = "-".join(x.replace("_", "-").lower() for x in new)[:60].strip("-") or "feature"
     scenario_free = "; ".join(sentences) or "a new parameter type"
+    type_rules = "; ".join(x for x in sentences if x not in (RULES["config-key"].meaning,
+                                                             RULES["config-section"].meaning)) or scenario_free
     for a in api:
-        if a["kind"] == "new_type":
-            a["doc"] = f"A parameter type that does the following: {scenario_free}."
+        if a["kind"] == "new_type":  # v1.9: an Option keyword (configuration) is not the type's behaviour
+            a["doc"] = f"A parameter type that does the following: {type_rules}."
     spec = {"schema_version": "repoforge-ir/1", "id": ident, "kind": "feature",
             "title": f"{', '.join(new)}: new {'parameter type' if type_name else 'keyword'}",
             "summary": f"New API {', '.join(new)} ({TARGET_TEXT[target]}): {scenario_free}.",

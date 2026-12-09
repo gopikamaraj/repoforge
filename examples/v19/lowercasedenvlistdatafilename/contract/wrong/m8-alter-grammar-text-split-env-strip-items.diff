@@ -1,0 +1,66 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..f80c0a7 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -61,6 +61,7 @@ from .types import FLOAT as FLOAT
+ from .types import FloatRange as FloatRange
+ from .types import INT as INT
+ from .types import IntRange as IntRange
++from .types import LowercasedEnvListDataFileName as LowercasedEnvListDataFileName
+ from .types import ParamType as ParamType
+ from .types import Path as Path
+ from .types import STRING as STRING
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..e6b0339 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -11,6 +11,7 @@ import uuid
+ from datetime import datetime
+ from gettext import gettext as _
+ from gettext import ngettext
++import re
+ 
+ from ._compat import _get_argv_encoding
+ from ._compat import open_stream
+@@ -590,6 +591,41 @@ class DateTime(ParamType[datetime]):
+         return "DateTime"
+ 
+ 
++class LowercasedEnvListDataFileName(ParamType[str]):
++    """A parameter type that does the following: split the environment variable's text into several values at a comma; lower-case the value before any check; accept only file names that end with one of a fixed set of extensions.
++
++    .. versionadded:: 8.6
++    """
++
++    name = 'lowercasedenvlistdatafilename'
++    envvar_list_splitter: t.ClassVar[str] = ','
++
++    def __init__(self) -> None:
++        pass
++
++    def split_envvar_value(self, rv: str) -> cabc.Sequence[str]:
++        items = rv.split(self.envvar_list_splitter)
++        items = [item for item in items if item]
++        return items
++
++    def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
++        return 'LOWERCASEDENVLISTDATAFILENAME'
++
++    def convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> str:
++        result = value
++
++        result = result.lower()
++
++        text = "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in result)
++
++        if not (text.endswith(('.json', '.yaml'))):
++            self.fail(_('{value} does not end with one of {choices}.').format(value=repr(value), choices='.json, .yaml'), param, ctx)
++        return result
++
++    def __repr__(self) -> str:
++        return 'LowercasedEnvListDataFileName'
++
++
+ class _NumberParamTypeBase(
+     ParamType[_ValueT_co], t.Generic[_ValueT_contra, _ValueT_co]
+ ):

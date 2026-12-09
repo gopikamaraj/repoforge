@@ -564,10 +564,11 @@ def new_type_unit(f: Feature, api: Any) -> Unit:
     nwu = [o for o in ops if o.op == "parse" and o.grammar.kind == "number_with_units"]
     kv = [o for o in ops if o.op == "parse" and o.grammar.kind == "key_value"]
     lst = [o for o in ops if o.op == "parse" and o.grammar.kind == "list_with_separator"]
-    if nwu and kv:
+    vm = [o for o in ops if o.op == "parse" and o.grammar.kind == "value_map"]  # v1.9 E5
+    if len([x for x in (nwu, kv, vm) if x]) > 1 or len(vm) > 1:
         raise Unbindable("a type with two value grammars")
     timedelta_rt = bool(nwu) and nwu[0].grammar.result == "timedelta"
-    rt = "timedelta" if timedelta_rt else ("int" if nwu else ("tuple[str, str]" if kv else "str"))
+    rt = "timedelta" if timedelta_rt else ("int" if nwu or vm else ("tuple[str, str]" if kv else "str"))
 
     def render(v: dict[str, Any]) -> list[Edit]:
         helpers = ""
@@ -622,6 +623,12 @@ def new_type_unit(f: Feature, api: Any) -> Unit:
                            f"key, sep, rest = text.partition({g.separator!r})\n")
             convert.append(f"if not sep or _{N}_KEY.fullmatch(key) is None:\n{indent(bad, 4)}\n")
             convert.append("result = (key, rest)\n")
+        elif vm:  # v1.9 E5: the table and a fold; the lookup is placed in op order below (after strip / lower)
+            g = vm[0].grammar
+            helpers = (f"_{N}_VALUES: dict[str, int] = {dict(g.entries)!r}\n\n\n"
+                       f"def _{n}_fold(text: str) -> str:\n"
+                       '    return "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in text)\n')
+            convert.append("result = value\n")
         else:
             convert.append("result = value\n")
 
@@ -630,6 +637,17 @@ def new_type_unit(f: Feature, api: Any) -> Unit:
         for c in api.ctor:
             ctor_attr[tuple(c.binds.split("."))] = c.name  # type: ignore[index]
         for o in ops:
+            if o.op == "parse" and o.grammar.kind == "value_map":
+                g = o.grammar
+                bad = fail(o, {"raw.repr": "repr(result)", "raw.str": "str(result)"})
+                key = "result" if g.case_sensitive else f"_{n}_fold(result)"
+                miss = f"result = {g.entries[0][1]!r}" if g.on_miss == "first" else bad
+                convert.append(f"if isinstance(result, int) and not isinstance(result, bool):\n"
+                               f"    if result not in _{N}_VALUES.values():\n{indent(bad, 8)}\n"
+                               f"elif not isinstance(result, str):\n{indent(bad, 4)}\n"
+                               f"elif {key} in _{N}_VALUES:\n    result = _{N}_VALUES[{key}]\n"
+                               f"else:\n{indent(miss, 4)}\n")
+                continue
             if o.op == "validate":
                 pr = o.predicate
                 if pr.kind == "range":
@@ -654,11 +672,24 @@ def new_type_unit(f: Feature, api: Any) -> Unit:
                 elif pr.kind == "regex":
                     exprs = {**fields_raw, "value.str": "str(result)"}
                     convert.append(f"if re.fullmatch({pr.pattern!r}, str(result)) is None:\n{indent(fail(o, exprs), 4)}\n")
+                elif pr.kind == "suffix":  # v1.9 E6: str.endswith with the (ASCII-folded) suffixes
+                    exprs = {**fields_raw, "value.str": "str(result)", "choices": repr(", ".join(pr.values)),
+                             "choices.repr": repr(", ".join(repr(x) for x in pr.values))}
+                    text = "result" if pr.case_sensitive else \
+                        '"".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in result)'
+                    vals = tuple(pr.values) if pr.case_sensitive else tuple(x.lower() for x in pr.values)
+                    test = (f"any(suffix in text for suffix in {vals!r})" if pr.anywhere
+                            else f"text.endswith({vals!r})")
+                    if pr.dotless_ok:
+                        test = f'"." not in result or {test}'
+                    convert.append(f"text = {text}\n\nif not ({test}):\n{indent(fail(o, exprs), 4)}\n")
                 else:
                     raise Unbindable(f"validate {pr.kind} inside a type")
             elif o.op == "transform":
                 fn = o.fn
-                if fn.kind == "lower":
+                if fn.kind in ("lower", "strip") and vm:  # v1.9 E5: a number passed through is not text
+                    convert.append(f"if isinstance(result, str):\n    result = result.{fn.kind}()\n")
+                elif fn.kind == "lower":
                     convert.append("result = result.lower()\n")
                 elif fn.kind == "strip":
                     convert.append("result = result.strip()\n")
@@ -811,6 +842,24 @@ def units_for(f: Feature, pristine: dict[str, str], checkout: Any = None) -> tup
             covered.add(o.id)
         except cb.Unbindable as exc:
             unresolved.append({"binding": f"extension:{o.ext}", "why": str(exc)})
+    cfg = f.ops_of("config_lookup")  # v1.9 E1
+    if cfg:
+        from repoforge.adapters.click_bindings import v19
+
+        try:
+            units.extend(v19.config_lookup_units(f, pristine, cfg, Unit))
+            covered.update(o.id for o in cfg)
+        except v19.Unbindable as exc:
+            unresolved.append({"binding": "config_lookup", "why": str(exc)})
+    dr = f.ops_of("default_rule")  # v1.9 E3
+    if dr:
+        from repoforge.adapters.click_bindings import v19
+
+        try:
+            units.extend(v19.default_rule_units(f, pristine, dr, Unit))
+            covered.update(o.id for o in dr)
+        except v19.Unbindable as exc:
+            unresolved.append({"binding": "default_rule", "why": str(exc)})
     merges = f.ops_of("merge")
     if merges:
         attempt(lambda: cb.merge_units(f, pristine, merges, Unit)[0])

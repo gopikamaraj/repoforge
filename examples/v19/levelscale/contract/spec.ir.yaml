@@ -1,0 +1,59 @@
+# Set B candidate v19-e3-model-04. Source: world-gap scn:support-foreign-enum-values:d2bf4eed. Run: v19-e3-model.
+# Chosen by: model (model: gemma4:31b): the gap, the attach point and the rules, from code-made lists.
+# Names, this specification, tests, wrong solutions and code: produced by code. Do not edit.
+schema_version: repoforge-ir/1
+id: levelscale
+kind: feature
+title: 'LevelScale: new parameter type'
+summary: 'New API LevelScale (a NEW parameter type, used by an option): map a fixed set of names (such as low, medium,
+  high) to numbers.'
+provenance: world-gap
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}
+api:
+- {kind: new_type, owner: click, name: LevelScale, signature: click.LevelScale(), metavar: LEVELSCALE, value_type: int,
+  doc: 'A parameter type that does the following: map a fixed set of names (such as low, medium, high) to numbers.'}
+command:
+  name: cli
+  params:
+  - name: text
+    kind: option
+    type: LevelScale
+    envvar: APP_TEXT
+    decls: [--text]
+  - name: name
+    decls: [--name]
+ops:
+- {id: text_cli, op: read_source, param: text, source: cli}
+- {id: name_cli, op: read_source, param: name, source: cli}
+- {id: text_env, op: read_source, param: text, source: env}
+- {id: text_con, op: read_source, param: text, source: config}
+- {id: text_def, op: read_source, param: text, source: default}
+- {id: name_con, op: read_source, param: name, source: config}
+- {id: name_def, op: read_source, param: name, source: default}
+- id: text_src
+  op: resolve_precedence
+  param: text
+  order: [cli, env, config, default]
+  after: [text_cli, text_env, text_con, text_def]
+- id: name_src
+  op: resolve_precedence
+  param: name
+  order: [cli, config, default]
+  after: [name_cli, name_con, name_def]
+- id: text_value_map
+  op: parse
+  param: text
+  after: [text_src]
+  on_error: text_value_map_msg
+  grammar:
+    kind: value_map
+    entries:
+    - [low, 1]
+    - [medium, 5]
+    - [high, 10]
+- id: text_value_map_msg
+  op: format_error
+  error_class: bad_parameter
+  template: '{value} is not a known name.'
+  fields: {value: raw.repr}
+unexpressed: []

@@ -338,11 +338,14 @@ async function viewFactoryJudging(main) {
   const j = await api("p/judging", {});
   main.append(pageHead("Judging criteria", "The five published criteria and their weights, each with our evidence (linked to its source) and its limits."),
     h("p", { class: "muted small" }, "Criteria and weights from ", srcChip(j.source)),
-    j.criteria.map((c) => h("div", { class: "card", id: "crit-" + c.id }, h("div", { class: "tags" }, h("span", { class: "pill accent" }, `${c.weight}%`), h("h3", { class: "mono" }, c.name)),
+    ...j.criteria.map((c) => h("div", { class: "card", id: "crit-" + c.id }, h("div", { class: "tags" }, h("span", { class: "pill accent" }, `${c.weight}%`), h("h3", { class: "mono" }, c.name)),
       h("p", { class: "muted" }, c.quote), sectionBlock("factory", "judging-" + c.id, { noTitle: true }))));
 }
 
 // ---------- submission ----------
+// Owner-set links open in a new tab; only http(s) URLs become links.
+const isUrl = (v) => typeof v === "string" && /^https?:\/\/\S+$/.test(v.trim());
+const extLink = (href, label, cls) => h("a", { href: href.trim(), target: "_blank", rel: "noopener noreferrer", class: cls || null }, label);
 async function viewFactorySubmission(main, q) {
   await loadBase();
   const s = await api("p/submission", window.RF_DATA ? { secrets: "1" } : (q.secrets ? { secrets: "1" } : {}));
@@ -355,6 +358,7 @@ async function viewFactorySubmission(main, q) {
     return h("div", { class: "field" }, h("div", { class: "head" }, h("label", { for: "fld-" + f.id }, h("b", {}, f.label), f.text !== undefined && f.text !== null && f.id !== "challenge" ? h("span", { class: "draft" }, "draft") : ""),
       h("span", {}, cnt, " ", copyBtn(() => ta.value))), ta,
       f.source ? h("div", { class: "muted small" }, "Drafted from: ", String(f.source).split(/;\s*/).map((x) => srcChip(x.trim().split(" ")[0], x.trim()))) : "",
+      f.link && isUrl(f.resolved) ? h("div", { class: "small field-link" }, extLink(f.resolved, f.resolved)) : "",
       f.link ? h("div", { class: "muted small" }, "Set in content/submission.yaml → links." + f.link) : "");
   });
   const sec = s.secrets;
@@ -363,7 +367,9 @@ async function viewFactorySubmission(main, q) {
     h("h2", { class: "sec" }, "Mandatory deliverables"),
     h("div", { class: "card", id: "deliverables" }, s.deliverables.map((d) => h("div", { class: "check" }, h("span", { class: "glyph " + (d.ok ? "pass" : "fail") }, d.ok ? "✓" : "✗"),
       h("div", {}, h("b", {}, d.label), d.note ? h("div", { class: "muted small" }, d.note) : "",
-        h("div", { class: "small" }, (d.detail || []).map((x) => h("span", { class: "pill " + (x.ok ? "pass" : "fail") }, (x.ok ? "✓ " : "✗ ") + (x.path || x.link))))))) ),
+        h("div", { class: "small" }, (d.detail || []).map((x) => x.link && x.ok && isUrl((s.links || {})[x.link])
+          ? extLink(s.links[x.link], "✓ " + x.link + " ↗", "pill pass")
+          : h("span", { class: "pill " + (x.ok ? "pass" : "fail") }, (x.ok ? "✓ " : "✗ ") + (x.path || x.link))))))) ),
     h("h2", { class: "sec" }, "No secrets"),
     sec ? h("div", { class: "card " + (sec.ok ? "" : "flat") }, h("div", { class: "check" }, h("span", { class: "glyph " + (sec.ok ? "pass" : "fail") }, sec.ok ? "✓" : "✗"),
       h("div", {}, h("b", {}, sec.ok ? "No secret-like values found in tracked files" : "Check these findings"),
@@ -425,12 +431,17 @@ async function viewFactoryRun(main, q) {
   const statik = !!window.RF_DATA;
   const opts = await api("p/run-options", statik ? { static: "1" } : {});
   const intro = section("factory", "run-intro");
-  const picked = q.id || (opts.specs.find((s) => s.feature === "max-uses") || opts.specs[0] || {}).id;
-  const sel = h("select", { "aria-label": "Spec" }, opts.specs.map((s) => h("option", { value: s.id, selected: s.id === picked }, `${s.feature} (${s.set}${s.runnable ? "" : ", recorded only"})`)));
+  const picked = q.id || (opts.specs[0] || {}).id;
+  // grouped by who made the task's idea and spec: the factory's own work first, Claude Code sessions last
+  const sel = h("select", { "aria-label": "Task" }, (opts.groups || []).map((g) => {
+    const items = opts.specs.filter((s) => s.group === g.id);
+    return items.length ? h("optgroup", { label: `${g.label} (${items.length})` }, items.map((s) => h("option", { value: s.id, selected: s.id === picked },
+      `${s.feature} (${s.set}${s.counted ? "" : ", not counted"}${s.runnable ? "" : ", recorded"})`))) : null;
+  }));
   const spec = () => opts.specs.find((s) => s.id === sel.value) || {};
   const d = opts.docker || {};
   const canLive = !statik && d.available && !d.busy && spec().runnable;
-  const why = statik ? "static snapshot: recorded runs only" : !d.available ? "Docker is not available: showing a recorded run" : d.busy ? `Docker is busy (${d.running} running containers): showing a recorded run` : !spec().runnable ? "this spec lives on another branch: recorded run only" : "Docker is free";
+  const why = statik ? "static snapshot: recorded runs only" : spec().flow !== "spec_compiled" ? "recorded only: the live run covers the spec-compiled flow" : !d.available ? "Docker is not available: showing a recorded run" : d.busy ? `Docker is busy (${d.running} running containers): showing a recorded run` : !spec().runnable ? "this spec lives on another branch: recorded run only" : "Docker is free";
   const start = h("button", { class: "btn", type: "button", disabled: !canLive }, "Start live run");
   const recBtn = h("button", { class: "btn ghost", type: "button" }, "Show recorded run");
   const out = h("div", { id: "run-output" });
@@ -444,12 +455,15 @@ async function viewFactoryRun(main, q) {
       location.hash = link("factory/run", { id: sel.value, sid: r.sid });
     } catch (e) { flash(e.message, true); start.disabled = false; }
   });
-  const cmd = [`python scripts/research/pipeline.py ${spec().spec}`, `repoforge task build contracts/research-ir/${spec().feature} --out tasks/research-ir --clone workspace/click`,
-    `repoforge task validate tasks/research-ir/${spec().id} --evidence-dir docs/evidence/runs`].join("\n");
+  const cmd = (spec().cli || []).join("\n");
+  const mb = spec().made_by || {};
   main.append(pageHead("Run it", intro ? intro.body : ""),
     h("div", { class: "card", id: "run-panel" },
-      h("div", { class: "filterbar" }, h("label", {}, "Spec", sel), start, recBtn,
+      h("div", { class: "filterbar" }, h("label", {}, "Task", sel), start, recBtn,
         h("span", { class: "pill " + (canLive ? "badge-live" : "badge-rec") }, canLive ? "live available" : "recorded"), h("span", { class: "muted small" }, why)),
+      h("div", { class: "tags", id: "run-made-by" }, h("span", { class: "pill" }, RUN_FLOW_LABEL[spec().flow] || spec().flow),
+        h("span", { class: "small" }, `Plan: ${mb.plan || "?"} · Idea: ${mb.idea || "?"} · Spec: ${mb.spec || "?"}`),
+        h("span", { class: "pill " + (spec().counted ? "pass" : "") }, spec().counted ? "counted" : "shown, not counted")),
       h("div", { class: "muted small" }, "The equivalent CLI (the submission is the CLI; this page shows what it does):"), cmdBox(cmd),
       opts.sessions.length ? h("details", { class: "small" }, h("summary", {}, `Captured sessions of this flow (${opts.sessions.length})`),
         h("ul", {}, opts.sessions.slice(0, 15).map((s) => h("li", {}, h("a", { href: link("factory/run", { id: sel.value, sid: s.sid }) }, s.sid), ` · ${s.status} · ${s.spec || ""}`)))) : ""),
@@ -458,14 +472,35 @@ async function viewFactoryRun(main, q) {
   return runRecorded(out, sel.value, opts);
 }
 
+const RUN_FLOW_LABEL = {
+  spec_compiled: "Spec-compiled flow: code makes everything after the spec",
+  drafting: "Drafting flow: one model call per role, code checks between them",
+  localflow: "Local drafting flow: small model steps, each checked by code",
+  setb: "Factory run: a chooser picks from code-made lists, code writes the rest",
+};
+const RUN_RECORD_LABEL = { spec_compiled: "pipeline.json", drafting: "attempt record", localflow: "attempt record", setb: "provenance record" };
+
+function harborSummary(hb) {
+  if (!hb) return h("p", { class: "nm" }, "No Harbor record for this task.");
+  const row = (k, v, t) => h("tr", {}, h("td", {}, k), h("td", { class: "mono" }, v === undefined || v === null ? "–" : String(v)), h("td", { class: "muted small" }, t || ""));
+  return h("div", { class: "tablewrap" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, h("th", {}, "Harbor run"), h("th", {}, "reward"), h("th", {}, "detail"))),
+    h("tbody", {}, row("verdict", hb.verdict), row("oracle", hb.oracle, hb.oracle_text), row("nop", hb.nop, hb.nop_text),
+      ...(hb.wrong || []).map((w, i) => row("wrong " + ((hb.wrong_ids || [])[i] || i + 1), w)), row("oracle repeat", hb.repeat, hb.repeat_text))));
+}
+
 async function runRecorded(out, id, opts) {
   const r = await api("p/recorded", { id });
+  const flow = r.flow || "spec_compiled";
+  const steps = (opts.flows && opts.flows[flow]) || opts.steps;
   const states = Object.fromEntries(r.steps.map((s) => [s.id, s]));
+  const last = steps.length ? steps[steps.length - 1].id : null;
   out.replaceChildren(
-    h("div", { class: "tags" }, h("span", { class: "pill badge-rec" }, "recorded"), h("span", { class: "muted small" }, `Rebuilt from the committed evidence of ${r.id}. `, srcChip(r.pipeline, "pipeline.json"), " ", srcChip(r.harbor_source, "Harbor report"))),
+    h("div", { class: "tags" }, h("span", { class: "pill badge-rec" }, "recorded"), h("span", { class: "muted small" }, `Rebuilt from the committed evidence of ${r.id}. `, srcChip(r.pipeline, RUN_RECORD_LABEL[flow] || "record"), " ", srcChip(r.harbor_source, "Harbor report"))),
     h("div", { class: "run-stack" },
-      h("div", {}, h("h3", { class: "sub" }, "Steps"), stepList(opts.steps, states, { open: new Set(["task-validate"]) })),
-      h("div", {}, h("h3", { class: "sub" }, "Kill matrix (recorded)"), killMatrix(r.kill_matrix, { id: "run-matrix" }))));
+      h("div", {}, h("h3", { class: "sub" }, "Steps"), stepList(steps, states, { open: new Set([flow === "localflow" ? "idea" : last]) })),
+      r.kill_matrix ? h("div", {}, h("h3", { class: "sub" }, "Kill matrix (recorded)"), killMatrix(r.kill_matrix, { id: "run-matrix" }))
+        : h("div", {}, h("h3", { class: "sub" }, "Harbor validation (recorded)"), harborSummary(r.harbor),
+          h("p", { class: "muted small" }, "Set B ships each task's Harbor rewards, not its per-test results, so there is no kill matrix here."))));
 }
 
 async function runLive(out, sid, opts) {

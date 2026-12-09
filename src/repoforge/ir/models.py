@@ -47,7 +47,9 @@ PHASE0_OP_KINDS: tuple[str, ...] = (
 PHASE1_OP_KINDS: tuple[str, ...] = ("activate", "merge", "declare_check", "help_fragment")
 # Phase 2 additions, each logged in docs/research/phase2/catalogue-changes.md
 PHASE2_OP_KINDS: tuple[str, ...] = ("help_option", "prompt", "extension")
-OP_KINDS: tuple[str, ...] = PHASE0_OP_KINDS + PHASE1_OP_KINDS + PHASE2_OP_KINDS
+# v1.9 additions, each designed in docs/v19/DESIGN.md from a world-engine gap
+V19_OP_KINDS: tuple[str, ...] = ("config_lookup",)
+OP_KINDS: tuple[str, ...] = PHASE0_OP_KINDS + PHASE1_OP_KINDS + PHASE2_OP_KINDS + V19_OP_KINDS
 
 _ID = r"^[a-z][a-z0-9_]{0,40}$"
 _SLUG = r"^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$"
@@ -192,7 +194,19 @@ class KeyValue(_Strict):
     strip: bool = True
 
 
-Grammar = Annotated[Union[NumberWithUnits, ListWithSeparator, KeyValue], Field(discriminator="kind")]
+class ValueMap(_Strict):
+    """v1.9 E5 (``structured parsing``; DESIGN.md §7): a text is one of a fixed table's names and stands for that
+    name's number. Names are matched ASCII-case-folded unless ``case_sensitive``; a number that is one of the
+    table's values passes through (a default or a config value already converted). ``on_miss: first`` exists for a
+    wrong solution only (a miss becomes the first value instead of an error)."""
+
+    kind: Literal["value_map"]
+    entries: tuple[tuple[Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,20}$")], int], ...] = Field(min_length=2)
+    case_sensitive: bool = False
+    on_miss: Literal["error", "first"] = "error"
+
+
+Grammar = Annotated[Union[NumberWithUnits, ListWithSeparator, KeyValue, ValueMap], Field(discriminator="kind")]
 
 
 class Parse(_Op):
@@ -236,7 +250,18 @@ class Required(_Strict):
     kind: Literal["required"]
 
 
-Predicate = Annotated[Union[Range, OneOf, Regex, Length, Required], Field(discriminator="kind")]
+class Suffix(_Strict):
+    """v1.9 E6 (docs/v19/DESIGN.md §8): the text must end with one of the suffixes (a file-name extension check).
+    ``anywhere`` and ``dotless_ok`` are wrong-solution readings only (a feature never sets them)."""
+
+    kind: Literal["suffix"]
+    values: tuple[Annotated[str, Field(pattern=r"^\.[a-z0-9]{1,8}$")], ...] = Field(min_length=1)
+    case_sensitive: bool = False
+    anywhere: bool = Field(default=False, description="wrong solution: the suffix may occur anywhere in the text")
+    dotless_ok: bool = Field(default=False, description="wrong solution: a value without any '.' is accepted")
+
+
+Predicate = Annotated[Union[Range, OneOf, Regex, Length, Required, Suffix], Field(discriminator="kind")]
 
 
 class Validate(_Op):
@@ -540,10 +565,67 @@ class ExtensionOp(_Op):
         return self
 
 
+_KEY = r"^[A-Za-z_][A-Za-z0-9_]{0,40}$"
+
+
+class ConfigLookup(_Op):
+    """v1.9 E1 (``source:file-or-config``; DESIGN.md §3): where in the configuration (the context's default map) a
+    parameter's ``config`` source is read.
+
+    The config source has data from the first present of: the key ``path`` (every prefix a mapping holding the next
+    key), the ``section`` entry ``config[section][key]`` (the parent section the parameter inherits from), in
+    ``order``; then the parameter's own key (the library's lookup, unchanged). A lookup that meets a value which is
+    not a mapping is absent, never an error. The keywords that carry ``path`` and ``section`` on the parameter are
+    named by ``path_keyword`` and ``section_keyword`` (their values are in the fixture's ``api_args``: a dotted
+    path and a section name).
+
+    Two fields exist for the wrong solutions only (a stated feature keeps their defaults): ``own_entry: first``
+    reads the parameter's own key before the lookups, and ``split_path: false`` reads the dotted path as one flat
+    key."""
+
+    op: Literal["config_lookup"]
+    param: str
+    path: tuple[Annotated[str, Field(pattern=_KEY)], ...] = ()
+    section: str | None = Field(default=None, pattern=_KEY)
+    order: Literal["path-first", "section-first"] = "path-first"
+    own_entry: Literal["last", "first"] = "last"
+    split_path: bool = True
+    path_keyword: str | None = Field(default=None, pattern=_PY)
+    section_keyword: str | None = Field(default=None, pattern=_PY)
+
+    @model_validator(mode="after")
+    def _has_a_lookup(self) -> "ConfigLookup":
+        if not self.path and self.section is None:
+            raise ValueError("a config_lookup needs a path or a section")
+        if bool(self.path) != (self.path_keyword is not None):
+            raise ValueError("path and path_keyword go together")
+        if (self.section is None) != (self.section_keyword is None):
+            raise ValueError("section and section_keyword go together")
+        return self
+
+
+class DefaultRule(_Op):
+    """v1.9 E3 (conditional defaults; DESIGN.md §5), mode ``extend``: a repeatable option's declared default is the
+    starting value, so values given from any other source are added to it instead of replacing it. With nothing
+    given the result is the default, as before. The source reported is that of the given values. The Option keyword
+    that turns it on is named by ``keyword`` (its value, ``True``, is in the fixture's ``api_args``).
+
+    Two fields exist for the wrong solutions only (a stated feature keeps their defaults): ``position: last`` puts
+    the default's items after the given ones, and ``from_default`` extends even a value that came from the default
+    (the default twice)."""
+
+    op: Literal["default_rule"]
+    param: str
+    mode: Literal["extend"] = "extend"
+    keyword: str = Field(pattern=_PY)
+    position: Literal["first", "last"] = "first"
+    from_default: bool = False
+
+
 Operation = Annotated[
     Union[ReadSource, ResolvePrecedence, Parse, Validate, Conflict, RequireTogether, Accumulate, Transform,
           FormatError, RecordState, Activate, Merge, DeclareCheck, HelpFragment, HelpOptionOp, PromptOp,
-          ExtensionOp],
+          ExtensionOp, ConfigLookup, DefaultRule],
     Field(discriminator="op"),
 ]
 
@@ -552,7 +634,7 @@ OUTPUT_KIND: dict[str, str] = {
     "transform": "VALUE", "validate": "VALUE", "conflict": "CHECK", "require_together": "CHECK",
     "record_state": "STATE", "format_error": "ERROR", "activate": "RAW",
     "merge": "SOURCED", "declare_check": "DECL", "help_fragment": "HELP", "help_option": "HELP",
-    "prompt": "RAW", "extension": "EXT",
+    "prompt": "RAW", "extension": "EXT", "config_lookup": "RAW", "default_rule": "RAW",
 }
 # Which producer kinds each op may consume through ``after``.
 INPUT_KINDS: dict[str, frozenset[str]] = {
@@ -573,6 +655,8 @@ INPUT_KINDS: dict[str, frozenset[str]] = {
     "help_option": frozenset(),
     "prompt": frozenset(),
     "extension": frozenset(),
+    "config_lookup": frozenset(),
+    "default_rule": frozenset(),
 }
 CAN_FAIL: frozenset[str] = frozenset({"parse", "validate", "accumulate", "conflict", "require_together", "merge"})
 

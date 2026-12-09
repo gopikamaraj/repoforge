@@ -26,7 +26,8 @@ from urllib.parse import parse_qsl, urlsplit
 
 from repoforge.trace import index as tindex
 from repoforge.trace.store import trace_root
-from repoforge.ui import api, debug_api, interp_api, package_api, product_api, runner
+from repoforge.ui import (api, create, debug_api, interp_api, package_api, product_api, runner, settings_api,
+                          world_api)
 
 
 def _sessions_dir() -> Path:
@@ -40,6 +41,30 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' 
        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 MAX_BODY = 8 * 1024 * 1024
 TOKEN_SLOT = "<!--RF-TOKEN-->"
+SID_COOKIE = "rf_sid"
+#: v2.0 public mode (``REPOFORGE_PUBLIC=1``): only these POST routes are accepted; everything else stays blocked
+PUBLIC_POST = frozenset({*world_api.POST_ROUTES, *settings_api.POST_ROUTES, *create.POST_ROUTES})
+
+
+def public_mode() -> bool:
+    import os
+
+    return os.environ.get("REPOFORGE_PUBLIC") == "1"
+
+
+def session_of(cookie: str | None) -> tuple[str, bool]:
+    """(session id, new?) from the Cookie header: an anonymous random id, never personal data."""
+    import re
+    from http.cookies import CookieError, SimpleCookie
+
+    try:
+        c = SimpleCookie(cookie or "")
+        v = c[SID_COOKIE].value if SID_COOKIE in c else ""
+    except CookieError:
+        v = ""
+    if re.fullmatch(r"s-[A-Za-z0-9_-]{20,40}", v):
+        return v, False
+    return "s-" + secrets.token_urlsafe(18), True
 
 
 class App:
@@ -79,12 +104,16 @@ class App:
 
     # -- routing --------------------------------------------------------------------------------
 
-    def handle(self, path: str, query: dict[str, str]) -> tuple[int, str, bytes]:
+    def handle(self, path: str, query: dict[str, str], session: str = "") -> tuple[int, str, bytes]:
         if path.startswith("/api/"):
             name = path[5:].strip("/")
+            query = {k: v for k, v in query.items() if k != "_session"}
+            if name.startswith(world_api.SESSION_PREFIXES):
+                query["_session"] = session
             dfn = (debug_api.GET_ROUTES.get(name) or product_api.GET_ROUTES.get(name)
                    or package_api.GET_ROUTES.get(name) or runner.GET_ROUTES.get(name)
-                   or interp_api.GET_ROUTES.get(name))
+                   or create.GET_ROUTES.get(name) or interp_api.GET_ROUTES.get(name)
+                   or world_api.GET_ROUTES.get(name) or settings_api.GET_ROUTES.get(name))
             fn = api.ROUTES.get(name)
             if dfn is None and fn is None:
                 return 404, "application/json", b'{"error": "no such endpoint"}'
@@ -107,15 +136,21 @@ class App:
             body = body.replace(TOKEN_SLOT.encode(), f'<meta name="rf-token" content="{self.token}">'.encode())
         return 200, ctype + ("; charset=utf-8" if ctype.startswith("text/") else ""), body
 
-    def handle_post(self, path: str, body: bytes) -> tuple[int, bytes]:
+    def handle_post(self, path: str, body: bytes, session: str = "") -> tuple[int, bytes]:
         name = path[5:].strip("/") if path.startswith("/api/") else ""
-        fn = debug_api.POST_ROUTES.get(name) or runner.POST_ROUTES.get(name)
+        if public_mode() and name not in PUBLIC_POST:
+            return 403, b'{"error": "not available on the public server"}'
+        fn = (debug_api.POST_ROUTES.get(name) or runner.POST_ROUTES.get(name) or create.POST_ROUTES.get(name)
+              or world_api.POST_ROUTES.get(name) or settings_api.POST_ROUTES.get(name))
         if fn is None:
             return 404, b'{"error": "no such endpoint"}'
         try:
             data = json.loads(body.decode("utf-8") or "{}")
             if not isinstance(data, dict):
                 raise ValueError("the body must be a JSON object")
+            data.pop("_session", None)  # never from the client
+            if name.startswith(world_api.SESSION_PREFIXES):
+                data["_session"] = session
             out = fn(data, self.ctx)
         except (ValueError, KeyError, FileNotFoundError, json.JSONDecodeError) as exc:
             return 400, json.dumps({"error": str(exc)}).encode()
@@ -146,8 +181,21 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         server_version = "repoforge-ui"
 
+        _sid: tuple[str, bool] = ("", False)
+
+        def _session(self) -> str:
+            self._sid = session_of(self.headers.get("Cookie"))
+            return self._sid[0]
+
+        def _cookie(self) -> None:
+            sid, new = self._sid
+            if new:
+                secure = "; Secure" if (self.headers.get("X-Forwarded-Proto") == "https") else ""
+                self.send_header("Set-Cookie", f"{SID_COOKIE}={sid}; Path=/; HttpOnly; SameSite=Strict{secure}")
+
         def _headers(self, code: int, ctype: str, length: int) -> None:
             self.send_response(code)
+            self._cookie()
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(length))
             self.send_header("Content-Security-Policy", CSP)
@@ -167,6 +215,10 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             u = urlsplit(self.path)
             if u.path == "/api/runner/stream" and not head_only:
                 return self._sse(dict(parse_qsl(u.query)))
+            if u.path == "/api/create/stream" and not head_only:  # v1.9 Stage 8: a creation job's live steps
+                return self._sse(dict(parse_qsl(u.query)), create_job=True)
+            if u.path == "/api/world/stream" and not head_only:  # v2.0: a world job's live steps
+                return self._sse(dict(parse_qsl(u.query)), world_job=True)
             if u.path == "/api/runner/file":
                 try:
                     rel, raw = runner.read_file(dict(parse_qsl(u.query)))
@@ -177,15 +229,17 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 if not head_only:
                     self.wfile.write(body)
                 return None
-            code, ctype, body = app.handle(u.path, dict(parse_qsl(u.query)))
+            code, ctype, body = app.handle(u.path, dict(parse_qsl(u.query)), self._session())
             self._headers(code, ctype, len(body))
             if not head_only:
                 self.wfile.write(body)
 
-        def _sse(self, q: dict[str, str]) -> None:
-            """Server-sent events of a live run (read-only). The connection ends with the run."""
+        def _sse(self, q: dict[str, str], create_job: bool = False, world_job: bool = False) -> None:
+            """Server-sent events of a live run or creation job (read-only). The connection ends with it."""
             try:
-                frames = runner.stream(q.get("run", ""), int(q.get("from") or 0))
+                frames = (create.stream(q.get("job", ""), int(q.get("from") or 0)) if create_job
+                          else world_api.stream(q.get("job", ""), int(q.get("from") or 0)) if world_job
+                          else runner.stream(q.get("run", ""), int(q.get("from") or 0)))
                 first = next(frames, b"")
             except (FileNotFoundError, ValueError):
                 return self._deny(404, "no such run")
@@ -241,7 +295,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 return self._deny(400, bad)
             if bad:
                 return self._deny(413, bad)
-            code, body = app.handle_post(urlsplit(self.path).path, data or b"")
+            code, body = app.handle_post(urlsplit(self.path).path, data or b"", self._session())
             self._headers(code, "application/json", len(body))
             self.wfile.write(body)
 

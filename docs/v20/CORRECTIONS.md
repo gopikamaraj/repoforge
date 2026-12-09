@@ -1,0 +1,30 @@
+# World corrections
+
+A correction never rewrites history. It is a new world version, made by `repoforge world correct` from a spec kept in
+`runs/world/<id>/correction.json`, with no model and no network. It replays byte for byte (`--mode replay`).
+
+## C1: provenance and wrong discovery finds (world version 15, parent 14)
+Spec: `docs/v20/evidence/correction-C1.json`. Decided by the owner on 9 Dec 2026.
+
+- **Provenance.** These items were recorded as "person", but the owner entered none of them. They are now labelled
+  "Claude Code session (at the owner's request)":
+  - the peers CLI11 and cxxopts (s33-peers) and jackson-databind, jsoncons and yyjson (s36-a..d), which the session
+    chose because the v2.0 prompt named none;
+  - the 2 "human-entered" capabilities of s36-d, which the session wrote from the libraries' docs;
+  - the decisions of the review runs `s32-new-yaml-b-r1`, `s32-new-yaml-b-r2` and `retry-on-v11-b-r1`. That covers
+    18 approved capabilities, which now say the model's separate check did not support them, and 96 absence rows in
+    the click, jsoncpp and zod fits.
+- **Removed:**
+
+  | library | reason |
+  |---|---|
+  | `sharkdp/bat` | not a library (discovery limit) |
+  | `sharkdp/fd` | not a library (discovery limit) |
+  | `nextlevelbuilder/ui-ux-pro-max-skill` | not a library (discovery limit) |
+  | `redisson/redisson` | wrong domain (discovery limit): a Redis client in JSON |
+  | `KenKundert/nestedtext` | wrong domain (discovery limit): its own format in YAML |
+
+  Also removed: the 7 capabilities only nestedtext had, and 7 evidence entries. Each removed entry is kept in
+  `provenance.removed` with its reason. `google/flatbuffers` was kept at the owner's choice.
+- **Unchanged:** the gaps (click 26, jsoncpp 27, zod 25) and every original run record. The runs replay identically
+  (s33-peers, s36-a..d, the three review runs, correction-C1).

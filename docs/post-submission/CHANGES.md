@@ -1,0 +1,134 @@
+# What changed after the submission
+
+**The submitted release is tag submission-v1.8.5-public (6 Dec 2026) and is unchanged. Everything listed here came after it.**
+
+The branch `preview` holds this work. Nothing here was counted in the submission, and none of it changes the 18
+counted tasks or their packages. Dates are commit dates (IST, +0530) from `git log v1.8.5-submission..<head>`.
+World version times are UTC, as recorded in each version's manifest.
+
+Development branches (private repository): `release/v185` (9 commits after the tag), `preview/v1.9` (44 commits,
+tag `v1.9-preview`), `preview/v2.0` (all of the above plus v2.0). `preview/v1.9` starts with the 9 `release/v185`
+commits, cherry-picked, so `preview/v2.0` holds everything.
+
+## 1. Release records (6 Dec 2026, 21:45)
+- The v1.8.5 report and the ZIP-verification and identity-scan records of the submission snapshot. These are
+  documentation of the release only (`docs/release/v185/`).
+
+## 2. Web UI fixes (8 Dec 2026, 15:57 to 19:09)
+Seven fixes to the existing pages:
+- the team name and team leader on the Code Factory and Submission pages;
+- the source drawer shows Markdown files rendered;
+- the Judging criteria page shows its five cards (it showed "[object HTMLDivElement]");
+- the recorded run on Run it no longer shows the Lean step as "pending";
+- the Submission page links to the public repository, the release, the demo video and the deck;
+- Run it groups tasks by who made them and shows recorded drafting and factory runs.
+
+Main files: `src/repoforge/ui/product_api.py`, `ui/static/factory.js`, `ui/static/product.js`,
+`ui/content/submission.yaml`, and the static export in `docs/site/`. These fixes were deployed to the demo VM's main
+site on 8 Dec (V19-D1). The publish step moves them to the preview site.
+
+## 3. v1.9: factory (8 Dec 2026, 19:43, to 9 Dec 2026, 04:01)
+- **Four new spec operations.** Each comes with interpreter semantics, case and wrong-solution kinds, an instruction
+  line, a hand-written click binding, menu rules, and a Lean operation with laws:
+  - `config_lookup`: a value from a configuration key or section (E1);
+  - `default_rule`, mode `extend`: the declared default is the starting value (E3);
+  - `parse(value_map)`: named values map to stored values (E5);
+  - `validate(suffix)`: allowed file extensions (E6).
+
+  Lean and Python agreed on every fixture (0 disagreements).
+- **19 new example tasks, all ACCEPTED by Harbor** with full validation, in `examples/v19/`. They are shown, not
+  counted. Runs: `v19-e1-code` 5/5, `v19-e5-code` 5/5, `v19-e3-code` 5/5, `v19-e1-model` 2/2, `v19-e3-model` 2/2;
+  the model runs used `gemma4:31b`.
+- **The "Create a task" page.** You choose a gap and a chooser (code or the local model); code writes and checks the
+  spec, then builds and validates it from block 2 of Run it. Tasks made there are never counted.
+- **Blocked or left out:**
+  - E2 (`pass_down`) is blocked: it needs a two-level tokenizer and a new IR shape (v1.9 B4).
+  - E4 (`message_override`) was deferred (B5).
+  - zod and jsoncpp are spec-only and were not built: the page shows them as "not supported yet" (B7).
+  - The two mix runs were planned but not built into tasks (B8).
+  - The v1.9 VM deploy was skipped (B6).
+- **Regression:** every task submitted earlier is byte-identical after the changes (`scripts/v19/regress.py
+  --lean --kernel --packages`, 34 tasks).
+
+Main files: `src/repoforge/ir/`, `src/repoforge/catalogue/`, `lean/RepoForgeIR/`, `src/repoforge/ui/create.py`,
+`adapters/page_repos.py`, `examples/v19/`, `docs/v19/`.
+
+## 4. v2.0: the world engine pipeline, connected to the UI (9 Dec 2026, 04:05 to 13:06)
+- **The update pipeline and its commands.**
+  - `repoforge world update` runs 10 steps: domain, discovery, fetch, extraction, merge, review, version, re-fit of
+    click, zod and jsoncpp, operation queue, and report. Every step is recorded, and every run replays with the
+    network and model off.
+  - Also: `world experiment`, `adopt`, `revert`, `compare`, `review`, `reset-demo`, `queue`, `prune-cache`,
+    `correct`, and `repoforge ops draft`.
+- **World versions.** Each update makes an immutable version. An `ACTIVE` pointer and an audit log record every
+  change, and `revert` and `adopt` move between versions without rewriting them.
+- **UI.**
+  - World engine pages: Overview, Browse, Update, Review, Versions, Compare, Spec language, and Gaps.
+  - A Settings page and one model-source selector shared by the pages.
+  - A visitor can add their own Anthropic or Gemini key for the session. These sources are labelled "tested with
+    mocked providers only". No live call with a real key was checked.
+  - The house frontier source is hidden.
+- **Operation drafting (experimental).** A model drafts a new spec operation, and code checks it in order. 0 of 3
+  gap groups passed. There were 9 runs with `gemma4:31b`, 5 attempts each: 3 first runs that had two faults, 3
+  counted runs, and 3 after the B8 fix. Adoption also needs the factory proof, which is not wired. The catalogue is
+  unchanged.
+
+Main files: `src/repoforge/world/` (update pipeline, versions, providers, `cli.py`), `src/repoforge/catalogue/draft.py`,
+`src/repoforge/ui/world_api.py`, `ui/settings_api.py`, `ui/static/world.js`, and `docs/v20/` (DECISIONS V20-D1 to D33).
+
+## 5. World data added by running the pipeline (9 Dec 2026; versions 2 to 15, 00:39 to 06:56 UTC)
+Version 1 is the world as committed before v2.0: 12 domains, 64 libraries, 551 capabilities. **The active version is
+15: 14 domains, 88 libraries, 638 capabilities**, which is +2 domains, +24 libraries and +87 capabilities. Each step
+of the active line:
+
+| version | run | what it added |
+|---|---|---|
+| 2 | `s31-cli-c` (CLI domain) | +8 libraries, +34 capabilities; capabilities with 2+ peers went from 4 to 8 |
+| 4 | `s32-json-c` (JSON, discovery only) | +4 libraries (simdjson, SwiftyJSON, flatbuffers, redisson), +0 capabilities |
+| 5 | `s33-peers` (CLI, manual peers) | +6 libraries (CLI11, cxxopts, kong, and 3 wrong discovery finds) |
+| 6 | `s36-d`, adopted from the JSON experiment matrix `s36-a..d` | +3 libraries (jackson-databind, jsoncons, yyjson), +16 capabilities |
+| 11 | `s32-new-yaml-b` and its review `-r2` | new domain "YAML parsing and serialisation": +4 libraries, +29 capabilities |
+| 14 | `retry-on-v11-b` and its review `-r1` | new domain "Retry and backoff policies": +4 libraries, +15 capabilities |
+| 15 | correction C1 | -5 libraries, -7 capabilities (see section 6) |
+
+- Versions 3, 7, 8, 9, 10, 12 and 13 are kept for the record. Each was reverted or replaced, and `PROGRESS.md` says
+  why. Version 10 is the owner's own UI run, which was not activated.
+- **Gaps at version 15:** click 26, jsoncpp 27, zod 25. They rose from 14, 20 and 16 at version 8 when the review
+  decided which disputed absences are real.
+- **Who decided.** A Claude Code session, at the owner's request, decided the review queues: 113 items for YAML and
+  the Retry review. It also chose the manual peers and wrote the two "human-entered" capabilities.
+- Model use: local models only (Ollama: 265 calls to `gemma4:31b`, 64 to `gemma4:26b`). No paid frontier call was made.
+
+## 6. Corrections made before publishing (9 Dec 2026, 12:42 to 13:06)
+- **Provenance (correction C1, world version 15).** Versions 5 to 14 record some items as decided or entered by a
+  "person". The owner entered none of them. They are now labelled "Claude Code session (at the owner's request)":
+  - 5 peer libraries;
+  - 2 capabilities;
+  - 18 review approvals, which now also say the model's own check did not support them;
+  - 96 absence decisions.
+
+  The UI shows the label, and for capabilities also who approved them in review. The old versions stay as they were.
+- **Wrong discovery finds removed (C1).** Each was removed with its reason; flatbuffers was kept.
+
+  | library | reason |
+  |---|---|
+  | bat, fd, ui-ux-pro-max-skill | not a library (discovery limit) |
+  | redisson, nestedtext | wrong domain (discovery limit) |
+
+  The limit is now in `LIMITATIONS.md`, and `docs/v20/CORRECTIONS.md` records the correction.
+- **Labels.**
+  - The house frontier source is hidden unless the owner configures it. The code is kept.
+  - Visitor keys are labelled "tested with mocked providers only".
+  - "Draft an operation" is labelled experimental.
+  - zod and jsoncpp in Create a task are labelled "not supported yet".
+- **Regression before publishing.** On this tree, every task submitted earlier is still byte-identical: 34 of 34
+  packages rebuilt identical, and 1,993 Lean certificates kernel-checked again with 0 failures
+  (`docs/v20/evidence/regress-full.json`).
+- **Withheld from this snapshot.** The raw run folders are withheld; the drafts from before V20-D29 held absolute
+  local paths. Their summaries are included (`docs/v20/evidence/drafts-summary.json`), and `DISCLOSURE.md` says so.
+
+## 7. Deployment
+- 8 Dec: the section 2 UI fixes were deployed to the demo VM's main site.
+- v1.9 and v2.0 were not deployed before this publish.
+- This publish deploys `preview` as a separate service beside the submitted release, at its own address. The main
+  site stays on `submission-v1.8.5-public`.

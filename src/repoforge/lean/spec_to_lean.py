@@ -218,6 +218,15 @@ def op_term(f: Feature, o: Any, pidx: dict[str, int], oidx: dict[str, int]) -> s
     P = lambda name: str(pidx[name])  # noqa: E731
     srcs = lambda xs: lst([SOURCE[x] for x in xs])  # noqa: E731
     on_err = lambda: str(oidx[o.on_error])  # noqa: E731
+    if k == "config_lookup":  # v1.9 E1: the key paths, in the order they are read
+        from repoforge.ir.interpreter import config_paths
+
+        p = f.param(o.param)
+        _config_keys_are_names(f)
+        paths = [lst([txt(x) for x in path]) for path in config_paths(o, p)]
+        return f".configLookup {P(o.param)} {lst(paths)} {bool_(o.own_entry == 'first')}"
+    if k == "default_rule":  # v1.9 E3: extend (default first?, extend a value from the default?)
+        return f".defaultRule {P(o.param)} {bool_(o.position == 'first')} {bool_(o.from_default)}"
     if k == "read_source":
         nu = None if o.none_is_unset is None else bool_(o.none_is_unset)
         return f".readSource {P(o.param)} {SOURCE[o.source]} {opt(nu)}"
@@ -228,6 +237,10 @@ def op_term(f: Feature, o: Any, pidx: dict[str, int], oidx: dict[str, int]) -> s
         if g.kind == "list_with_separator":
             return (f".parse {P(o.param)} (.listSep {txt(g.separator)} {bool_(g.strip_items)} {bool_(g.drop_empty)} "
                     f"{srcs(g.sources)}) {on_err()}")
+        if g.kind == "value_map":  # v1.9 E5
+            entries = lst([f"({txt(k)}, {v})" if v >= 0 else f"({txt(k)}, ({v}))" for k, v in g.entries])
+            return (f".parse {P(o.param)} (.valueMap {entries} {bool_(g.case_sensitive)} "
+                    f"{bool_(g.on_miss == 'first')}) {on_err()}")
         if g.kind == "key_value":
             if g.key_pattern not in KEY_PATTERNS:
                 raise Unmodelled(f"key pattern {g.key_pattern!r}")
@@ -251,6 +264,9 @@ def op_term(f: Feature, o: Any, pidx: dict[str, int], oidx: dict[str, int]) -> s
                   f"{bool_(pr.min_inclusive)} {bool_(pr.max_inclusive)})")
         elif pr.kind == "regex":
             pt = f"(.regex {regex_pat(pr.pattern)})"
+        elif pr.kind == "suffix":  # v1.9 E6
+            pt = (f"(.suffix {lst([txt(v) for v in pr.values])} {bool_(pr.case_sensitive)} {bool_(pr.anywhere)} "
+                  f"{bool_(pr.dotless_ok)})")
         else:
             raise Unmodelled(f"predicate {pr.kind}")
         return f".validate {P(o.param)} {pt} {on_err()}"
@@ -357,6 +373,36 @@ def spec_term(f: Feature) -> str:
 # ------------------------------------------------------------------------------------------------- inputs, outcomes
 
 
+def _config_keys_are_names(f: Feature) -> None:
+    """v1.9 E1: the Lean model reads a parameter's own default-map entry by its name."""
+    for p in f.command.params:
+        if p.key != p.name:
+            raise Unmodelled(f"param {p.name}: default-map key {p.key!r} differs from its name")
+
+
+def config_leaves(config: Any, prefix: tuple[str, ...] = ()) -> list[tuple[tuple[str, ...], Any]]:
+    """v1.9 E1: the default map as (key path, leaf value) pairs, sorted; an empty mapping or a key that is not a
+    text is outside the Lean model."""
+    from collections.abc import Mapping
+
+    out: list[tuple[tuple[str, ...], Any]] = []
+    for k in sorted(config, key=str):
+        if not isinstance(k, str):
+            raise Unmodelled(f"default-map key {k!r} is not a text")
+        v = config[k]
+        if isinstance(v, Mapping):
+            if not v:
+                raise Unmodelled("an empty mapping in the default map")
+            out += config_leaves(v, prefix + (k,))
+        else:
+            out.append((prefix + (k,), v))
+    return out
+
+
+def has_config_lookup(f: Feature) -> bool:
+    return any(o.op == "config_lookup" for o in f.ops)
+
+
 def input_term(f: Feature, inv: Invocation) -> str:
     if inv.input:
         raise Unmodelled("prompt input")
@@ -368,8 +414,9 @@ def input_term(f: Feature, inv: Invocation) -> str:
     if inv.env:
         parts.append("env := " + lst([f"({txt(k)}, {txt(v)})" for k, v in sorted(inv.env.items())]))
     cfg = []
+    lookup = has_config_lookup(f)
     for k, v in sorted(inv.config.items()):
-        if k in by_key:
+        if k in by_key and not (lookup and isinstance(v, dict)):  # v1.9: a mapping is in cfgTree only
             p = f.command.params[by_key[k]]
             cfg.append(f"({by_key[k]}, {val(v, p.multiple and isinstance(v, (list, tuple)), pair_valued(f, p.name))})")
     if cfg:
@@ -381,6 +428,10 @@ def input_term(f: Feature, inv: Invocation) -> str:
             dfl.append(f"({by_name[k]}, {val(v, p.multiple and isinstance(v, (list, tuple)), pair_valued(f, p.name))})")
     if dfl:
         parts.append(f"defaults := {lst(dfl)}")
+    if lookup and inv.config:  # v1.9 E1: the nested default map, as leaves
+        leaves = [f"({lst([txt(x) for x in path])}, {val(v, isinstance(v, (list, tuple)))})"
+                  for path, v in config_leaves(inv.config)]
+        parts.append(f"cfgTree := {lst(leaves)}")
     return "{ " + ", ".join(parts) + " }" if parts else "{}"
 
 

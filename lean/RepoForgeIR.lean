@@ -10,3 +10,7 @@ import RepoForgeIR.Laws.Relations
 import RepoForgeIR.Laws.Precedence
 import RepoForgeIR.Laws.Parse
 import RepoForgeIR.Laws.Merge
+import RepoForgeIR.Laws.Config
+import RepoForgeIR.Laws.ValueMap
+import RepoForgeIR.Laws.Suffix
+import RepoForgeIR.Laws.Default

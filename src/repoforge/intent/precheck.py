@@ -13,8 +13,10 @@ from repoforge.irloop import funnel as F
 
 
 def open_rules(env: F.Env, input_hash: str, log=print) -> dict[str, list[str]]:  # noqa: ANN001
-    path = M.OUT / "model" / env.repo / "gate.json"
-    key = K.sha(K.dumps([input_hash, MN.TARGETS, {r: sorted(x.domains) for r, x in MN.RULES.items()}]))
+    # v1.9: its own cache file (new rules in the menu, new sites in the predictor); the committed gate.json stays
+    path = M.OUT / "model" / env.repo / ("gate-v19.json" if MN.V19_RULES else "gate.json")
+    key = K.sha(K.dumps([input_hash, MN.TARGETS, {r: sorted(x.domains) for r, x in MN.RULES.items()},
+                         "v19-sites-4"]))
     if path.exists():
         have = K.read_json(path)
         if have["key"] == key:
@@ -30,6 +32,8 @@ def open_rules(env: F.Env, input_hash: str, log=print) -> dict[str, list[str]]: 
             rules = [rid]
             if MN.TARGETS[target]["domain"] == "typed" and rid in MN.TYPED_REQUIRES:
                 rules.append(MN.TYPED_REQUIRES[rid])
+            if MN.TARGETS[target]["domain"] == "typed" and rid in MN.OPTION_KEYWORD_RULES:
+                rules.append("one-of")  # v1.9: an Option keyword on a new type is judged with a rule of the type
             choice = {"target": target, "param_name": info["param_names"][0], "type_name": "Slug",
                       "rules": [{"rule": r, "name": (m["names"].get(r) or ["unused"])[0]} for r in rules]}
             if MN.choice_problems(choice, m):

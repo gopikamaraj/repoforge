@@ -251,6 +251,63 @@
   ]
  },
  {
+  "description": "Allows a function to provide completion suggestions without requiring the final input value to be one of those suggestions.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "raises-error",
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "# @option --branch[?`_choice_branch`] \n--branch custom-value",
+    "outcome": "accepted"
+   },
+   {
+    "input": "# @option --branch[`_choice_branch`] \n--branch custom-value",
+    "outcome": "rejected"
+   }
+  ],
+  "family": "choice",
+  "id": "cap:command-line-parsing:bypass-value-validation-for-completion",
+  "name": "bypass value validation for completion",
+  "rule": {
+   "given": "an option is defined with a leading '?' before its completion function",
+   "then": "the value is accepted rather than rejected",
+   "when": "a value is provided that was not returned by the completion function"
+  },
+  "sources": [
+   "pcap:rust:argc:bypass-value-validation-for-completion"
+  ]
+ },
+ {
+  "description": "A glob argument at the end of the definitions can capture all remaining positional arguments into a single collection.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "Arguments: [{Name: 'first', Type: String}, {Name: 'rest', Max: -1}], Input: ['boo', 'bar', 'baz']",
+    "outcome": "Named argument 'first' = 'boo', Named argument 'rest' = ['bar', 'baz']"
+   },
+   {
+    "input": "Arguments: [{Name: 'rest', Max: -1}], Input: ['a', 'b']",
+    "outcome": "Named argument 'rest' = ['a', 'b']"
+   }
+  ],
+  "family": "bound-range",
+  "id": "cap:command-line-parsing:collect-remaining-arguments-as-slice",
+  "name": "collect remaining arguments as slice",
+  "rule": {
+   "given": "a named argument with an unlimited maximum size (glob) placed at the end of the argument list",
+   "then": "all leftover arguments are collected into that specific named argument's value",
+   "when": "positional arguments are provided beyond those consumed by preceding named arguments"
+  },
+  "sources": [
+   "pcap:go:cli:collect-remaining-arguments-as-slice"
+  ]
+ },
+ {
   "description": "Multiple validation criteria can be merged to require that all conditions are satisfied simultaneously.",
   "domain_id": "dom:command-line-parsing",
   "effect_tags": [
@@ -277,6 +334,34 @@
   },
   "sources": [
    "pcap:go:cobra:combine-multiple-argument-validation-rules"
+  ]
+ },
+ {
+  "description": "Allows a single-character flag and its associated value to be provided without a space between them.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "secrets"
+  ],
+  "examples": [
+   {
+    "input": "-fmyvalue",
+    "outcome": "flag f set to 'myvalue'"
+   },
+   {
+    "input": "-n10",
+    "outcome": "flag n set to '10'"
+   }
+  ],
+  "family": "bound-range",
+  "id": "cap:command-line-parsing:combined-short-flag-and-argument",
+  "name": "combined short flag and argument",
+  "rule": {
+   "given": "a short flag is defined",
+   "then": "the parser assigns VALUE to the flag f",
+   "when": "the input follows the pattern -fVALUE"
+  },
+  "sources": [
+   "pcap:go:kingpin:combined-short-flag-and-argument"
   ]
  },
  {
@@ -334,6 +419,63 @@
   },
   "sources": [
    "pcap:python:argparse:consume-multiple-command-line-arguments"
+  ]
+ },
+ {
+  "description": "Enables passing a state object during parsing that can be accessed by command handlers.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-input",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": ".parse('lunch-train rudy\\'s', {time: '12:15'})",
+    "outcome": "argv.time is '12:15'"
+   },
+   {
+    "input": ".parse('cmd', {user: 'admin'})",
+    "outcome": "argv.user is 'admin'"
+   }
+  ],
+  "family": "coercion",
+  "id": "cap:command-line-parsing:contextual-state-passing",
+  "name": "contextual state passing",
+  "rule": {
+   "given": "a context object is provided to the parse method",
+   "then": "the values in the context object are available to the handler",
+   "when": "a command is invoked"
+  },
+  "sources": [
+   "pcap:javascript:yargs:contextual-state-passing"
+  ]
+ },
+ {
+  "description": "Parameter values provided as strings can be converted into any specified type using a conversion function.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "secrets"
+  ],
+  "examples": [
+   {
+    "input": "--opt=1.5",
+    "outcome": "BigDecimal(\"1.5\")"
+   },
+   {
+    "input": "--opt=2.0",
+    "outcome": "BigDecimal(\"2.0\")"
+   }
+  ],
+  "family": "coercion",
+  "id": "cap:command-line-parsing:convert-parameter-values-to-custom-types",
+  "name": "Convert parameter values to custom types",
+  "rule": {
+   "given": "a command-line parameter is defined with a conversion lambda",
+   "then": "the string value is passed to the lambda and converted to the target type",
+   "when": "the parameter is provided in the input"
+  },
+  "sources": [
+   "pcap:kotlin:clikt:convert-parameter-values-to-custom-types"
   ]
  },
  {
@@ -460,6 +602,63 @@
   ]
  },
  {
+  "description": "A specific string can be provided to represent the default value in the help output, overriding the actual default value.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-config",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": ".default(\"value\", defaultForHelp=\"chosen for you\")",
+    "outcome": "(default: chosen for you)"
+   },
+   {
+    "input": ".default(\"10\", defaultForHelp=\"ten\")",
+    "outcome": "(default: ten)"
+   }
+  ],
+  "family": "default",
+  "id": "cap:command-line-parsing:customize-default-value-display-text",
+  "name": "customize default value display text",
+  "rule": {
+   "given": "a custom value is passed to the help display parameter of a default",
+   "then": "the customized string is shown instead of the actual default value",
+   "when": "the user requests help output"
+  },
+  "sources": [
+   "pcap:kotlin:clikt:customize-default-value-display-text"
+  ]
+ },
+ {
+  "description": "The warning message and help tags for deprecated options can be customized or omitted.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "./cli --opt2=x",
+    "outcome": "WARNING: --op2 is deprecated, use --new-opt instead\ncommand run"
+   },
+   {
+    "input": "./cli --help",
+    "outcome": "--opt3 <text>  option 3 (pending deprecation: use --new-opt instead)"
+   }
+  ],
+  "family": "default",
+  "id": "cap:command-line-parsing:customize-deprecation-warnings",
+  "name": "customize deprecation warnings",
+  "rule": {
+   "given": "a deprecated option has a custom message or tag defined",
+   "then": "the specified custom text is displayed instead of the default",
+   "when": "the option is used or help is requested"
+  },
+  "sources": [
+   "pcap:kotlin:clikt:customize-deprecation-warnings"
+  ]
+ },
+ {
   "description": "Use callback functions to control how file paths are prepended and how links are rendered.",
   "domain_id": "dom:command-line-parsing",
   "effect_tags": [
@@ -572,6 +771,62 @@
   },
   "sources": [
    "pcap:python:typer:default-value-in-help-text"
+  ]
+ },
+ {
+  "description": "Multiple command-line switches can be defined as aliases for a single option.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "option ['-s', '--subject'], 'SUBJECT', 'email subject line'",
+    "outcome": "-s and --subject both set the subject value"
+   },
+   {
+    "input": "option ['-v', '--verbose'], :flag, 'be chatty'",
+    "outcome": "-v and --verbose both set the verbose flag"
+   }
+  ],
+  "family": "choice",
+  "id": "cap:command-line-parsing:define-alias-option-switches",
+  "name": "define alias option switches",
+  "rule": {
+   "given": "an array of strings is provided as the first argument to an option definition",
+   "then": "the value is assigned to the same internal attribute",
+   "when": "the user provides any one of those switches in the command line"
+  },
+  "sources": [
+   "pcap:ruby:clamp:define-alias-option-switches"
+  ]
+ },
+ {
+  "description": "Parameters can be configured to accept multiple values either through repeated occurrence or by consuming several arguments at once.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "multiple_values: true, input: \"-f 1 -f 2\"",
+    "outcome": "[1, 2]"
+   },
+   {
+    "input": "num_args: [1, 3], input: \"-f 1 2 3\"",
+    "outcome": "[1, 2, 3]"
+   }
+  ],
+  "family": "collection",
+  "id": "cap:command-line-parsing:define-multi-valued-parameters",
+  "name": "define multi-valued parameters",
+  "rule": {
+   "given": "a parameter is defined with multi-value properties",
+   "then": "all provided values are captured rather than just the last one",
+   "when": "the input contains multiple occurrences or values for that parameter"
+  },
+  "sources": [
+   "pcap:rust:argc:define-multi-valued-parameters"
   ]
  },
  {
@@ -720,6 +975,62 @@
   ]
  },
  {
+  "description": "The system differentiates between parameters that act as boolean toggles and those that require associated values.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "flag: true",
+    "outcome": "parameter acts as a boolean toggle"
+   },
+   {
+    "input": "flag: false",
+    "outcome": "parameter expects a value"
+   }
+  ],
+  "family": "bound-range",
+  "id": "cap:command-line-parsing:distinguish-flags-from-options",
+  "name": "distinguish flags from options",
+  "rule": {
+   "given": "a parameter definition is provided",
+   "then": "it is treated as a flag (boolean) or an option (value-bearing)",
+   "when": "the flag property is set to true or false"
+  },
+  "sources": [
+   "pcap:rust:argc:distinguish-flags-from-options"
+  ]
+ },
+ {
+  "description": "The usage help message can automatically include the current default value of a parameter using a placeholder.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "description = \"The multiplier, ${DEFAULT-VALUE} by default.\"",
+    "outcome": "The multiplier, 123 by default."
+   },
+   {
+    "input": "description = \"The directory to write to, '${DEFAULT-VALUE}' by default.\"",
+    "outcome": "The directory to write to, '.' by default."
+   }
+  ],
+  "family": "default",
+  "id": "cap:command-line-parsing:dynamic-help-message-defaults",
+  "name": "dynamic help message defaults",
+  "rule": {
+   "given": "a description containing the ${DEFAULT-VALUE} variable",
+   "then": "the variable is replaced by the actual default value",
+   "when": "the usage help message is generated"
+  },
+  "sources": [
+   "pcap:java:picocli:dynamic-help-message-defaults"
+  ]
+ },
+ {
   "description": "Provides suggestions when a user provides incorrect argument choices or subparser names.",
   "domain_id": "dom:command-line-parsing",
   "effect_tags": [
@@ -861,8 +1172,108 @@
    "when": "arguments follow the delimiter"
   },
   "sources": [
+   "pcap:go:kingpin:separate-flags-from-positional-arguments",
    "pcap:rust:clap:escape-further-arguments-164544",
    "pcap:rust:clap:escape-further-arguments-1a305d"
+  ]
+ },
+ {
+  "description": "Allows the parser to read additional command-line arguments from a specified file using a prefix.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "secrets"
+  ],
+  "examples": [
+   {
+    "input": "@args.txt",
+    "outcome": "arguments loaded from args.txt"
+   },
+   {
+    "input": "--flag1 @config.txt",
+    "outcome": "flag1 is set, remaining arguments loaded from config.txt"
+   }
+  ],
+  "family": "source",
+  "id": "cap:command-line-parsing:expand-arguments-from-files",
+  "name": "expand arguments from files",
+  "rule": {
+   "given": "the parser supports argument expansion",
+   "then": "the contents of the specified file are treated as input arguments",
+   "when": "an argument starting with '@' is provided"
+  },
+  "sources": [
+   "pcap:go:kingpin:expand-arguments-from-files"
+  ]
+ },
+ {
+  "description": "A flag can be marked as deprecated, triggering a warning message when the user employs it.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "process-exec",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "Deprecated: \"use --new instead\", input: \"--old\"",
+    "outcome": "warning: use --new instead"
+   },
+   {
+    "input": "Deprecated: \"\", input: \"--old\"",
+    "outcome": "no warning"
+   },
+   {
+    "input": "./cli --opt=x",
+    "outcome": "WARNING: option --opt is deprecated\ncommand run"
+   },
+   {
+    "input": "./cli --help",
+    "outcome": "--opt <text>   option 1 (deprecated)"
+   }
+  ],
+  "family": "bound-length",
+  "id": "cap:command-line-parsing:flag-deprecation-warning",
+  "name": "flag deprecation warning",
+  "rule": {
+   "given": "a flag has a non-empty Deprecated string",
+   "then": "a warning is printed to the user",
+   "when": "the flag is set on the command line"
+  },
+  "sources": [
+   "pcap:go:cli:flag-deprecation-warning",
+   "pcap:kotlin:clikt:mark-options-as-deprecated"
+  ]
+ },
+ {
+  "description": "The value displayed in help text for a non-boolean flag is determined by a priority sequence of explicit placeholder, default value, or capitalized name.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-config",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "Flag(\"name\", \"desc\").String()",
+    "outcome": "--name=NAME"
+   },
+   {
+    "input": "Flag(\"name\", \"desc\").Default(\"Harry\").String()",
+    "outcome": "--name=\"Harry\""
+   },
+   {
+    "input": "Flag(\"name\", \"desc\").PlaceHolder(\"FULL-NAME\").Default(\"Harry\").String()",
+    "outcome": "--name=FULL-NAME"
+   }
+  ],
+  "family": "default",
+  "id": "cap:command-line-parsing:flag-help-placeholder-resolution",
+  "name": "flag help placeholder resolution",
+  "rule": {
+   "given": "a non-boolean flag is defined",
+   "then": "the placeholder is the value from PlaceHolder(), else Default(), else the capitalized flag name",
+   "when": "the help text is generated"
+  },
+  "sources": [
+   "pcap:go:kingpin:flag-help-placeholder-resolution"
   ]
  },
  {
@@ -979,6 +1390,46 @@
   ]
  },
  {
+  "description": "If a validation block raises an ArgumentError, the system catches it and reports the value as bad to the user.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "raises-error",
+   "reads-input",
+   "secrets",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "--opt=foo",
+    "outcome": "Error: Invalid value for \"--opt\": For input string: \"foo\""
+   },
+   {
+    "input": "--opt=abc",
+    "outcome": "Error: Invalid value for \"--opt\": For input string: \"abc\""
+   },
+   {
+    "input": "option '--port', 'PORT' do |s| Integer(s) end; input: '--port blah'",
+    "outcome": "ERROR: option '--port': invalid value for Integer: \"blah\""
+   },
+   {
+    "input": "parameter 'COUNT' do |s| Integer(s) end; input: 'abc'",
+    "outcome": "ERROR: parameter 'COUNT': invalid value for Integer: \"abc\""
+   }
+  ],
+  "family": "error-reporting",
+  "id": "cap:command-line-parsing:handle-invalid-input-errors",
+  "name": "handle invalid input errors",
+  "rule": {
+   "given": "an option or parameter has a validation block",
+   "then": "the error is caught and reported as an invalid value",
+   "when": "the block raises an ArgumentError during processing"
+  },
+  "sources": [
+   "pcap:kotlin:clikt:handle-conversion-errors-automatically",
+   "pcap:ruby:clamp:handle-invalid-input-errors"
+  ]
+ },
+ {
   "description": "Multiple distinct flags can be used to control the same underlying parameter value.",
   "domain_id": "dom:command-line-parsing",
   "effect_tags": [
@@ -1005,6 +1456,94 @@
   },
   "sources": [
    "pcap:python:click:handle-multiple-flags-for-one-parameter"
+  ]
+ },
+ {
+  "description": "When an option appears multiple times, the system determines which value to retain.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "option() with \"--opt 1 --opt 2\"",
+    "outcome": "\"2\""
+   },
+   {
+    "input": "option().int() with \"--opt 10 --opt 20\"",
+    "outcome": "20}], "
+   },
+   {
+    "input": "option().int() with \"--opt 10 --opt 20\"",
+    "outcome": "20"
+   }
+  ],
+  "family": "default",
+  "id": "cap:command-line-parsing:handle-multiple-occurrences",
+  "name": "handle multiple occurrences",
+  "rule": {
+   "given": "an option is provided more than once on the command line",
+   "then": "the value of the last occurrence is used by default",
+   "when": "the value is accessed"
+  },
+  "sources": [
+   "pcap:kotlin:clikt:handle-multiple-occurrences"
+  ]
+ },
+ {
+  "description": "Removes leading quotes from the current word when passing it to the completion filter.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "\"my-value",
+    "outcome": "ARGC_CWORD=my-value"
+   },
+   {
+    "input": "'my-value",
+    "outcome": "ARGC_CWORD=my-value"
+   }
+  ],
+  "family": "other",
+  "id": "cap:command-line-parsing:handle-quoted-completion-words",
+  "name": "handle quoted completion words",
+  "rule": {
+   "given": "the current word starts with a quote",
+   "then": "the quote is moved to the generated prefix and removed from the remainder",
+   "when": "calculating the completion filter"
+  },
+  "sources": [
+   "pcap:rust:argc:handle-quoted-completion-words"
+  ]
+ },
+ {
+  "description": "In a sequence of single-character flags, the final character can be treated as a parameter taking a value.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "-xvf 42",
+    "outcome": "x: true, v: true, f: 42"
+   },
+   {
+    "input": "-ab 10",
+    "outcome": "a: true, b: 10"
+   }
+  ],
+  "family": "other",
+  "id": "cap:command-line-parsing:handle-trailing-parameter-in-compound-arguments",
+  "name": "handle trailing parameter in compound arguments",
+  "rule": {
+   "given": "the mode for splitting single-hyphen arguments is enabled and the last character is registered as a parameter",
+   "then": "the preceding characters are boolean flags and the last is a parameter with that value",
+   "when": "a compound argument is followed by a value"
+  },
+  "sources": [
+   "pcap:cpp:argh:handle-trailing-parameter-in-compound-arguments"
   ]
  },
  {
@@ -1236,6 +1775,34 @@
   ]
  },
  {
+  "description": "Named arguments consume positional arguments from the command line in order, leaving only unconsumed arguments for general retrieval.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "Arguments: [{Name: 'first', Type: String}], Input: ['boo', 'bar']",
+    "outcome": "Named argument 'first' = 'boo', Remaining args = ['bar']"
+   },
+   {
+    "input": "Arguments: [], Input: ['boo', 'bar']",
+    "outcome": "Remaining args = ['boo', 'bar']"
+   }
+  ],
+  "family": "presence",
+  "id": "cap:command-line-parsing:named-argument-consumption",
+  "name": "named argument consumption",
+  "rule": {
+   "given": "a command with defined named arguments",
+   "then": "named arguments take priority and consume their required values first",
+   "when": "positional arguments are provided on the command line"
+  },
+  "sources": [
+   "pcap:go:cli:named-argument-consumption"
+  ]
+ },
+ {
   "description": "Options prefixed with 'no-' can be used to set a boolean value to false, defaulting to true if no non-negated version exists.",
   "domain_id": "dom:command-line-parsing",
   "effect_tags": [
@@ -1348,6 +1915,119 @@
   ]
  },
  {
+  "description": "The library can resolve a value from a sequence of sources, returning the first one that successfully provides a result.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-config",
+   "reads-env"
+  ],
+  "examples": [
+   {
+    "input": "ValueSourceChain{Chain: [EnvVar(\"A\"), File(\"/tmp/b\")]} where ENV A=1",
+    "outcome": "(\"1\", true)"
+   },
+   {
+    "input": "ValueSourceChain{Chain: [EnvVar(\"A\"), File(\"/tmp/b\")]} where ENV A is unset and /tmp/b contains \"2\"",
+    "outcome": "(\"2\", true)"
+   }
+  ],
+  "family": "other",
+  "id": "cap:command-line-parsing:ordered-value-source-lookup",
+  "name": "ordered value source lookup",
+  "rule": {
+   "given": "an ordered series of value sources",
+   "then": "the first ValueSource to resolve is returned",
+   "when": "a lookup is performed"
+  },
+  "sources": [
+   "pcap:go:cli:ordered-value-source-lookup"
+  ]
+ },
+ {
+  "description": "Special characters in parameter names are converted to underscores or ASCII codes for variable compatibility.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "@option --dry-run",
+    "outcome": "$argc_dry_run"
+   },
+   {
+    "input": "@flag -@",
+    "outcome": "$argc_0x40"
+   }
+  ],
+  "family": "coercion",
+  "id": "cap:command-line-parsing:parameter-name-normalization",
+  "name": "parameter name normalization",
+  "rule": {
+   "given": "A parameter contains punctuation like '-', '.', ':', '@', or other symbols",
+   "then": "Specific punctuation becomes '_' and others are encoded as ASCII hex values",
+   "when": "The variable name is generated"
+  },
+  "sources": [
+   "pcap:rust:argc:parameter-name-normalization"
+  ]
+ },
+ {
+  "description": "A boolean property is set to true when a specific help flag is provided on the command line.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "-h",
+    "outcome": "true"
+   },
+   {
+    "input": "--help",
+    "outcome": "true"
+   }
+  ],
+  "family": "coercion",
+  "id": "cap:command-line-parsing:parse-boolean-help-flag",
+  "name": "parse boolean help flag",
+  "rule": {
+   "given": "a command line containing -h or --help",
+   "then": "the help Boolean property is set to true",
+   "when": "the arguments are parsed"
+  },
+  "sources": [
+   "pcap:java:picocli:parse-boolean-help-flag"
+  ]
+ },
+ {
+  "description": "Arguments using an equals sign to separate a name from a value are parsed as a parameter-value pair.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "--answer=42",
+    "outcome": "answer: 42"
+   },
+   {
+    "input": "--mode=fast",
+    "outcome": "mode: fast"
+   }
+  ],
+  "family": "default",
+  "id": "cap:command-line-parsing:parse-equals-sign-as-separator",
+  "name": "parse equals sign as separator",
+  "rule": {
+   "given": "an argument of the form --<name>=<value>",
+   "then": "it is treated as <parameter-name> <parameter-value>",
+   "when": "parsed by default"
+  },
+  "sources": [
+   "pcap:cpp:argh:parse-equals-sign-as-separator"
+  ]
+ },
+ {
   "description": "The library can parse time durations in a friendly format and reject inputs that do not start with a unit value.",
   "domain_id": "dom:command-line-parsing",
   "effect_tags": [
@@ -1434,6 +2114,90 @@
   ]
  },
  {
+  "description": "Fields are initialized with values based on their index in a provided arguments array.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "args = { \"localhost\", \"12345\" }",
+    "outcome": "params.host == \"localhost\", params.port == 12345"
+   },
+   {
+    "input": "args = { \"file1.txt\", \"file2.txt\" }",
+    "outcome": "params.files == [File(\"file1.txt\"), File(\"file2.txt\")]"
+   }
+  ],
+  "family": "collection",
+  "id": "cap:command-line-parsing:populate-command-from-array",
+  "name": "populate command from array",
+  "rule": {
+   "given": "a command object and an array of strings",
+   "then": "fields are assigned the values at the specified index",
+   "when": "the populate method is called"
+  },
+  "sources": [
+   "pcap:java:picocli:populate-command-from-array"
+  ]
+ },
+ {
+  "description": "An unknown option followed by a non-option string is treated as a boolean flag and a positional argument.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "-v config.json",
+    "outcome": "flag: v, positional arg: config.json"
+   },
+   {
+    "input": "-f data.txt",
+    "outcome": "flag: f, positional arg: data.txt"
+   }
+  ],
+  "family": "default",
+  "id": "cap:command-line-parsing:prefer-flag-for-unregistered-options",
+  "name": "prefer flag for unregistered options",
+  "rule": {
+   "given": "an unregistered option followed by a non-option",
+   "then": "the option is treated as a flag and the following string as a positional argument",
+   "when": "using the default parsing mode"
+  },
+  "sources": [
+   "pcap:cpp:argh:prefer-flag-for-unregistered-options"
+  ]
+ },
+ {
+  "description": "An unknown option followed by a non-option string is treated as a parameter name and its value.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "--gamma 2.2",
+    "outcome": "parameter: gamma, value: \"2.2\""
+   },
+   {
+    "input": "--width 1024",
+    "outcome": "parameter: width, value: \"1024\""
+   }
+  ],
+  "family": "other",
+  "id": "cap:command-line-parsing:prefer-parameter-for-unregistered-options",
+  "name": "prefer parameter for unregistered options",
+  "rule": {
+   "given": "an unregistered option followed by a non-option",
+   "then": "the option is interpreted as a parameter name and the following string as its value",
+   "when": "using the PREFER_PARAM_FOR_UNREG_OPTION mode"
+  },
+  "sources": [
+   "pcap:cpp:argh:prefer-parameter-for-unregistered-options"
+  ]
+ },
+ {
   "description": "Add custom strings such as front matter to the beginning of the generated documentation files.",
   "domain_id": "dom:command-line-parsing",
   "effect_tags": [
@@ -1459,6 +2223,34 @@
   },
   "sources": [
    "pcap:go:cobra:prepend-content-to-rendered-files"
+  ]
+ },
+ {
+  "description": "String values containing spaces can be captured without being split by whitespace tokenization.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "--config=\"C:\\Folder\\With Space\\Config.ini\"",
+    "outcome": "\"C:\\Folder\\With Space\\Config.ini\""
+   },
+   {
+    "input": "--name=\"John Doe\"",
+    "outcome": "\"John Doe\""
+   }
+  ],
+  "family": "normalise-trim",
+  "id": "cap:command-line-parsing:preserve-spaces-in-string-parameters",
+  "name": "preserve spaces in string parameters",
+  "rule": {
+   "given": "a method to read strings is used instead of the default input stream operator",
+   "then": "the entire string including spaces is preserved",
+   "when": "a parameter value contains spaces"
+  },
+  "sources": [
+   "pcap:cpp:argh:preserve-spaces-in-string-parameters"
   ]
  },
  {
@@ -1517,6 +2309,35 @@
   },
   "sources": [
    "pcap:go:cobra:prevent-mutually-exclusive-flag-usage"
+  ]
+ },
+ {
+  "description": "Exports environment variables containing the current word and full argument during the execution of a completion function.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-env",
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "prog --option=value",
+    "outcome": "ARGC_CWORD=value, ARGC_LAST_ARG=--option=value"
+   },
+   {
+    "input": "git --git-dir=git",
+    "outcome": "ARGC_CWORD=git, ARGC_LAST_ARG=--git-dir=git"
+   }
+  ],
+  "family": "choice",
+  "id": "cap:command-line-parsing:provide-completion-context-variables",
+  "name": "provide completion context variables",
+  "rule": {
+   "given": "a choice function runs for completion",
+   "then": "specific environment variables like ARGC_CWORD and ARGC_LAST_ARG are populated",
+   "when": "the system executes the completion logic"
+  },
+  "sources": [
+   "pcap:rust:argc:provide-completion-context-variables"
   ]
  },
  {
@@ -1694,6 +2515,64 @@
   ]
  },
  {
+  "description": "The library can be configured to require that an optional value be explicitly assigned using an equals sign, preventing subsequent arguments from being misidentified as the option's value.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "raises-error",
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "--log debug",
+    "outcome": "error or treated as argument"
+   },
+   {
+    "input": "--log=debug",
+    "outcome": "debug"
+   }
+  ],
+  "family": "presence",
+  "id": "cap:command-line-parsing:restrict-option-value-to-equals-sign",
+  "name": "restrict option value to equals sign",
+  "rule": {
+   "given": "an option with an optional value where unattached values are disabled",
+   "then": "the value is not interpreted as part of the option",
+   "when": "a value is provided without an equals sign"
+  },
+  "sources": [
+   "pcap:kotlin:clikt:restrict-option-value-to-equals-sign"
+  ]
+ },
+ {
+  "description": "Disables the use of long-form flags that start with only one dash when short option grouping is enabled.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "raises-error",
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "-option",
+    "outcome": "failure"
+   },
+   {
+    "input": "--options",
+    "outcome": "valid"
+   }
+  ],
+  "family": "structure",
+  "id": "cap:command-line-parsing:restrict-single-dash-long-flags",
+  "name": "restrict single-dash long flags",
+  "rule": {
+   "given": "UseShortOptionHandling is enabled",
+   "then": "the operation results in failure",
+   "when": "a flag is provided using a single leading dash but is not a combined short option"
+  },
+  "sources": [
+   "pcap:go:cli:restrict-single-dash-long-flags"
+  ]
+ },
+ {
   "description": "The library restricts an option's input to a specific set of predefined possible values.",
   "domain_id": "dom:command-line-parsing",
   "effect_tags": [
@@ -1763,6 +2642,34 @@
   ]
  },
  {
+  "description": "The system provides a way to access only the positional arguments that were not captured by named argument definitions.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "Arguments: [{Name: 'first', Type: String}], Input: ['boo', 'bar'], Call: cmd.Args()",
+    "outcome": "['bar']"
+   },
+   {
+    "input": "Arguments: [{Name: 'first', Type: String}], Input: ['boo'], Call: cmd.Args()",
+    "outcome": "[]"
+   }
+  ],
+  "family": "collection",
+  "id": "cap:command-line-parsing:retrieve-unconsumed-positional-arguments",
+  "name": "retrieve unconsumed positional arguments",
+  "rule": {
+   "given": "a command with some named arguments and several provided positional arguments",
+   "then": "only those not consumed by named arguments are returned",
+   "when": "the user requests the list of remaining arguments"
+  },
+  "sources": [
+   "pcap:go:cli:retrieve-unconsumed-positional-arguments"
+  ]
+ },
+ {
   "description": "Arguments that are not identified as part of the defined options are stored separately.",
   "domain_id": "dom:command-line-parsing",
   "effect_tags": [
@@ -1789,6 +2696,36 @@
   },
   "sources": [
    "pcap:javascript:commander-js:separating-consumed-options-from-remaining-arguments"
+  ]
+ },
+ {
+  "description": "The system can enforce a minimum and maximum number of values allowed per single occurrence of a parameter.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "raises-error",
+   "reads-input",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "num_args: [1, 2], input: \"-f 1\"",
+    "outcome": "valid"
+   },
+   {
+    "input": "num_args: [2, 2], input: \"-f 1\"",
+    "outcome": "error: too few arguments"
+   }
+  ],
+  "family": "bound-range",
+  "id": "cap:command-line-parsing:set-value-range-limits",
+  "name": "set value range limits",
+  "rule": {
+   "given": "a parameter has defined argument bounds",
+   "then": "the input is validated against the minimum and maximum count",
+   "when": "the user provides arguments for that parameter"
+  },
+  "sources": [
+   "pcap:rust:argc:set-value-range-limits"
   ]
  },
  {
@@ -1963,6 +2900,35 @@
   ]
  },
  {
+  "description": "A deprecated option can be configured to trigger an error instead of a warning when used.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "raises-error",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "./cli --opt4=x",
+    "outcome": "ERROR: option --opt4 is deprecated"
+   },
+   {
+    "input": "./cli --help",
+    "outcome": "--opt4 <text>  option 4 (deprecated)"
+   }
+  ],
+  "family": "error-reporting",
+  "id": "cap:command-line-parsing:treat-deprecation-as-error",
+  "name": "treat deprecation as error",
+  "rule": {
+   "given": "a deprecated option is configured with error=true",
+   "then": "an error message is printed and execution stops",
+   "when": "the option is used in the command line"
+  },
+  "sources": [
+   "pcap:kotlin:clikt:treat-deprecation-as-error"
+  ]
+ },
+ {
   "description": "The system ensures that the type conversion function provided for an argument is a callable object.",
   "domain_id": "dom:command-line-parsing",
   "effect_tags": [
@@ -2048,6 +3014,45 @@
   },
   "sources": [
    "pcap:rust:clap:validate-key-value-format"
+  ]
+ },
+ {
+  "description": "For options or parameters that accept multiple values, the validation logic is applied to every provided value.",
+  "domain_id": "dom:command-line-parsing",
+  "effect_tags": [
+   "raises-error",
+   "reads-input",
+   "secrets"
+  ],
+  "examples": [
+   {
+    "input": "--opt=1.5 --opt=2.5",
+    "outcome": "[BigDecimal(\"1.5\"), BigDecimal(\"2.5\")]"
+   },
+   {
+    "input": "1.5 2.5",
+    "outcome": "[BigDecimal(\"1.5\"), BigDecimal(\"2.5\")]"
+   },
+   {
+    "input": "option '--list', 'ITEM', 'items', multivalued: true do |s| Integer(s) end; input: '--list 1 --list 2'",
+    "outcome": "[1, 2]"
+   },
+   {
+    "input": "option '--list', 'ITEM', 'items', multivalued: true do |s| Integer(s) end; input: '--list 1 --list a'",
+    "outcome": "ERROR: option '--list': invalid value for Integer: \"a\""
+   }
+  ],
+  "family": "collection",
+  "id": "cap:command-line-parsing:validate-multivalued-inputs-individually",
+  "name": "validate multivalued inputs individually",
+  "rule": {
+   "given": "a multivalued option or parameter with a validation block",
+   "then": "the validation block is executed for each individual value",
+   "when": "multiple values are specified in the input"
+  },
+  "sources": [
+   "pcap:kotlin:clikt:convert-multiple-parameter-values-individually",
+   "pcap:ruby:clamp:validate-multivalued-inputs-individually"
   ]
  },
  {
@@ -8084,6 +9089,32 @@
   ]
  },
  {
+  "description": "A read flag makes the parser accept one trailing comma after the last member of an object or the last element of an array, which standard JSON rejects.",
+  "domain_id": "dom:json-parsing-and-serialisation",
+  "effect_tags": [],
+  "examples": [
+   {
+    "input": "{\"a\": 1, \"b\": 2,} with YYJSON_READ_ALLOW_TRAILING_COMMAS",
+    "outcome": "an object with a = 1 and b = 2"
+   },
+   {
+    "input": "[\"a\", \"b\",] with YYJSON_READ_ALLOW_TRAILING_COMMAS",
+    "outcome": "an array of the two strings \"a\" and \"b\""
+   }
+  ],
+  "family": "coercion",
+  "id": "cap:json-parsing-and-serialisation:accept-a-trailing-comma-when-reading-json",
+  "name": "Accept a trailing comma when reading JSON",
+  "rule": {
+   "given": "the reader is called with the YYJSON_READ_ALLOW_TRAILING_COMMAS flag",
+   "then": "the document is read as if the trailing comma were absent",
+   "when": "the input has a single comma after the last member of an object or array"
+  },
+  "sources": [
+   "pcap:human:c:yyjson:accept-a-trailing-comma-when-reading-json"
+  ]
+ },
+ {
   "description": "The compiled interface remains stable when upgrading between major version numbers.",
   "domain_id": "dom:json-parsing-and-serialisation",
   "effect_tags": [
@@ -8170,6 +9201,63 @@
   ]
  },
  {
+  "description": "The system can accumulate multiple data validation errors during a single deserialization process instead of stopping at the first error.",
+  "domain_id": "dom:json-parsing-and-serialisation",
+  "effect_tags": [
+   "raises-error",
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "{\"orderId\":\"not-a-number\",\"orderDate\":\"bad-date\",\"amount\":\"xyz\"}",
+    "outcome": "DeferredBindingException containing 3 problems"
+   },
+   {
+    "input": "{\"orderId\":\"not-a-number\"}",
+    "outcome": "DeferredBindingException containing 1 problem"
+   }
+  ],
+  "family": "pattern",
+  "id": "cap:json-parsing-and-serialisation:collect-multiple-deserialization-errors",
+  "name": "Collect multiple deserialization errors",
+  "rule": {
+   "given": "when a deserialization process encounters multiple data mismatches",
+   "then": "it reports all problems at once via an exception containing a list of problems",
+   "when": "during deserialization"
+  },
+  "sources": [
+   "pcap:java:jackson-databind:collect-multiple-deserialization-errors"
+  ]
+ },
+ {
+  "description": "Two JSON values can be compared to check if they are deeply equal.",
+  "domain_id": "dom:json-parsing-and-serialisation",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "yyjson_equals(val_obj1, val_obj2)",
+    "outcome": "true"
+   },
+   {
+    "input": "yyjson_equals(NULL, val_obj1)",
+    "outcome": "false"
+   }
+  ],
+  "family": "cross-field",
+  "id": "cap:json-parsing-and-serialisation:compare-two-json-values-for-equality",
+  "name": "Compare two JSON values for equality",
+  "rule": {
+   "given": "two JSON values",
+   "then": "a boolean indicating if they are equal is returned",
+   "when": "an equality comparison is performed"
+  },
+  "sources": [
+   "pcap:c:yyjson:compare-two-json-values-for-equality"
+  ]
+ },
+ {
   "description": "Parsing logic can be customized using compile-time bitwise flags.",
   "domain_id": "dom:json-parsing-and-serialisation",
   "effect_tags": [
@@ -8230,6 +9318,63 @@
   ]
  },
  {
+  "description": "The user can enable or disable the removal of whitespace from the beginning, end, or inside quotes.",
+  "domain_id": "dom:json-parsing-and-serialisation",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "trim(true);",
+    "outcome": "leading and trailing whitespace is removed"
+   },
+   {
+    "input": "trim_inside_quotes(false);",
+    "outcome": "whitespace inside quotes is preserved"
+   }
+  ],
+  "family": "normalise-trim",
+  "id": "cap:json-parsing-and-serialisation:control-whitespace-trimming-behavior",
+  "name": "Control whitespace trimming behavior",
+  "rule": {
+   "given": "when configuring trim options",
+   "then": "the parser applies or ignores whitespace around values",
+   "when": "boolean values are passed to trim methods"
+  },
+  "sources": [
+   "pcap:cpp:jsoncons:control-whitespace-trimming-behavior"
+  ]
+ },
+ {
+  "description": "A byte position within a document can be translated into human-readable line, column, and character index values.",
+  "domain_id": "dom:json-parsing-and-serialisation",
+  "effect_tags": [
+   "raises-error",
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "err.pos: 32",
+    "outcome": "line: 3, col: 5, chr: 32"
+   },
+   {
+    "input": "err.pos: 0",
+    "outcome": "line: 1, col: 1, chr: 0"
+   }
+  ],
+  "family": "coercion",
+  "id": "cap:json-parsing-and-serialisation:convert-byte-position-to-line-and-column",
+  "name": "Convert byte position to line and column",
+  "rule": {
+   "given": "a byte position where the error occurred",
+   "then": "you can use the `yyjson_locate_pos()` function.",
+   "when": "If you need the line and column number of the error"
+  },
+  "sources": [
+   "pcap:c:yyjson:convert-byte-position-to-line-and-column"
+  ]
+ },
+ {
   "description": "Converts a structured JSON value object into its corresponding JSON text representation.",
   "domain_id": "dom:json-parsing-and-serialisation",
   "effect_tags": [
@@ -8255,6 +9400,91 @@
   },
   "sources": [
    "pcap:rust:serde-json:convert-json-values-to-strings"
+  ]
+ },
+ {
+  "description": "A new value can be created that acts as a non-owning reference to an existing value.",
+  "domain_id": "dom:json-parsing-and-serialisation",
+  "effect_tags": [
+   "pure"
+  ],
+  "examples": [
+   {
+    "input": "const basic_json& original = json({1, 2, 3}); basic_json view(&original);",
+    "outcome": "view == json({1, 2, 3})"
+   },
+   {
+    "input": "basic_json view(nullptr);",
+    "outcome": "view.is_null() == true"
+   }
+  ],
+  "family": "other",
+  "id": "cap:json-parsing-and-serialisation:create-non-owning-view-of-json-value",
+  "name": "Create non-owning view of json value",
+  "rule": {
+   "given": "An existing value and a pointer to it",
+   "then": "A `basic_json` value providing a non-owning view is constructed",
+   "when": "The constructor is called with the pointer"
+  },
+  "sources": [
+   "pcap:cpp:jsoncons:create-non-owning-view-of-json-value"
+  ]
+ },
+ {
+  "description": "The library provides mechanisms to instantiate specific handlers for processing data.",
+  "domain_id": "dom:json-parsing-and-serialisation",
+  "effect_tags": [
+   "pure"
+  ],
+  "examples": [
+   {
+    "input": "new SerializerFactory()",
+    "outcome": "a serializer handler"
+   },
+   {
+    "input": "new DeserializerFactory()",
+    "outcome": "a deserializer handler"
+   }
+  ],
+  "family": "cross-field",
+  "id": "cap:json-parsing-and-serialisation:creation-of-data-handlers-via-factories",
+  "name": "Creation of data handlers via factories",
+  "rule": {
+   "given": "when a user requires a handler",
+   "then": "factories create the necessary handlers",
+   "when": "when a handler is needed"
+  },
+  "sources": [
+   "pcap:java:jackson-databind:creation-of-data-handlers-via-factories"
+  ]
+ },
+ {
+  "description": "The user can specify how NaN and infinity values are represented as strings or numbers.",
+  "domain_id": "dom:json-parsing-and-serialisation",
+  "effect_tags": [
+   "reads-input",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "nan_to_str(\"NaN\");",
+    "outcome": "NaN is represented by the string \"NaN\""
+   },
+   {
+    "input": "inf_to_num(\"Infinity\");",
+    "outcome": "positive infinity is represented by \"Infinity\""
+   }
+  ],
+  "family": "coercion",
+  "id": "cap:json-parsing-and-serialisation:define-numeric-representation-for-special-values",
+  "name": "Define numeric representation for special values",
+  "rule": {
+   "given": "when configuring special numeric options",
+   "then": "the parser uses those strings to represent non-finite numbers",
+   "when": "string values are provided to nan, inf, or neginf methods"
+  },
+  "sources": [
+   "pcap:cpp:jsoncons:define-numeric-representation-for-special-values"
   ]
  },
  {
@@ -8371,6 +9601,34 @@
   ]
  },
  {
+  "description": "The system cannot collect multiple errors if the JSON structure itself is malformed.",
+  "domain_id": "dom:json-parsing-and-serialisation",
+  "effect_tags": [
+   "raises-error"
+  ],
+  "examples": [
+   {
+    "input": "{\"orderId\": 123",
+    "outcome": "Immediate exception (no collection of subsequent errors)"
+   },
+   {
+    "input": "[1, 2, 3",
+    "outcome": "Immediate exception"
+   }
+  ],
+  "family": "presence",
+  "id": "cap:json-parsing-and-serialisation:fail-immediately-on-structural-json-errors",
+  "name": "Fail immediately on structural JSON errors",
+  "rule": {
+   "given": "a JSON payload with structural issues like missing braces",
+   "then": "the process fails immediately on the first structural error",
+   "when": "deserialization is attempted"
+  },
+  "sources": [
+   "pcap:java:jackson-databind:fail-immediately-on-structural-json-errors"
+  ]
+ },
+ {
   "description": "A script can be used to combine the library into a single source file and header files for easier integration.",
   "domain_id": "dom:json-parsing-and-serialisation",
   "effect_tags": [
@@ -8478,6 +9736,34 @@
    "pcap:rust:serde-json:convert-typed-structures-to-json-text",
    "pcap:rust:serde:generic-data-serialization",
    "pcap:rust:serde:serialize-data-structure-to-string"
+  ]
+ },
+ {
+  "description": "The system can represent and manage complex Java types including full generic information.",
+  "domain_id": "dom:json-parsing-and-serialisation",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "typeFactory.constructType(new TypeReference<List<String>>() {})",
+    "outcome": "a JavaType representing List<String>"
+   },
+   {
+    "input": "mapping a JSON array to a generic List<Integer>",
+    "outcome": "correctly typed Integer elements in the list"
+   }
+  ],
+  "family": "pattern",
+  "id": "cap:json-parsing-and-serialisation:generic-type-representation-and-handling",
+  "name": "Generic type representation and handling",
+  "rule": {
+   "given": "When working with complex Java types",
+   "then": "generics are handled correctly through full generic information",
+   "when": "the type system is utilized"
+  },
+  "sources": [
+   "pcap:java:jackson-databind:generic-type-representation-and-handling"
   ]
  },
  {
@@ -8633,6 +9919,32 @@
   ]
  },
  {
+  "description": "Disabling DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES lets the mapper read JSON objects that hold properties the target class does not declare, instead of throwing an exception.",
+  "domain_id": "dom:json-parsing-and-serialisation",
+  "effect_tags": [],
+  "examples": [
+   {
+    "input": "{\"name\": \"Bob\", \"extra\": 1} into a class with only a name field, feature disabled",
+    "outcome": "an object with name = \"Bob\"; extra is skipped"
+   },
+   {
+    "input": "{\"name\": \"Bob\", \"extra\": 1} into the same class, feature enabled (the default)",
+    "outcome": "an exception for the unknown property extra"
+   }
+  ],
+  "family": "bound-range",
+  "id": "cap:json-parsing-and-serialisation:ignore-unknown-properties-when-deserializing",
+  "name": "Ignore unknown properties when deserializing",
+  "rule": {
+   "given": "a mapper built with DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES disabled",
+   "then": "the property is skipped and the remaining properties are bound without an exception",
+   "when": "the JSON object has a property the target class does not declare"
+  },
+  "sources": [
+   "pcap:human:java:jackson-databind:ignore-unknown-properties-when-deserializing"
+  ]
+ },
+ {
   "description": "Untyped JSON data can be accessed using string keys for maps and integer keys for arrays.",
   "domain_id": "dom:json-parsing-and-serialisation",
   "effect_tags": [
@@ -8714,6 +10026,64 @@
   },
   "sources": [
    "pcap:cpp:rapidjson:iterating-through-json-object-members"
+  ]
+ },
+ {
+  "description": "A user can restrict the maximum nesting depth allowed when serialising a JSON document.",
+  "domain_id": "dom:json-parsing-and-serialisation",
+  "effect_tags": [
+   "raises-error",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "{\"a\": {\"b\": {\"c\": 1}}}",
+    "outcome": "YYJSON_WRITE_ERROR_DEPTH"
+   },
+   {
+    "input": "{\"a\": 1}",
+    "outcome": "{\"a\": 1}"
+   }
+  ],
+  "family": "bound-range",
+  "id": "cap:json-parsing-and-serialisation:limit-maximum-nesting-depth-during-writing",
+  "name": "Limit maximum nesting depth during writing",
+  "rule": {
+   "given": "When a document exceeds this depth",
+   "then": "writing stops and returns `YYJSON_WRITE_ERROR_DEPTH`",
+   "when": "the document structure is deeper than the defined limit"
+  },
+  "sources": [
+   "pcap:c:yyjson:limit-maximum-nesting-depth-during-writing"
+  ]
+ },
+ {
+  "description": "The maximum number of errors to accumulate before stopping can be configured to prevent resource exhaustion.",
+  "domain_id": "dom:json-parsing-and-serialisation",
+  "effect_tags": [
+   "raises-error",
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "reader.problemCollectingReader(10) with 15 errors in JSON",
+    "outcome": "DeferredBindingException containing 10 problems"
+   },
+   {
+    "input": "reader.problemCollectingReader(100) with 5 errors in JSON",
+    "outcome": "DeferredBindingException containing 5 problems"
+   }
+  ],
+  "family": "bound-range",
+  "id": "cap:json-parsing-and-serialisation:limit-the-number-of-collected-errors",
+  "name": "Limit the number of collected errors",
+  "rule": {
+   "given": "a configuration for the maximum number of problems to collect",
+   "then": "the process stops collecting after the specified limit is reached",
+   "when": "during deserialization"
+  },
+  "sources": [
+   "pcap:java:jackson-databind:limit-the-number-of-collected-errors"
   ]
  },
  {
@@ -8809,6 +10179,34 @@
   },
   "sources": [
    "pcap:rust:serde-json:parse-json-from-multiple-sources"
+  ]
+ },
+ {
+  "description": "The library stores previously created serializers and deserializers to improve speed.",
+  "domain_id": "dom:json-parsing-and-serialisation",
+  "effect_tags": [
+   "code-eval"
+  ],
+  "examples": [
+   {
+    "input": "request serializer for User.class",
+    "outcome": "cached Serializer instance"
+   },
+   {
+    "input": "request deserializer for User.class",
+    "outcome": "cached Deserializer instance"
+   }
+  ],
+  "family": "coercion",
+  "id": "cap:json-parsing-and-serialisation:performance-optimization-through-handler-caching",
+  "name": "Performance optimization through handler caching",
+  "rule": {
+   "given": "when a serializer or deserializer is requested",
+   "then": "the cached version is reused",
+   "when": "when a handler has been used before"
+  },
+  "sources": [
+   "pcap:java:jackson-databind:performance-optimization-through-handler-caching"
   ]
  },
  {
@@ -8921,6 +10319,35 @@
   },
   "sources": [
    "pcap:cpp:nlohmann-json:restricted-usage-of-value-retrieval-on-non-objects"
+  ]
+ },
+ {
+  "description": "When a parsing operation fails, the system can provide specific details regarding the error message, error code, and byte position.",
+  "domain_id": "dom:json-parsing-and-serialisation",
+  "effect_tags": [
+   "raises-error",
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "[1,]",
+    "outcome": "err.msg: \"trailing comma is not allowed\", err.code: 7, err.pos: 40"
+   },
+   {
+    "input": "[123]abc",
+    "outcome": "err.code: 4"
+   }
+  ],
+  "family": "pattern",
+  "id": "cap:json-parsing-and-serialisation:retrieve-detailed-error-information-during-parsing",
+  "name": "Retrieve detailed error information during parsing",
+  "rule": {
+   "given": "when reading JSON fails",
+   "then": "you can pass a `yyjson_read_err` pointer to the `yyjson_read_xxx()` functions to receive the error details.",
+   "when": "when reading JSON fails"
+  },
+  "sources": [
+   "pcap:c:yyjson:retrieve-detailed-error-information-during-parsing"
   ]
  },
  {
@@ -9159,6 +10586,35 @@
   },
   "sources": [
    "pcap:java:gson:support-for-arbitrary-java-objects"
+  ]
+ },
+ {
+  "description": "The primary entry point for data operations can be used concurrently across multiple threads without synchronization issues.",
+  "domain_id": "dom:json-parsing-and-serialisation",
+  "effect_tags": [
+   "reads-config",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "new JsonMapper.Builder().build()",
+    "outcome": "a thread-safe ObjectMapper instance"
+   },
+   {
+    "input": "multiple threads calling mapper.writeValueAsString(obj)",
+    "outcome": "consistent JSON output without race conditions"
+   }
+  ],
+  "family": "collection",
+  "id": "cap:json-parsing-and-serialisation:thread-safe-object-mapping-operations",
+  "name": "Thread-safe object mapping operations",
+  "rule": {
+   "given": "When using the main entry point for databind operations",
+   "then": "the operations remain thread-safe and immutable",
+   "when": "in a multi-threaded environment"
+  },
+  "sources": [
+   "pcap:java:jackson-databind:thread-safe-object-mapping-operations"
   ]
  },
  {
@@ -12264,6 +13720,466 @@
   },
   "sources": [
    "pcap:cpp:re2:verify-successful-regular-expression-compilation"
+  ]
+ },
+ {
+  "description": "The policy can be configured to handle errors only when a provided filter function returns a truthy value.",
+  "domain_id": "dom:retry-and-backoff-policies",
+  "effect_tags": [
+   "network",
+   "raises-error",
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "err => err instanceof NetworkError; new NetworkError()",
+    "outcome": "handled"
+   },
+   {
+    "input": "err => err.shouldRetry === true; { shouldRetry: false }",
+    "outcome": "not handled"
+   }
+  ],
+  "family": "error-reporting",
+  "id": "cap:retry-and-backoff-policies:conditional-error-handling-via-filter",
+  "name": "conditional error handling via filter",
+  "rule": {
+   "given": "a filter function is provided to the policy",
+   "then": "the policy handles the error if the filter returns a truthy value",
+   "when": "an error occurs and is passed to the filter"
+  },
+  "sources": [
+   "pcap:javascript:cockatiel:conditional-error-handling-via-filter"
+  ]
+ },
+ {
+  "description": "The user can determine whether the first execution attempt should be delayed.",
+  "domain_id": "dom:retry-and-backoff-policies",
+  "effect_tags": [
+   "reads-config"
+  ],
+  "examples": [
+   {
+    "input": "{ delayFirstAttempt: undefined }",
+    "outcome": "false"
+   },
+   {
+    "input": "{ delayFirstAttempt: true }",
+    "outcome": "true"
+   }
+  ],
+  "family": "default",
+  "id": "cap:retry-and-backoff-policies:configure-initial-attempt-delay",
+  "name": "Configure initial attempt delay",
+  "rule": {
+   "given": "a backoff configuration is provided",
+   "then": "it defaults to false",
+   "when": "the delay for the first attempt is not explicitly set"
+  },
+  "sources": [
+   "pcap:javascript:exponential-backoff:configure-initial-attempt-delay"
+  ]
+ },
+ {
+  "description": "The user can define a limit on how many times the function is attempted before stopping.",
+  "domain_id": "dom:retry-and-backoff-policies",
+  "effect_tags": [
+   "network",
+   "raises-error",
+   "reads-config"
+  ],
+  "examples": [
+   {
+    "input": "numOfAttempts: 3",
+    "outcome": "Execution stops after the 3rd failed attempt."
+   },
+   {
+    "input": "numOfAttempts: 1",
+    "outcome": "Only one attempt is made; no retries occur."
+   },
+   {
+    "input": "retry: 3",
+    "outcome": "request retries up to 3 times"
+   },
+   {
+    "input": "retry: 0",
+    "outcome": "request does not retry"
+   }
+  ],
+  "family": "bound-range",
+  "id": "cap:retry-and-backoff-policies:configure-maximum-retry-attempts",
+  "name": "Configure maximum retry attempts",
+  "rule": {
+   "given": "a configuration for the maximum number of attempts",
+   "then": "execution stops once the specified number of attempts is reached",
+   "when": "the function fails repeatedly"
+  },
+  "sources": [
+   "pcap:javascript:exponential-backoff:configure-maximum-retry-attempts",
+   "pcap:typescript:retry-axios:configure-maximum-retry-attempts"
+  ]
+ },
+ {
+  "description": "The user can decide if the first execution should be delayed or happen immediately.",
+  "domain_id": "dom:retry-and-backoff-policies",
+  "effect_tags": [
+   "reads-config"
+  ],
+  "examples": [
+   {
+    "input": "delayFirstAttempt: true",
+    "outcome": "The first call occurs after the specified startingDelay."
+   },
+   {
+    "input": "delayFirstAttempt: false",
+    "outcome": "The first call occurs immediately without a delay."
+   }
+  ],
+  "family": "other",
+  "id": "cap:retry-and-backoff-policies:control-initial-attempt-delay",
+  "name": "Control initial attempt delay",
+  "rule": {
+   "given": "a boolean flag for delaying the first attempt",
+   "then": "the function is either called after the starting delay or without any delay",
+   "when": "the process starts"
+  },
+  "sources": [
+   "pcap:javascript:exponential-backoff:control-initial-attempt-delay"
+  ]
+ },
+ {
+  "description": "The wait time between retries can be determined by a custom function that returns a number of milliseconds.",
+  "domain_id": "dom:retry-and-backoff-policies",
+  "effect_tags": [
+   "time"
+  ],
+  "examples": [
+   {
+    "input": "context => Math.random() * 500",
+    "outcome": "a random number between 0 and 500"
+   },
+   {
+    "input": "context => 1000",
+    "outcome": "1000"
+   }
+  ],
+  "family": "bound-range",
+  "id": "cap:retry-and-backoff-policies:custom-delay-logic-via-function",
+  "name": "Custom delay logic via function",
+  "rule": {
+   "given": "a function is provided to determine the backoff",
+   "then": "it executes the function and uses the returned numeric value as the delay",
+   "when": "the policy calculates the next delay"
+  },
+  "sources": [
+   "pcap:javascript:cockatiel:custom-delay-logic-via-function"
+  ]
+ },
+ {
+  "description": "A user-provided function can determine whether to continue retrying based on the error or attempt count.",
+  "domain_id": "dom:retry-and-backoff-policies",
+  "effect_tags": [
+   "network",
+   "raises-error",
+   "reads-config"
+  ],
+  "examples": [
+   {
+    "input": "retry: (e) => e.status === 500",
+    "outcome": "Retries only on 500 errors; stops on other error statuses."
+   },
+   {
+    "input": "retry: () => false",
+    "outcome": "Execution ends immediately after the first failure."
+   },
+   {
+    "input": "shouldRetry: err => true",
+    "outcome": "request always retries (until max limit)"
+   },
+   {
+    "input": "shouldRetry: err => false",
+    "outcome": "request never retries"
+   }
+  ],
+  "family": "collection",
+  "id": "cap:retry-and-backoff-policies:custom-retry-decision-logic",
+  "name": "Custom retry decision logic",
+  "rule": {
+   "given": "a custom retry predicate function",
+   "then": "the process continues if the function returns true and stops if it returns false",
+   "when": "an attempt fails"
+  },
+  "sources": [
+   "pcap:javascript:exponential-backoff:custom-retry-decision-logic",
+   "pcap:typescript:retry-axios:custom-retry-decision-logic"
+  ]
+ },
+ {
+  "description": "Errors can be categorized as either temporary (transient) or final (permanent) to determine if a retry should occur.",
+  "domain_id": "dom:retry-and-backoff-policies",
+  "effect_tags": [
+   "raises-error"
+  ],
+  "examples": [
+   {
+    "input": "Error::transient(e)",
+    "outcome": "retry mechanism continues to attempt the operation"
+   },
+   {
+    "input": "Error::permanent(e)",
+    "outcome": "retry mechanism stops and returns the error"
+   }
+  ],
+  "family": "error-reporting",
+  "id": "cap:retry-and-backoff-policies:distinguish-transient-and-permanent-errors",
+  "name": "distinguish transient and permanent errors",
+  "rule": {
+   "given": "an error occurring during an operation",
+   "then": "it is treated as either transient or permanent",
+   "when": "the error is wrapped in the library's error type"
+  },
+  "sources": [
+   "pcap:rust:backoff:distinguish-transient-and-permanent-errors"
+  ]
+ },
+ {
+  "description": "A function can be wrapped by a policy to run it through specific fault handling behaviors.",
+  "domain_id": "dom:retry-and-backoff-policies",
+  "effect_tags": [
+   "raises-error",
+   "reads-input",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "execute(() => 'success')",
+    "outcome": "Promise.resolve('success')"
+   },
+   {
+    "input": "execute(() => { throw new Error('fail') })",
+    "outcome": "Promise.reject(Error('fail'))"
+   }
+  ],
+  "family": "other",
+  "id": "cap:retry-and-backoff-policies:execute-function-with-policy-behavior",
+  "name": "execute function with policy behavior",
+  "rule": {
+   "given": "a function and a policy",
+   "then": "the function runs according to the policy's behavior and returns its result in a promise",
+   "when": "the execute method is called with the function"
+  },
+  "sources": [
+   "pcap:javascript:cockatiel:execute-function-with-policy-behavior"
+  ]
+ },
+ {
+  "description": "The user can set an upper bound on the time spent waiting between consecutive retries.",
+  "domain_id": "dom:retry-and-backoff-policies",
+  "effect_tags": [
+   "reads-config"
+  ],
+  "examples": [
+   {
+    "input": "maxDelay: 1000",
+    "outcome": "The wait time between attempts will never exceed 1000ms."
+   },
+   {
+    "input": "maxDelay: 5000",
+    "outcome": "The wait time between attempts will never exceed 5000ms."
+   }
+  ],
+  "family": "bound-range",
+  "id": "cap:retry-and-backoff-policies:limit-maximum-delay-between-attempts",
+  "name": "Limit maximum delay between attempts",
+  "rule": {
+   "given": "a maximum delay value in milliseconds",
+   "then": "the delay is capped at the specified maximum value",
+   "when": "the calculated backoff exceeds this limit"
+  },
+  "sources": [
+   "pcap:javascript:exponential-backoff:limit-maximum-delay-between-attempts"
+  ]
+ },
+ {
+  "description": "A policy can return a predefined value or the result of a factory function when the executed operation fails.",
+  "domain_id": "dom:retry-and-backoff-policies",
+  "effect_tags": [
+   "raises-error",
+   "reads-input",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "fallback(handleType(DatabaseError), 'cached-value')",
+    "outcome": "'cached-value'"
+   },
+   {
+    "input": "fallback(handleType(DatabaseError), () => getStaleData())",
+    "outcome": "result of getStaleData()"
+   }
+  ],
+  "family": "default",
+  "id": "cap:retry-and-backoff-policies:provide-fallback-value-on-failure",
+  "name": "provide fallback value on failure",
+  "rule": {
+   "given": "a fallback policy is configured with a value or factory",
+   "then": "the policy returns the provided value or the result of the factory function",
+   "when": "the executed function fails"
+  },
+  "sources": [
+   "pcap:javascript:cockatiel:provide-fallback-value-on-failure"
+  ]
+ },
+ {
+  "description": "The utility allows a promise-returning function to be retried using an exponential delay between each attempt.",
+  "domain_id": "dom:retry-and-backoff-policies",
+  "effect_tags": [
+   "network",
+   "raises-error",
+   "time"
+  ],
+  "examples": [
+   {
+    "input": "backOff(() => fetch('weather-endpoint'))",
+    "outcome": "Promise resolving with the weather response after potential retries"
+   },
+   {
+    "input": "backOff(() => Promise.reject('Error'))",
+    "outcome": "Promise rejecting with 'Error' after all retry attempts are exhausted"
+   }
+  ],
+  "family": "bound-range",
+  "id": "cap:retry-and-backoff-policies:retry-function-with-exponential-delay",
+  "name": "retry function with exponential delay",
+  "rule": {
+   "given": "a promise-returning function is provided",
+   "then": "it is executed again after an exponentially increasing delay",
+   "when": "the function fails and needs to be retried"
+  },
+  "sources": [
+   "pcap:javascript:exponential-backoff:retry-function-with-exponential-delay"
+  ]
+ },
+ {
+  "description": "The library allows executing a fallible operation multiple times based on a defined backoff strategy.",
+  "domain_id": "dom:retry-and-backoff-policies",
+  "effect_tags": [
+   "network",
+   "raises-error",
+   "time"
+  ],
+  "examples": [
+   {
+    "input": "retry(&mut ExponentialBackoff::default(), || Err(Error::transient(io::Error::new(ErrorKind::Other, \"fail\"))))",
+    "outcome": "operation is executed multiple times with increasing delays"
+   },
+   {
+    "input": "retry(&mut ExponentialBackoff::default(), || Ok(()))",
+    "outcome": "operation is executed once and returns Ok"
+   }
+  ],
+  "family": "collection",
+  "id": "cap:retry-and-backoff-policies:retry-operations-with-backoff-policies",
+  "name": "retry operations with backoff policies",
+  "rule": {
+   "given": "a fallible operation and a backoff policy",
+   "then": "the operation is retried according to the specified policy",
+   "when": "the operation is passed to the retry mechanism"
+  },
+  "sources": [
+   "pcap:rust:backoff:retry-operations-with-backoff-policies"
+  ]
+ },
+ {
+  "description": "A backoff policy can follow a predefined sequence of delays and repeat the last one indefinitely once the list is exhausted.",
+  "domain_id": "dom:retry-and-backoff-policies",
+  "effect_tags": [
+   "time"
+  ],
+  "examples": [
+   {
+    "input": "[100, 200, 500]",
+    "outcome": "100ms, then 200ms, then 500ms, then 500ms..."
+   },
+   {
+    "input": "[10, 20]",
+    "outcome": "10ms, then 20ms, then 20ms..."
+   }
+  ],
+  "family": "bound-length",
+  "id": "cap:retry-and-backoff-policies:sequential-delay-with-final-value-persistence",
+  "name": "Sequential delay with final value persistence",
+  "rule": {
+   "given": "a list of delays is provided",
+   "then": "the delay from the final element of the list is used for all subsequent attempts",
+   "when": "the number of retry attempts exceeds the length of the list"
+  },
+  "sources": [
+   "pcap:javascript:cockatiel:sequential-delay-with-final-value-persistence"
+  ]
+ },
+ {
+  "description": "A backoff policy can maintain and update a state object alongside the calculated delay.",
+  "domain_id": "dom:retry-and-backoff-policies",
+  "effect_tags": [
+   "raises-error",
+   "secrets",
+   "time"
+  ],
+  "examples": [
+   {
+    "input": "{ delay: 100, state: 'first_error' }",
+    "outcome": "delay of 100ms and state set to 'first_error'"
+   },
+   {
+    "input": "{ delay: 200, state: 'second_error' }",
+    "outcome": "delay of 200ms and state updated to 'second_error'"
+   }
+  ],
+  "family": "structure",
+  "id": "cap:retry-and-backoff-policies:stateful-backoff-with-custom-state-tracking",
+  "name": "Stateful backoff with custom state tracking",
+  "rule": {
+   "given": "a function is provided that returns both a state and a delay",
+   "then": "the returned state is stored and passed back into the function for the next attempt",
+   "when": "the backoff is calculated"
+  },
+  "sources": [
+   "pcap:javascript:cockatiel:stateful-backoff-with-custom-state-tracking"
+  ]
+ },
+ {
+  "description": "The policy can treat specific return value types or those matching a filter as errors to trigger retry logic.",
+  "domain_id": "dom:retry-and-backoff-policies",
+  "effect_tags": [
+   "network",
+   "raises-error",
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "handleResultType(ReturnedNetworkError); new ReturnedNetworkError()",
+    "outcome": "treated as error"
+   },
+   {
+    "input": "handleResultType(HttpResult, res => res.statusCode === 503); { statusCode: 503 }",
+    "outcome": "treated as error"
+   },
+   {
+    "input": "handleResultType(HttpResult, res => res.statusCode === 503); { statusCode: 200 }",
+    "outcome": "not treated as error"
+   }
+  ],
+  "family": "presence",
+  "id": "cap:retry-and-backoff-policies:treat-return-values-as-errors",
+  "name": "treat return values as errors",
+  "rule": {
+   "given": "a class constructor and optional filter are provided",
+   "then": "the value is treated as an error if it is an instance of the class and passes the filter",
+   "when": "the wrapped function returns a value"
+  },
+  "sources": [
+   "pcap:javascript:cockatiel:treat-return-values-as-errors"
   ]
  },
  {
@@ -15987,6 +17903,652 @@
   },
   "sources": [
    "pcap:ruby:rspec:verify-value-equality"
+  ]
+ },
+ {
+  "description": "Ensures that an explicit alias refers to the exact same value as its corresponding anchor.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "raises-error"
+  ],
+  "examples": [
+   {
+    "input": "v.C = &T{A: 1}; v.D = &T{A: 2}; // tags: C `yaml:\"c,anchor=x\"`, D `yaml:\"d,alias=x\"`",
+    "outcome": "error"
+   },
+   {
+    "input": "v.C = &T{A: 1}; v.D = nil; // tags: C `yaml:\"c,anchor=x\"`, D `yaml:\"d,alias=x\"`",
+    "outcome": "error"
+   }
+  ],
+  "family": "error-reporting",
+  "id": "cap:yaml-parsing-and-serialisation:alias-value-validation",
+  "name": "alias value validation",
+  "rule": {
+   "given": "an explicit alias name is specified in the metadata",
+   "then": "an error is raised",
+   "when": "the value of the alias differs from the value of the anchor"
+  },
+  "sources": [
+   "pcap:go:go-yaml:alias-value-validation"
+  ]
+ },
+ {
+  "description": "The parser can attempt to validate data against multiple schemas in a specified order until one succeeds.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "raises-error",
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "a: yes",
+    "outcome": "{\"a\": True}"
+   },
+   {
+    "input": "a: 5",
+    "outcome": "{\"a\": 5}"
+   },
+   {
+    "input": "a: A",
+    "outcome": "strictyaml.exceptions.YAMLValidationError"
+   }
+  ],
+  "family": "coercion",
+  "id": "cap:yaml-parsing-and-serialisation:alternative-schema-validation",
+  "name": "alternative schema validation",
+  "rule": {
+   "given": "a set of alternative schemas defined with an OR operator",
+   "then": "it succeeds if any of the schemas match, otherwise it raises an exception",
+   "when": "the input is parsed against these alternatives"
+  },
+  "sources": [
+   "pcap:python:strictyaml:alternative-schema-validation"
+  ]
+ },
+ {
+  "description": "Automatically converts repeated pointer references to aliases when an anchor is defined.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "v.C = &T{A: 1}; v.D = v.C; // tags: C `yaml:\"c,anchor=x\"`",
+    "outcome": "c: &x\n  a: 1\nd: *x"
+   },
+   {
+    "input": "v.C = &T{A: 5}; v.D = v.C; // tags: C `yaml:\"c,anchor=z\"`",
+    "outcome": "c: &z\n  a: 5\nd: *z"
+   }
+  ],
+  "family": "coercion",
+  "id": "cap:yaml-parsing-and-serialisation:automatic-alias-for-identical-pointers",
+  "name": "automatic alias for identical pointers",
+  "rule": {
+   "given": "a value specified for an anchor is a pointer type and another field shares the same address",
+   "then": "the duplicate reference is automatically set as an alias",
+   "when": "the data is serialized"
+  },
+  "sources": [
+   "pcap:go:go-yaml:automatic-alias-for-identical-pointers"
+  ]
+ },
+ {
+  "description": "Allows a YAML document to reference anchors that were defined in a separate file.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "FileA: '&default {timeout: 30}', FileB: '*default'",
+    "outcome": "{timeout: 30}"
+   },
+   {
+    "input": "FileA: '&user {id: 1}', FileB: 'profile: *user'",
+    "outcome": "profile: {id: 1}"
+   }
+  ],
+  "family": "source",
+  "id": "cap:yaml-parsing-and-serialisation:cross-file-anchor-referencing",
+  "name": "Cross-file anchor referencing",
+  "rule": {
+   "given": "An anchor defined in File A and an alias in File B",
+   "then": "The alias in File B is resolved using the value from File A",
+   "when": "File B is parsed with reference to File A"
+  },
+  "sources": [
+   "pcap:go:go-yaml:cross-file-anchor-referencing"
+  ]
+ },
+ {
+  "description": "Objects that cannot be built incrementally can use a temporary carrier and a finalization step.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "!point [1, 2]",
+    "outcome": "ImmutablePoint(1, 2)"
+   },
+   {
+    "input": "!list [x, y]",
+    "outcome": "ImmutableList(['x', 'y'])}], "
+   },
+   {
+    "input": "!set [a, b]",
+    "outcome": "ImmutableSet(['a', 'b'])"
+   }
+  ],
+  "family": "collection",
+  "id": "cap:yaml-parsing-and-serialisation:deferred-object-finalization",
+  "name": "deferred object finalization",
+  "rule": {
+   "given": "a tag is defined with create, addItem, and finalize",
+   "then": "the finalize function is called to produce the final object",
+   "when": "all elements of the collection have been collected in the temporary carrier"
+  },
+  "sources": [
+   "pcap:typescript:js-yaml:deferred-object-finalization"
+  ]
+ },
+ {
+  "description": "Parse a YAML formatted string into a structured data object.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "reads-input",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "\"a: 1\\nb: c\"",
+    "outcome": "struct { A int; B string }{ A: 1, B: \"c\" }"
+   },
+   {
+    "input": "\"foo: 1\\nbar: c\"",
+    "outcome": "struct { A int `yaml:\"foo\"`; B string `yaml:\"bar\"` }{ A: 1, B: \"c\" }"
+   }
+  ],
+  "family": "pattern",
+  "id": "cap:yaml-parsing-and-serialisation:deserialize-yaml-to-data",
+  "name": "Deserialize YAML to data",
+  "rule": {
+   "given": "a YAML string \"a: 1\\nb: c\"",
+   "then": "the struct fields are populated as A=1 and B=\"c\"",
+   "when": "the string is unmarshaled into a struct with fields A and B"
+  },
+  "sources": [
+   "pcap:go:go-yaml:deserialize-yaml-to-data"
+  ]
+ },
+ {
+  "description": "The library prevents combining multiple map validators using the OR operator.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "raises-error"
+  ],
+  "examples": [
+   {
+    "input": "Map({\"a\": Str()}) | Map({\"b\": Str()})",
+    "outcome": "strictyaml.exceptions.InvalidValidatorError"
+   },
+   {
+    "input": "a: x",
+    "outcome": "strictyaml.exceptions.InvalidValidatorError"
+   }
+  ],
+  "family": "coercion",
+  "id": "cap:yaml-parsing-and-serialisation:disallow-multiple-map-alternatives",
+  "name": "disallow multiple map alternatives",
+  "rule": {
+   "given": "two or more map validators combined with an OR operator",
+   "then": "an invalid validator error is raised",
+   "when": "the parser is initialized with this schema"
+  },
+  "sources": [
+   "pcap:python:strictyaml:disallow-multiple-map-alternatives"
+  ]
+ },
+ {
+  "description": "The library prevents combining multiple sequence validators using the OR operator.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "raises-error"
+  ],
+  "examples": [
+   {
+    "input": "Seq(Int()) | Seq(Str())",
+    "outcome": "strictyaml.exceptions.InvalidValidatorError"
+   },
+   {
+    "input": "- 1\n- 2",
+    "outcome": "strictyaml.exceptions.InvalidValidatorError"
+   }
+  ],
+  "family": "coercion",
+  "id": "cap:yaml-parsing-and-serialisation:disallow-multiple-sequence-alternatives",
+  "name": "disallow multiple sequence alternatives",
+  "rule": {
+   "given": "two or more sequence validators combined with an OR operator",
+   "then": "an invalid validator error is raised",
+   "when": "the parser is initialized with this schema"
+  },
+  "sources": [
+   "pcap:python:strictyaml:disallow-multiple-sequence-alternatives"
+  ]
+ },
+ {
+  "description": "Allows defining specific names for anchors and aliases via metadata tags to create references in the output.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "v.C = &T{A: 1, B: \"hello\"}; v.D = v.C; // tags: C `yaml:\"c,anchor=x\"`, D `yaml:\"d,alias=x\"`",
+    "outcome": "c: &x\n  a: 1\n  b: hello\nd: *x"
+   },
+   {
+    "input": "v.C = &T{A: 2}; v.D = v.C; // tags: C `yaml:\"c,anchor=y\"`, D `yaml:\"d,alias=y\"`",
+    "outcome": "c: &y\n  a: 2\nd: *y"
+   }
+  ],
+  "family": "coercion",
+  "id": "cap:yaml-parsing-and-serialisation:explicit-anchor-and-alias-encoding",
+  "name": "explicit anchor and alias encoding",
+  "rule": {
+   "given": "a data structure where one field is tagged as an anchor and another as an alias with the same name, and both point to the same memory address",
+   "then": "the first occurrence is marked with the anchor name and the second with the alias reference",
+   "when": "the data is serialized to YAML"
+  },
+  "sources": [
+   "pcap:go:go-yaml:explicit-anchor-and-alias-encoding"
+  ]
+ },
+ {
+  "description": "Use JSON metadata tags for field mapping when YAML tags are absent.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "\"foo: 1\"",
+    "outcome": "struct { A int `json:\"foo\"` }{ A: 1 }"
+   },
+   {
+    "input": "\"bar: c\"",
+    "outcome": "struct { B string `json:\"bar\"` }{ B: \"c\" }"
+   }
+  ],
+  "family": "default",
+  "id": "cap:yaml-parsing-and-serialisation:fallback-to-json-tags",
+  "name": "Fallback to JSON tags",
+  "rule": {
+   "given": "a YAML key \"foo\" and a struct field with tag `json:\"foo\"` but no yaml tag",
+   "then": "the value of \"foo\" is assigned to that field",
+   "when": "the YAML is unmarshaled into the struct"
+  },
+  "sources": [
+   "pcap:go:go-yaml:fallback-to-json-tags"
+  ]
+ },
+ {
+  "description": "Collection types can be built step-by-step by creating an instance and adding items or pairs individually.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "!point [10, 20]",
+    "outcome": "Point { x: 10, y: 20 }"
+   },
+   {
+    "input": "!list [a, b]",
+    "outcome": "List { items: ['a', 'b'] }}], "
+   },
+   {
+    "input": "!map {k: v}",
+    "outcome": "Map { k: v }"
+   }
+  ],
+  "family": "coercion",
+  "id": "cap:yaml-parsing-and-serialisation:incremental-collection-construction",
+  "name": "incremental collection construction",
+  "rule": {
+   "given": "a sequence or mapping tag is defined with create and addItem/addPair",
+   "then": "it calls the creation function once and the addition function for each element",
+   "when": "the parser processes the collection elements"
+  },
+  "sources": [
+   "pcap:typescript:js-yaml:incremental-collection-construction"
+  ]
+ },
+ {
+  "description": "The library can use JSON tags for field mapping, with YAML tags taking precedence if both are present.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "reads-input",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "Struct: {Field string `json:\"j_name\" yaml:\"y_name\"}, YAML: 'y_name: Alice'",
+    "outcome": "Field = 'Alice'"
+   },
+   {
+    "input": "Struct: {Field string `json:\"j_name\"}, YAML: 'j_name: Bob'",
+    "outcome": "Field = 'Bob'"
+   }
+  ],
+  "family": "source",
+  "id": "cap:yaml-parsing-and-serialisation:json-tag-compatibility",
+  "name": "JSON tag compatibility",
+  "rule": {
+   "given": "A struct containing both 'yaml' and 'json' tags",
+   "then": "The value of the 'yaml' tag is used; otherwise, the 'json' tag is used",
+   "when": "The struct is parsed from or serialized to YAML"
+  },
+  "sources": [
+   "pcap:go:go-yaml:json-tag-compatibility"
+  ]
+ },
+ {
+  "description": "Use metadata tags to define the mapping between YAML keys and data structure fields.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "\"foo: 1\"",
+    "outcome": "struct { A int `yaml:\"foo\"` }{ A: 1 }"
+   },
+   {
+    "input": "\"bar: c\"",
+    "outcome": "struct { B string `yaml:\"bar\"` }{ B: \"c\" }"
+   }
+  ],
+  "family": "bound-range",
+  "id": "cap:yaml-parsing-and-serialisation:map-fields-using-tags",
+  "name": "Map fields using tags",
+  "rule": {
+   "given": "a YAML key \"foo\" and a struct field with tag `yaml:\"foo\"`",
+   "then": "the value of \"foo\" is assigned to that specific field",
+   "when": "the YAML is unmarshaled into the struct"
+  },
+  "sources": [
+   "pcap:go:go-yaml:map-fields-using-tags"
+  ]
+ },
+ {
+  "description": "Keys that contain their default values are excluded from the output YAML to keep the document concise.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "reads-input",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "OrderedDict([(\"a\", 1), (\"b\", False)])",
+    "outcome": "a: 1"
+   },
+   {
+    "input": "{\"a\": 1, \"b\": False}",
+    "outcome": "a: 1"
+   },
+   {
+    "input": "a: 1",
+    "outcome": "OrderedDict([(\"a\", 1), (\"b\", False)])}"
+   },
+   {
+    "input": "a: 1",
+    "outcome": "OrderedDict([(\"a\", 1), (\"b\", None)])}"
+   }
+  ],
+  "family": "pattern",
+  "id": "cap:yaml-parsing-and-serialisation:omit-default-values-during-serialisation",
+  "name": "omit default values during serialisation",
+  "rule": {
+   "given": "a data structure containing a value that matches the defined default for an optional key",
+   "then": "the key and its default value are not written to the output",
+   "when": "the data is converted back to YAML"
+  },
+  "sources": [
+   "pcap:python:strictyaml:omit-default-values-during-serialisation",
+   "pcap:python:strictyaml:provide-default-values-for-missing-keys"
+  ]
+ },
+ {
+  "description": "The YAML 1.1 set tag is parsed into a native Set collection.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "!!set { one, two }",
+    "outcome": "Set { 'one', 'two' }"
+   },
+   {
+    "input": "!!set { a, b, c }",
+    "outcome": "Set { 'a', 'b', 'c' }"
+   }
+  ],
+  "family": "coercion",
+  "id": "cap:yaml-parsing-and-serialisation:parse-yaml-set-tag",
+  "name": "parse yaml set tag",
+  "rule": {
+   "given": "a YAML string containing the !!set tag and a schema supporting YAML 1.1",
+   "then": "it produces a Set object containing the specified elements",
+   "when": "the string is loaded"
+  },
+  "sources": [
+   "pcap:typescript:js-yaml:parse-yaml-set-tag"
+  ]
+ },
+ {
+  "description": "Tags using a temporary carrier for finalization cannot be recursively referenced via anchors.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "raises-error",
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "&id !point [*id, 1]",
+    "outcome": "Error"
+   },
+   {
+    "input": "&id !list [*id]",
+    "outcome": "Error"
+   }
+  ],
+  "family": "coercion",
+  "id": "cap:yaml-parsing-and-serialisation:prevent-recursive-aliasing-of-deferred-types",
+  "name": "prevent recursive aliasing of deferred types",
+  "rule": {
+   "given": "a tag uses a temporary carrier and finalize",
+   "then": "the parser throws an error",
+   "when": "the input YAML contains an anchor for this tag that is aliased within its own definition"
+  },
+  "sources": [
+   "pcap:typescript:js-yaml:prevent-recursive-aliasing-of-deferred-types"
+  ]
+ },
+ {
+  "description": "Ensures that a scalar value in a YAML document is one of a predefined set of allowed items.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "reads-input",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "a: A",
+    "outcome": "{\"a\": \"A\"}"
+   },
+   {
+    "input": "a: B",
+    "outcome": "{\"a\": \"B\"}"
+   }
+  ],
+  "family": "choice",
+  "id": "cap:yaml-parsing-and-serialisation:restrict-scalar-values-to-a-set",
+  "name": "Restrict scalar values to a set",
+  "rule": {
+   "given": "A schema defining a set of allowed scalar values",
+   "then": "The value is successfully parsed",
+   "when": "The YAML input contains a value within that set"
+  },
+  "sources": [
+   "pcap:python:strictyaml:restrict-scalar-values-to-a-set"
+  ]
+ },
+ {
+  "description": "Convert a structured data object into a YAML formatted byte sequence.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "reads-input",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "struct { A int; B string }{ A: 1, B: \"hello\" }",
+    "outcome": "\"a: 1\\nb: hello\\n\""
+   },
+   {
+    "input": "struct { A int `yaml:\"foo\"`; B string `yaml:\"bar\"` }{ A: 1, B: \"c\" }",
+    "outcome": "\"foo: 1\\nbar: c\\n\""
+   }
+  ],
+  "family": "pattern",
+  "id": "cap:yaml-parsing-and-serialisation:serialize-data-to-yaml",
+  "name": "Serialize data to YAML",
+  "rule": {
+   "given": "a struct with fields A=1 and B=\"hello\"",
+   "then": "the result is \"a: 1\\nb: hello\\n\"",
+   "when": "the object is marshaled to YAML"
+  },
+  "sources": [
+   "pcap:go:go-yaml:serialize-data-to-yaml"
+  ]
+ },
+ {
+  "description": "A mapping can be defined where certain key-value pairs are not required for the input to be valid.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "a: 1",
+    "outcome": "{\"a\": 1}"
+   },
+   {
+    "input": "a: 1\nb: yes",
+    "outcome": "{\"a\": 1, \"b\": True}"
+   }
+  ],
+  "family": "presence",
+  "id": "cap:yaml-parsing-and-serialisation:validate-optional-mapping-keys",
+  "name": "validate optional mapping keys",
+  "rule": {
+   "given": "a schema defining a key as optional",
+   "then": "the input is successfully parsed without the missing key",
+   "when": "the input YAML is missing that optional key"
+  },
+  "sources": [
+   "pcap:python:strictyaml:validate-optional-mapping-keys"
+  ]
+ },
+ {
+  "description": "Throws an error when a scalar value is not present in the allowed list or is blank.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "raises-error",
+   "reads-input"
+  ],
+  "examples": [
+   {
+    "input": "a: D",
+    "outcome": "strictyaml.exceptions.YAMLValidationError: when expecting one of: A, B, C found arbitrary text"
+   },
+   {
+    "input": "a:",
+    "outcome": "strictyaml.exceptions.YAMLValidationError: when expecting one of: A, B, C found a blank string"
+   }
+  ],
+  "family": "collection",
+  "id": "cap:yaml-parsing-and-serialisation:validate-scalar-values-against-a-set",
+  "name": "Validate scalar values against a set",
+  "rule": {
+   "given": "A schema defining a set of allowed scalar values",
+   "then": "A validation exception is raised",
+   "when": "The YAML input contains a value not in the set or a blank string"
+  },
+  "sources": [
+   "pcap:python:strictyaml:validate-scalar-values-against-a-set"
+  ]
+ },
+ {
+  "description": "Prevents the serialization of a value to YAML if it does not belong to the allowed set.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "raises-error",
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "yaml['a'] = \"D\"",
+    "outcome": "strictyaml.exceptions.YAMLSerializationError: Got 'D' when  expecting one of: A, B, C"
+   },
+   {
+    "input": "yaml['a'] = \"B\"",
+    "outcome": "a: B"
+   }
+  ],
+  "family": "coercion",
+  "id": "cap:yaml-parsing-and-serialisation:validate-serialized-scalar-values",
+  "name": "Validate serialized scalar values",
+  "rule": {
+   "given": "A parsed object with a restricted scalar field",
+   "then": "A serialization error is raised",
+   "when": "The field is updated to a value not in the allowed set and then serialized"
+  },
+  "sources": [
+   "pcap:python:strictyaml:validate-serialized-scalar-values"
+  ]
+ },
+ {
+  "description": "The library can serialize structures using merge keys and aliases to embed default values into other objects.",
+  "domain_id": "dom:yaml-parsing-and-serialisation",
+  "effect_tags": [
+   "writes-output"
+  ],
+  "examples": [
+   {
+    "input": "Person{Person: &Person{Name: \"John Smith\", Age: 20}, Name: \"Ken\", Age: 10}",
+    "outcome": "- <<: *default\n  name: Ken\n  age: 10"
+   },
+   {
+    "input": "Person{Person: &Person{Name: \"John Smith\", Age: 20}}",
+    "outcome": "- <<: *default"
+   }
+  ],
+  "family": "default",
+  "id": "cap:yaml-parsing-and-serialisation:yaml-merge-key-and-alias-support",
+  "name": "YAML merge key and alias support",
+  "rule": {
+   "given": "A structure is defined with a field tagged for inlining and aliasing, and that field is populated with a reference to another object",
+   "then": "The output uses the merge key syntax (<<: *alias) to refer to the anchored default object",
+   "when": "The structure is marshaled to YAML"
+  },
+  "sources": [
+   "pcap:go:go-yaml:yaml-merge-key-and-alias-support"
   ]
  }
 ]

@@ -101,7 +101,9 @@ def inv_validates_on_path(spec: Any) -> list[str]:
     for p, ops in params.items():
         ids = {o.id for o in ops}
         consumed = {a for o in ops for a in o.after if a in ids}
-        sinks = [o for o in ops if o.id not in consumed and o.op not in ("record_state",)]
+        # v1.9 E1: config_lookup says where the config source reads; it is not on the value's data path
+        sinks = [o for o in ops if o.id not in consumed and o.op not in ("record_state", "config_lookup",
+                                                                          "default_rule")]  # v1.9 E3 likewise
         vals = [o for o in ops if o.op == "validate"]
         if not vals:
             continue

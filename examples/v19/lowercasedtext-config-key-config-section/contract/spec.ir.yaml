@@ -1,0 +1,61 @@
+# Set B candidate v19-e1-code-01. Source: world-gap scn:inheriting-arguments-from-parent-parsers:1bcba855. Run: v19-e1-code.
+# Chosen by: heuristic (model: none): the gap, the attach point and the rules, from code-made lists.
+# Names, this specification, tests, wrong solutions and code: produced by code. Do not edit.
+schema_version: repoforge-ir/1
+id: lowercasedtext-config-key-config-section
+kind: feature
+title: 'LowercasedText, config_key, config_section: new parameter type'
+summary: 'New API LowercasedText, config_key, config_section (a NEW parameter type, used by an option): lower-case
+  the value before any check; read the value from a key path of the configuration file mapping before the option''s
+  own entry; inherit the value from a parent section of the configuration file mapping.'
+provenance: world-gap
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}
+api:
+- {kind: new_type, owner: click, name: LowercasedText, signature: click.LowercasedText(), metavar: LOWERCASEDTEXT,
+  value_type: lowercasedtext, doc: 'A parameter type that does the following: lower-case the value before any check.'}
+- {kind: new_parameter, owner: Option, name: config_key, value_type: str, signature: 'click.Option(..., config_key=None)',
+  doc: A dotted key path into the configuration file mapping; the option reads its value there before its own entry.}
+- {kind: new_parameter, owner: Option, name: config_section, value_type: str, signature: 'click.Option(..., config_section=None)',
+  doc: A parent section of the configuration file mapping; the option inherits the section's entry for its own name.}
+command:
+  name: cli
+  params:
+  - name: text
+    kind: option
+    type: LowercasedText
+    envvar: APP_TEXT
+    decls: [--text]
+    api_args: {config_key: settings.text, config_section: common}
+  - name: name
+    decls: [--name]
+ops:
+- {id: text_cli, op: read_source, param: text, source: cli}
+- {id: name_cli, op: read_source, param: name, source: cli}
+- {id: text_env, op: read_source, param: text, source: env}
+- {id: text_con, op: read_source, param: text, source: config}
+- {id: text_def, op: read_source, param: text, source: default}
+- {id: name_con, op: read_source, param: name, source: config}
+- {id: name_def, op: read_source, param: name, source: default}
+- id: text_src
+  op: resolve_precedence
+  param: text
+  order: [cli, env, config, default]
+  after: [text_cli, text_env, text_con, text_def]
+- id: name_src
+  op: resolve_precedence
+  param: name
+  order: [cli, config, default]
+  after: [name_cli, name_con, name_def]
+- id: text_lower
+  op: transform
+  param: text
+  after: [text_src]
+  fn: {kind: lower}
+- id: text_config
+  op: config_lookup
+  param: text
+  path: [settings, text]
+  path_keyword: config_key
+  section: common
+  section_keyword: config_section
+unexpressed: []

@@ -90,7 +90,17 @@ def test_deliverable_checks_read_the_repository():
     s = product_api.submission({}, {})
     d = {x["id"]: x for x in s["deliverables"]}
     assert d["source"]["ok"] and d["disclosure"]["ok"]
-    assert d["explanation"]["ok"] is False  # the video and deck links are the owner's to set
+    # the video and deck links are the owner's (content/submission.yaml); set, they are http(s) URLs
+    assert d["explanation"]["ok"] is True
+    assert all(s["links"][k].startswith("https://") for k in ("repository", "video", "deck", "release"))
+    by = {f["id"]: f for f in s["fields"]}
+    assert by["video"]["resolved"] == s["links"]["video"] and by["deck"]["resolved"] == s["links"]["deck"]
+
+
+def test_submission_links_render_as_links():
+    js = (ROOT / "src/repoforge/ui/static/factory.js").read_text(encoding="utf-8")
+    body = js[js.index("// ---------- submission"):js.index("// ---------- limitations")]
+    assert 'rel: "noopener noreferrer"' in body and "isUrl(f.resolved)" in body and "extLink(s.links[x.link]" in body
 
 
 # ---------------------------------------------------------------- export: key encoding and secret scan
@@ -205,6 +215,59 @@ def test_product_routes_on_a_fresh_trace_folder(server):
     from tests.unit._uiserver import status
 
     assert status(urllib.request.Request(server + "/api/p/file?src=.env")) == 400
+
+
+def test_recorded_run_has_a_state_for_every_step_of_its_flow_including_lean():
+    opts = product_api.run_options({"static": "1"}, {})
+    assert "certify" in [s["id"] for s in opts["flows"]["spec_compiled"]]
+    for spec in opts["specs"]:
+        r = product_api.recorded({"id": spec["id"]}, {})
+        assert r["flow"] == spec["flow"], spec["id"]
+        ids = [s["id"] for s in opts["flows"][spec["flow"]]]
+        steps = {s["id"]: s["status"] for s in r["steps"]}
+        assert set(ids) <= set(steps), (spec["id"], set(ids) - set(steps))
+        assert "fail" not in steps.values(), (spec["id"], steps)   # every listed task was accepted
+    lean = {s["id"]: s for s in product_api.recorded({"id": "click-max-uses"}, {})["steps"]}["certify"]
+    assert lean["status"] == "pass" and lean["output"]["status"] == "certified"
+    assert lean["output"]["source"] == product_api.LEAN_SUMMARY
+
+
+def test_run_it_groups_tasks_by_who_made_them_factory_first():
+    opts = product_api.run_options({"static": "1"}, {})
+    order = [g["id"] for g in opts["groups"]]
+    assert order == ["made", "factory", "local", "cloud", "claude"]  # v1.9 Stage 8: the page's own tasks first
+    assert [g["label"] for g in opts["groups"]][1:] == ["Factory (code)", "Local model", "Cloud model", "Claude Code session"]
+    seen = [s["group"] for s in opts["specs"]]
+    assert seen == sorted(seen, key=order.index)
+    count = {g: seen.count(g) for g in order}
+    assert count == {"made": 0, "factory": 7, "local": 10, "cloud": 3, "claude": 11}  # static: no page-made tasks
+    by = {s["id"]: s for s in opts["specs"]}
+    assert by["click-format-test-result"]["flow"] == "drafting" and by["click-format-help-list"]["flow"] == "localflow"
+    assert by["colorname"]["flow"] == "setb" and not by["colorname"]["counted"]
+    assert all(s["runnable"] == (s["flow"] == "spec_compiled") for s in opts["specs"])
+    # each spec-compiled task points at its own set's spec (specgen specs live in contracts/click/specgen)
+    assert by["click-trim-whitespace"]["spec"] == "contracts/click/specgen/trim-whitespace/spec.ir.yaml"
+    assert all(s["cli"] for s in opts["specs"])
+
+
+def test_recorded_drafting_flows_read_the_attempt_records():
+    cloud = {s["id"]: s for s in product_api.recorded({"id": "click-format-test-result"}, {})["steps"]}
+    assert cloud["spec"]["output"]["backends"] == ["gemini"] and cloud["spec"]["output"]["calls"] >= 1
+    assert cloud["brief"]["output"]["who"] == "code" and cloud["weak-tests"]["status"] == "skip"
+    assert cloud["adversary"]["output"]["wrong_caught"] == cloud["adversary"]["output"]["wrong_drafted"]
+    local = {s["id"]: s for s in product_api.recorded({"id": "click-format-help-list"}, {})["steps"]}
+    tried = local["idea"]["output"]["ideas_tried"]
+    assert [x["name"] for x in tried][-1] == "format-help-list" and len(tried) == 3
+    assert local["next-idea"]["status"] == "pass" and "gemma4:26b" in local["B"]["output"]["models"]
+    setb = {s["id"]: s for s in product_api.recorded({"id": "colorname"}, {})["steps"]}
+    assert setb["gap"]["output"]["who"] == "model (gemma4:31b)" and setb["spec"]["output"]["who"] == "code"
+    assert product_api.recorded({"id": "colorname"}, {})["harbor"]["verdict"] == "ACCEPTED"
+
+
+def test_judging_page_spreads_its_cards():
+    js = (ROOT / "src/repoforge/ui/static/factory.js").read_text(encoding="utf-8")
+    body = js[js.index("async function viewFactoryJudging"):js.index("// ---------- submission")]
+    assert "...j.criteria.map(" in body  # DOM append() stringifies an array: "[object HTMLDivElement]"
 
 
 def test_build_twice_figure_comes_from_the_validation_summary():

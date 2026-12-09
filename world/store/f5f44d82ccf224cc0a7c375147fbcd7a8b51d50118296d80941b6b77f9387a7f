@@ -1,0 +1,1753 @@
+{
+ "counts": {
+  "dropped": 4,
+  "dropped_by": {
+   "EXAMPLE_NOT_LITERAL": 1,
+   "QUOTE_NOT_FOUND": 3
+  },
+  "kept": 36,
+  "second_check_supported": 17
+ },
+ "dropped": [
+  {
+   "app": "app:python:nestedtext",
+   "description": "Dictionaries can be defined in a compact form using curly braces and commas on a single line.",
+   "detail": "An inline dictionary starts with an opening brace ({), ends with a matching closing brace (}), and contains inline dicti",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": "QUOTE_NOT_FOUND",
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "{key 1: value 1, key 2: value 2}",
+     "outcome": "{\"key 1\": \"value 1\", \"key 2\": \"value 2\"}"
+    },
+    {
+     "input": "{}",
+     "outcome": "{}"
+    }
+   ],
+   "family": "pattern",
+   "given": "a string starting with '{' and ending with '}' containing key-value pairs separated by colons and commas",
+   "id": "pcap:python:nestedtext:parse-inline-dictionaries",
+   "name": "parse inline dictionaries",
+   "quotes": [],
+   "section": "app:python:nestedtext@c3bff81e7640/doc/basic_syntax.rst#0",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "it results in a dictionary object",
+   "when": "the document is parsed"
+  },
+  {
+   "app": "app:python:nestedtext",
+   "description": "Ordered collections can be defined using a dash followed by a space or newline at the start of a line.",
+   "detail": "A list item is introduced with a list tag: a dash followed by a space or a newline at the start of a line (`-␣` or `-↵`)",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": "QUOTE_NOT_FOUND",
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "- value 1\n- value 2",
+     "outcome": "[\"value 1\", \"value 2\"]"
+    },
+    {
+     "input": "- \n  - value 3a\n  - value 3b",
+     "outcome": "[\n  [\"value 3a\", \"value 3b\"]\n]"
+    }
+   ],
+   "family": "coercion",
+   "given": "a sequence of lines starting with '- ' or '-' followed by a newline",
+   "id": "pcap:python:nestedtext:define-ordered-lists",
+   "name": "define ordered lists",
+   "quotes": [],
+   "section": "app:python:nestedtext@c3bff81e7640/doc/basic_syntax.rst#4235",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "an ordered collection of values is produced",
+   "when": "parsed as a list"
+  },
+  {
+   "app": "app:python:nestedtext",
+   "description": "Lists can be defined compactly on a single line using square brackets and comma separators.",
+   "detail": "An inline list starts with an opening bracket (`[`), ends with a matching closing bracket (`]`), and contains inline val",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": "QUOTE_NOT_FOUND",
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "[value 1, value 2]",
+     "outcome": "[\"value 1\", \"value 2\"]"
+    },
+    {
+     "input": "[]",
+     "outcome": "[]"
+    },
+    {
+     "input": "[ ]",
+     "outcome": "[\"\"]"
+    }
+   ],
+   "family": "normalise-trim",
+   "given": "a string starting with '[' and ending with ']'",
+   "id": "pcap:python:nestedtext:define-inline-lists",
+   "name": "define inline lists",
+   "quotes": [],
+   "section": "app:python:nestedtext@c3bff81e7640/doc/basic_syntax.rst#4235",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "a collection of values is produced, with leading/trailing spaces stripped from strings",
+   "when": "parsed as an inline list"
+  },
+  {
+   "app": "app:typescript:js-yaml",
+   "description": "The library can parse and serialise YAML nodes with arbitrary tag names by matching a specified prefix.",
+   "detail": "!unknown_scalar_tag foo bar",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": "EXAMPLE_NOT_LITERAL",
+   "effects": [
+    "reads-input",
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "!unknown_scalar_tag foo bar",
+     "outcome": "a scalar value associated with tag !unknown_scalar_tag"
+    },
+    {
+     "input": "!unknown_sequence_tag [1, 2, 3]",
+     "outcome": "a sequence value associated with tag !unknown_sequence_tag"
+    }
+   ],
+   "family": "coercion",
+   "given": "a schema definition where tags are matched by a prefix",
+   "id": "pcap:typescript:js-yaml:handle-unknown-custom-tags",
+   "name": "handle unknown custom tags",
+   "quotes": [],
+   "section": "app:typescript:js-yaml@69d0b56e18b9/docs/custom_tags.md#3347",
+   "tags": [
+    "reads-input",
+    "writes-output"
+   ],
+   "then": "the tags are preserved and processed according to the defined node kind handlers",
+   "when": "parsing or dumping YAML containing tags that start with that prefix"
+  }
+ ],
+ "frontier": "not requested",
+ "invalid_answers": 0,
+ "kept": [
+  {
+   "app": "app:go:go-yaml",
+   "description": "Ensures that an explicit alias refers to the exact same value as its corresponding anchor.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "raises-error"
+   ],
+   "examples": [
+    {
+     "input": "v.C = &T{A: 1}; v.D = &T{A: 2}; // tags: C `yaml:\"c,anchor=x\"`, D `yaml:\"d,alias=x\"`",
+     "outcome": "error"
+    },
+    {
+     "input": "v.C = &T{A: 1}; v.D = nil; // tags: C `yaml:\"c,anchor=x\"`, D `yaml:\"d,alias=x\"`",
+     "outcome": "error"
+    }
+   ],
+   "family": "error-reporting",
+   "given": "an explicit alias name is specified in the metadata",
+   "id": "pcap:go:go-yaml:alias-value-validation",
+   "name": "alias value validation",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:go:go-yaml@92bc79cb5f68/README.md",
+     "excerpt": "If an explicit alias name is specified, an error is raised if its value is different from the value specified in the anchor.",
+     "how": "exact",
+     "offset": 8704
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:go:go-yaml@92bc79cb5f68/README.md#8391",
+   "tags": [
+    "raises-error"
+   ],
+   "then": "an error is raised",
+   "when": "the value of the alias differs from the value of the anchor"
+  },
+  {
+   "app": "app:go:go-yaml",
+   "description": "Automatically converts repeated pointer references to aliases when an anchor is defined.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "v.C = &T{A: 1}; v.D = v.C; // tags: C `yaml:\"c,anchor=x\"`",
+     "outcome": "c: &x\n  a: 1\nd: *x"
+    },
+    {
+     "input": "v.C = &T{A: 5}; v.D = v.C; // tags: C `yaml:\"c,anchor=z\"`",
+     "outcome": "c: &z\n  a: 5\nd: *z"
+    }
+   ],
+   "family": "coercion",
+   "given": "a value specified for an anchor is a pointer type and another field shares the same address",
+   "id": "pcap:go:go-yaml:automatic-alias-for-identical-pointers",
+   "name": "automatic alias for identical pointers",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:go:go-yaml@92bc79cb5f68/README.md",
+     "excerpt": "If the value specified for an anchor is a pointer type and the same address as the pointer is found, the value is automatically set to alias.",
+     "how": "exact",
+     "offset": 8561
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:go:go-yaml@92bc79cb5f68/README.md#8391",
+   "tags": [
+    "writes-output"
+   ],
+   "then": "the duplicate reference is automatically set as an alias",
+   "when": "the data is serialized"
+  },
+  {
+   "app": "app:go:go-yaml",
+   "description": "Allows a YAML document to reference anchors that were defined in a separate file.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "FileA: '&default {timeout: 30}', FileB: '*default'",
+     "outcome": "{timeout: 30}"
+    },
+    {
+     "input": "FileA: '&user {id: 1}', FileB: 'profile: *user'",
+     "outcome": "profile: {id: 1}"
+    }
+   ],
+   "family": "source",
+   "given": "An anchor defined in File A and an alias in File B",
+   "id": "pcap:go:go-yaml:cross-file-anchor-referencing",
+   "name": "Cross-file anchor referencing",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:go:go-yaml@92bc79cb5f68/README.md",
+     "excerpt": "Allow referencing elements declared in another file via anchors",
+     "how": "exact",
+     "offset": 4963
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:go:go-yaml@92bc79cb5f68/README.md#2282",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "The alias in File B is resolved using the value from File A",
+   "when": "File B is parsed with reference to File A"
+  },
+  {
+   "app": "app:go:go-yaml",
+   "description": "Allows users to define custom logic for how primitive or third-party types are converted to and from YAML.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input",
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "Type: Date, Value: 2023-01-01, CustomMarshaler: to_iso8601",
+     "outcome": "'2023-01-01T00:00:00Z'"
+    },
+    {
+     "input": "YAML: 'date: 2023-01-01', CustomUnmarshaler: from_iso8601",
+     "outcome": "Date object(2023, 1, 1)"
+    }
+   ],
+   "family": "default",
+   "given": "A custom marshaler/unmarshaler registered for a specific type",
+   "id": "pcap:go:go-yaml:custom-primitive-type-serialization",
+   "name": "Custom primitive type serialization",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:go:go-yaml@92bc79cb5f68/README.md",
+     "excerpt": "Customize the Marshal/Unmarshal behavior for primitive types and third-party library types",
+     "how": "exact",
+     "offset": 3635
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:go:go-yaml@92bc79cb5f68/README.md#2282",
+   "tags": [
+    "reads-input",
+    "writes-output"
+   ],
+   "then": "The custom logic is executed instead of the default behavior",
+   "when": "The library encounters that type during encoding or decoding"
+  },
+  {
+   "app": "app:go:go-yaml",
+   "description": "Parse a YAML formatted string into a structured data object.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input",
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "\"a: 1\\nb: c\"",
+     "outcome": "struct { A int; B string }{ A: 1, B: \"c\" }"
+    },
+    {
+     "input": "\"foo: 1\\nbar: c\"",
+     "outcome": "struct { A int `yaml:\"foo\"`; B string `yaml:\"bar\"` }{ A: 1, B: \"c\" }"
+    }
+   ],
+   "family": "pattern",
+   "given": "a YAML string \"a: 1\\nb: c\"",
+   "id": "pcap:go:go-yaml:deserialize-yaml-to-data",
+   "name": "Deserialize YAML to data",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:go:go-yaml@92bc79cb5f68/README.md",
+     "excerpt": "if err := yaml.Unmarshal([]byte(yml), &v); err != nil {",
+     "how": "exact",
+     "offset": 5910
+    },
+    {
+     "cache_entry": "app:go:go-yaml@92bc79cb5f68/README.md",
+     "excerpt": "To control marshal/unmarshal behavior, you can use the `yaml` tag.",
+     "how": "exact",
+     "offset": 5985
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:go:go-yaml@92bc79cb5f68/README.md#5030",
+   "tags": [
+    "reads-input",
+    "writes-output"
+   ],
+   "then": "the struct fields are populated as A=1 and B=\"c\"",
+   "when": "the string is unmarshaled into a struct with fields A and B"
+  },
+  {
+   "app": "app:go:go-yaml",
+   "description": "Allows defining specific names for anchors and aliases via metadata tags to create references in the output.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "v.C = &T{A: 1, B: \"hello\"}; v.D = v.C; // tags: C `yaml:\"c,anchor=x\"`, D `yaml:\"d,alias=x\"`",
+     "outcome": "c: &x\n  a: 1\n  b: hello\nd: *x"
+    },
+    {
+     "input": "v.C = &T{A: 2}; v.D = v.C; // tags: C `yaml:\"c,anchor=y\"`, D `yaml:\"d,alias=y\"`",
+     "outcome": "c: &y\n  a: 2\nd: *y"
+    }
+   ],
+   "family": "coercion",
+   "given": "a data structure where one field is tagged as an anchor and another as an alias with the same name, and both point to the same memory address",
+   "id": "pcap:go:go-yaml:explicit-anchor-and-alias-encoding",
+   "name": "explicit anchor and alias encoding",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:go:go-yaml@92bc79cb5f68/README.md",
+     "excerpt": "If you want to use `anchor`, you can define it as a struct tag.",
+     "how": "exact",
+     "offset": 8496
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:go:go-yaml@92bc79cb5f68/README.md#8391",
+   "tags": [
+    "writes-output"
+   ],
+   "then": "the first occurrence is marked with the anchor name and the second with the alias reference",
+   "when": "the data is serialized to YAML"
+  },
+  {
+   "app": "app:go:go-yaml",
+   "description": "Use JSON metadata tags for field mapping when YAML tags are absent.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "\"foo: 1\"",
+     "outcome": "struct { A int `json:\"foo\"` }{ A: 1 }"
+    },
+    {
+     "input": "\"bar: c\"",
+     "outcome": "struct { B string `json:\"bar\"` }{ B: \"c\" }"
+    }
+   ],
+   "family": "default",
+   "given": "a YAML key \"foo\" and a struct field with tag `json:\"foo\"` but no yaml tag",
+   "id": "pcap:go:go-yaml:fallback-to-json-tags",
+   "name": "Fallback to JSON tags",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:go:go-yaml@92bc79cb5f68/README.md",
+     "excerpt": "For convenience, we also accept the `json` tag.",
+     "how": "exact",
+     "offset": 6237
+    },
+    {
+     "cache_entry": "app:go:go-yaml@92bc79cb5f68/README.md",
+     "excerpt": "If both\r\ntags exist, `yaml` tag will take precedence.",
+     "how": "whitespace",
+     "offset": 6384
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:go:go-yaml@92bc79cb5f68/README.md#5030",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "the value of \"foo\" is assigned to that field",
+   "when": "the YAML is unmarshaled into the struct"
+  },
+  {
+   "app": "app:go:go-yaml",
+   "description": "The library can use JSON tags for field mapping, with YAML tags taking precedence if both are present.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input",
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "Struct: {Field string `json:\"j_name\" yaml:\"y_name\"}, YAML: 'y_name: Alice'",
+     "outcome": "Field = 'Alice'"
+    },
+    {
+     "input": "Struct: {Field string `json:\"j_name\"}, YAML: 'j_name: Bob'",
+     "outcome": "Field = 'Bob'"
+    }
+   ],
+   "family": "source",
+   "given": "A struct containing both 'yaml' and 'json' tags",
+   "id": "pcap:go:go-yaml:json-tag-compatibility",
+   "name": "JSON tag compatibility",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:go:go-yaml@92bc79cb5f68/README.md",
+     "excerpt": "Accept the `json` tag. Note that not all options from the `json` tag will have significance when parsing YAML documents. If both tags exist, `yaml` tag will take precedence.",
+     "how": "exact",
+     "offset": 3965
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:go:go-yaml@92bc79cb5f68/README.md#2282",
+   "tags": [
+    "reads-input",
+    "writes-output"
+   ],
+   "then": "The value of the 'yaml' tag is used; otherwise, the 'json' tag is used",
+   "when": "The struct is parsed from or serialized to YAML"
+  },
+  {
+   "app": "app:go:go-yaml",
+   "description": "Use metadata tags to define the mapping between YAML keys and data structure fields.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "\"foo: 1\"",
+     "outcome": "struct { A int `yaml:\"foo\"` }{ A: 1 }"
+    },
+    {
+     "input": "\"bar: c\"",
+     "outcome": "struct { B string `yaml:\"bar\"` }{ B: \"c\" }"
+    }
+   ],
+   "family": "bound-range",
+   "given": "a YAML key \"foo\" and a struct field with tag `yaml:\"foo\"`",
+   "id": "pcap:go:go-yaml:map-fields-using-tags",
+   "name": "Map fields using tags",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:go:go-yaml@92bc79cb5f68/README.md",
+     "excerpt": "To control marshal/unmarshal behavior, you can use the `yaml` tag.",
+     "how": "exact",
+     "offset": 5985
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:go:go-yaml@92bc79cb5f68/README.md#5030",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "the value of \"foo\" is assigned to that specific field",
+   "when": "the YAML is unmarshaled into the struct"
+  },
+  {
+   "app": "app:go:go-yaml",
+   "description": "Convert a structured data object into a YAML formatted byte sequence.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input",
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "struct { A int; B string }{ A: 1, B: \"hello\" }",
+     "outcome": "\"a: 1\\nb: hello\\n\""
+    },
+    {
+     "input": "struct { A int `yaml:\"foo\"`; B string `yaml:\"bar\"` }{ A: 1, B: \"c\" }",
+     "outcome": "\"foo: 1\\nbar: c\\n\""
+    }
+   ],
+   "family": "pattern",
+   "given": "a struct with fields A=1 and B=\"hello\"",
+   "id": "pcap:go:go-yaml:serialize-data-to-yaml",
+   "name": "Serialize data to YAML",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:go:go-yaml@92bc79cb5f68/README.md",
+     "excerpt": "bytes, err := yaml.Marshal(v)",
+     "how": "exact",
+     "offset": 5707
+    },
+    {
+     "cache_entry": "app:go:go-yaml@92bc79cb5f68/README.md",
+     "excerpt": "fmt.Println(string(bytes)) // \"a: 1\\nb: hello\\n\"",
+     "how": "exact",
+     "offset": 5766
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:go:go-yaml@92bc79cb5f68/README.md#5030",
+   "tags": [
+    "reads-input",
+    "writes-output"
+   ],
+   "then": "the result is \"a: 1\\nb: hello\\n\"",
+   "when": "the object is marshaled to YAML"
+  },
+  {
+   "app": "app:go:go-yaml",
+   "description": "The ability to filter, replace, or merge specific parts of a YAML document using a path-based addressing system.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input",
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "YAML: 'user: {name: Alice}', Path: 'user.name', Action: Replace with 'Bob'",
+     "outcome": "'user: {name: Bob}'"
+    },
+    {
+     "input": "YAML: 'a: 1\nb: 2', Path: 'a', Action: Filter",
+     "outcome": "'a: 1'"
+    }
+   ],
+   "family": "other",
+   "given": "A YAML document and a target YAML Path",
+   "id": "pcap:go:go-yaml:yaml-content-manipulation-via-path",
+   "name": "YAML content manipulation via path",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:go:go-yaml@92bc79cb5f68/README.md",
+     "excerpt": "Filtering, replacing, and merging YAML content using YAML Path",
+     "how": "exact",
+     "offset": 3464
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:go:go-yaml@92bc79cb5f68/README.md#2282",
+   "tags": [
+    "reads-input",
+    "writes-output"
+   ],
+   "then": "The content at the specified path is modified or extracted",
+   "when": "A filtering, replacing, or merging operation is applied"
+  },
+  {
+   "app": "app:go:go-yaml",
+   "description": "The library can serialize structures using merge keys and aliases to embed default values into other objects.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "Person{Person: &Person{Name: \"John Smith\", Age: 20}, Name: \"Ken\", Age: 10}",
+     "outcome": "- <<: *default\n  name: Ken\n  age: 10"
+    },
+    {
+     "input": "Person{Person: &Person{Name: \"John Smith\", Age: 20}}",
+     "outcome": "- <<: *default"
+    }
+   ],
+   "family": "default",
+   "given": "A structure is defined with a field tagged for inlining and aliasing, and that field is populated with a reference to another object",
+   "id": "pcap:go:go-yaml:yaml-merge-key-and-alias-support",
+   "name": "YAML merge key and alias support",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:go:go-yaml@92bc79cb5f68/README.md",
+     "excerpt": "Merge key and alias ( `<<: *alias` ) can be used by embedding a structure with the `inline,alias` tag.",
+     "how": "exact",
+     "offset": 9997
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:go:go-yaml@92bc79cb5f68/README.md#9967",
+   "tags": [
+    "writes-output"
+   ],
+   "then": "The output uses the merge key syntax (<<: *alias) to refer to the anchored default object",
+   "when": "The structure is marshaled to YAML"
+  },
+  {
+   "app": "app:python:nestedtext",
+   "description": "The user can prevent the parser from processing inline YAML structures by specifying a dialect.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "load('key: [1, 2]', dialect='no_inlines')",
+     "outcome": "Error/Ignored inline structure"
+    },
+    {
+     "input": "loads('key: {a: 1}', dialect='no_inlines')",
+     "outcome": "Error/Ignored inline structure"
+    }
+   ],
+   "family": "coercion",
+   "given": "a YAML input containing inlines",
+   "id": "pcap:python:nestedtext:disable-inline-support-during-parsing",
+   "name": "disable inline support during parsing",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:nestedtext@c3bff81e7640/doc/releases.rst",
+     "excerpt": "Added ability to disable support for inlines using *dialect* argument to \r\n  :func:`load()` and :func:`loads()`.",
+     "how": "whitespace",
+     "offset": 1128
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:python:nestedtext@c3bff81e7640/doc/releases.rst#1088",
+   "tags": [
+    "raises-error",
+    "reads-input"
+   ],
+   "then": "inline support is disabled",
+   "when": "the load or loads function is called with a specific dialect argument to disable inlines"
+  },
+  {
+   "app": "app:python:nestedtext",
+   "description": "The parser accepts a wider range of formats for keys enclosed in quotes.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "'key with spaces': value",
+     "outcome": "{'key with spaces': 'value'}"
+    },
+    {
+     "input": "\"quoted key\": value",
+     "outcome": "{'quoted key': 'value'}"
+    }
+   ],
+   "family": "bound-range",
+   "given": "a YAML string with quoted keys",
+   "id": "pcap:python:nestedtext:flexible-quoted-keys-parsing",
+   "name": "flexible quoted keys parsing",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:nestedtext@c3bff81e7640/doc/releases.rst",
+     "excerpt": "Quoted keys are now less restricted.",
+     "how": "exact",
+     "offset": 6018
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:python:nestedtext@c3bff81e7640/doc/releases.rst#5903",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "the keys are processed with fewer restrictions than previous versions",
+   "when": "the string is parsed"
+  },
+  {
+   "app": "app:python:nestedtext",
+   "description": "List items can contain multiline strings indicated by specific markers.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "- \n    > first line\n    > second line",
+     "outcome": "[\"first line\\nsecond line\"]"
+    },
+    {
+     "input": "- value 1",
+     "outcome": "[\"value 1\"]}], "
+    }
+   ],
+   "family": "coercion",
+   "given": "a list item tag followed by lines starting with '>'",
+   "id": "pcap:python:nestedtext:handle-multiline-strings-in-lists",
+   "name": "handle multiline strings in lists",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:nestedtext@c3bff81e7640/doc/basic_syntax.rst",
+     "excerpt": "For all other \r\nvalues, the rest of the line must be empty, with the value given on the next \r\nline, which must be further indented.",
+     "how": "whitespace",
+     "offset": 4795
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:python:nestedtext@c3bff81e7640/doc/basic_syntax.rst#4235",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "the content is treated as a single string with newline characters",
+   "when": "parsed as a list"
+  },
+  {
+   "app": "app:python:nestedtext",
+   "description": "List items can be simple strings or more complex structures like other lists or dictionaries.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "- \n    - value 3a\n    - value 3b",
+     "outcome": "[[\"value 3a\", \"value 3b\"]]"
+    },
+    {
+     "input": "- \n    key 4a: value 4a",
+     "outcome": "[{\"key 4a\": \"value 4a\"}]"
+    }
+   ],
+   "family": "coercion",
+   "given": "a list item tag followed by an indented block of content",
+   "id": "pcap:python:nestedtext:nest-complex-types-in-lists",
+   "name": "nest complex types in lists",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:nestedtext@c3bff81e7640/doc/basic_syntax.rst",
+     "excerpt": "The value of a list item may be a rest-of-line string, a multiline string, \r\na list, or a dictionary.",
+     "how": "whitespace",
+     "offset": 4580
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:python:nestedtext@c3bff81e7640/doc/basic_syntax.rst#4235",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "the nested structure is preserved as a child element of the list",
+   "when": "parsed as a list"
+  },
+  {
+   "app": "app:python:nestedtext",
+   "description": "Values can span multiple lines if each line is prefixed with a greater-than sign.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "key 5:\n    > first line\n    > second line",
+     "outcome": "{\"key 5\": \"first line\\nsecond line\"}"
+    },
+    {
+     "input": ": key 1\n:     the first key\n    > value 1",
+     "outcome": "{\"key 1\\nthe first key\": \"value 1\"}"
+    }
+   ],
+   "family": "coercion",
+   "given": "a key followed by indented lines starting with '>'",
+   "id": "pcap:python:nestedtext:parse-multiline-string-values",
+   "name": "parse multiline string values",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:nestedtext@c3bff81e7640/doc/basic_syntax.rst",
+     "excerpt": "The value of this dictionary item may be a rest-of-line string, a multiline \r\nstring, a list, or a dictionary.",
+     "how": "whitespace",
+     "offset": 1280
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:python:nestedtext@c3bff81e7640/doc/basic_syntax.rst#0",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "the value is a single string containing the text of those lines joined by newlines",
+   "when": "the document is parsed"
+  },
+  {
+   "app": "app:python:nestedtext",
+   "description": "Values in a dictionary can be further indented to represent lists or other dictionaries.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "key 3:\n    - value 3a\n    - value 3b",
+     "outcome": "{\"key 3\": [\"value 3a\", \"value 3b\"]}"
+    },
+    {
+     "input": "key 4:\n    key 4a: value 4a\n    key 4b: value 4b",
+     "outcome": "{\"key 4\": {\"key 4a\": \"value 4a\", \"key 4b\": \"value 4b\"}}"
+    }
+   ],
+   "family": "coercion",
+   "given": "a key followed by a colon and newline, with subsequent lines further indented",
+   "id": "pcap:python:nestedtext:parse-nested-collections",
+   "name": "parse nested collections",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:nestedtext@c3bff81e7640/doc/basic_syntax.rst",
+     "excerpt": "For all other values, the rest of the line must be empty, with the value given \r\non the next line, which must be further indented.",
+     "how": "whitespace",
+     "offset": 1521
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:python:nestedtext@c3bff81e7640/doc/basic_syntax.rst#0",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "the value of the key becomes the nested structure defined by the indentation",
+   "when": "the document is parsed"
+  },
+  {
+   "app": "app:python:nestedtext",
+   "description": "A dictionary can be defined as a series of keys followed by a colon and space, mapping to string values.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "key 1: value 1",
+     "outcome": "{\"key 1\": \"value 1\"}"
+    },
+    {
+     "input": "key 2:",
+     "outcome": "{\"key 2\": \"\"}"
+    }
+   ],
+   "family": "coercion",
+   "given": "a document with lines containing a key, a colon, a space, and a value",
+   "id": "pcap:python:nestedtext:parse-simple-key-value-pairs",
+   "name": "parse simple key value pairs",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:nestedtext@c3bff81e7640/doc/basic_syntax.rst",
+     "excerpt": "A dictionary is an ordered collection of key value pairs:",
+     "how": "exact",
+     "offset": 516
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:python:nestedtext@c3bff81e7640/doc/basic_syntax.rst#0",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "it results in an ordered collection of key-value pairs",
+   "when": "the document is parsed"
+  },
+  {
+   "app": "app:python:nestedtext",
+   "description": "Empty dictionaries and lists are disallowed during serialisation unless they are the root object, provided strict mode is enabled.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "dump({'a': {}}, default='strict')",
+     "outcome": "Error"
+    },
+    {
+     "input": "dump({}, default='strict')",
+     "outcome": "{}"
+    }
+   ],
+   "family": "default",
+   "given": "an empty dictionary or list as a nested element and 'strict' default setting",
+   "id": "pcap:python:nestedtext:restrict-empty-collections-in-serialisation",
+   "name": "restrict empty collections in serialisation",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:nestedtext@c3bff81e7640/doc/releases.rst",
+     "excerpt": "Empty dictionaries and lists are rejected by :func:`dump` and \r\n  :func:`dumps` except as top-level object if *default* argument is \r\n  specified as 'strict'.",
+     "how": "whitespace",
+     "offset": 6058
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:python:nestedtext@c3bff81e7640/doc/releases.rst#5903",
+   "tags": [
+    "raises-error",
+    "writes-output"
+   ],
+   "then": "the operation is rejected",
+   "when": "the serialisation function is called"
+  },
+  {
+   "app": "app:python:nestedtext",
+   "description": "The user can define the expected data type of the object returned when parsing a YAML string or file.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "load('key: value', top='dict')",
+     "outcome": "{'key': 'value'}"
+    },
+    {
+     "input": "load('key: value', top='any')",
+     "outcome": "{'key': 'value'}"
+    }
+   ],
+   "family": "structure",
+   "given": "a YAML input and a specified return type",
+   "id": "pcap:python:nestedtext:specify-return-type-for-parsing",
+   "name": "specify return type for parsing",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:nestedtext@c3bff81e7640/doc/releases.rst",
+     "excerpt": "Add ability to specify return type of :func:`load` and :func:`loads`.",
+     "how": "exact",
+     "offset": 5945
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:python:nestedtext@c3bff81e7640/doc/releases.rst#5903",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "the result is restricted to that specific type",
+   "when": "the parsing function is called"
+  },
+  {
+   "app": "app:python:strictyaml",
+   "description": "The parser can attempt to validate data against multiple schemas in a specified order until one succeeds.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "raises-error",
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "a: yes",
+     "outcome": "{\"a\": True}"
+    },
+    {
+     "input": "a: 5",
+     "outcome": "{\"a\": 5}"
+    },
+    {
+     "input": "a: A",
+     "outcome": "strictyaml.exceptions.YAMLValidationError"
+    }
+   ],
+   "family": "coercion",
+   "given": "a set of alternative schemas defined with an OR operator",
+   "id": "pcap:python:strictyaml:alternative-schema-validation",
+   "name": "alternative schema validation",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/howto/either-or-validation.md",
+     "excerpt": "If the first thing does not parse correctly, it attempts to\r\nparse the second.",
+     "how": "whitespace",
+     "offset": 184
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/howto/either-or-validation.md#0",
+   "tags": [
+    "raises-error",
+    "reads-input"
+   ],
+   "then": "it succeeds if any of the schemas match, otherwise it raises an exception",
+   "when": "the input is parsed against these alternatives"
+  },
+  {
+   "app": "app:python:strictyaml",
+   "description": "The library prevents combining multiple map validators using the OR operator.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "raises-error"
+   ],
+   "examples": [
+    {
+     "input": "Map({\"a\": Str()}) | Map({\"b\": Str()})",
+     "outcome": "strictyaml.exceptions.InvalidValidatorError"
+    },
+    {
+     "input": "a: x",
+     "outcome": "strictyaml.exceptions.InvalidValidatorError"
+    }
+   ],
+   "family": "coercion",
+   "given": "two or more map validators combined with an OR operator",
+   "id": "pcap:python:strictyaml:disallow-multiple-map-alternatives",
+   "name": "disallow multiple map alternatives",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/howto/either-or-validation.md",
+     "excerpt": "You tried to Or ('|') together 2 Map validators. Try using revalidation instead.",
+     "how": "exact",
+     "offset": 1410
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/howto/either-or-validation.md#0",
+   "tags": [
+    "raises-error"
+   ],
+   "then": "an invalid validator error is raised",
+   "when": "the parser is initialized with this schema"
+  },
+  {
+   "app": "app:python:strictyaml",
+   "description": "The library prevents combining multiple sequence validators using the OR operator.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "raises-error"
+   ],
+   "examples": [
+    {
+     "input": "Seq(Int()) | Seq(Str())",
+     "outcome": "strictyaml.exceptions.InvalidValidatorError"
+    },
+    {
+     "input": "- 1\n- 2",
+     "outcome": "strictyaml.exceptions.InvalidValidatorError"
+    }
+   ],
+   "family": "coercion",
+   "given": "two or more sequence validators combined with an OR operator",
+   "id": "pcap:python:strictyaml:disallow-multiple-sequence-alternatives",
+   "name": "disallow multiple sequence alternatives",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/howto/either-or-validation.md",
+     "excerpt": "You tried to Or ('|') together 2 Seq validators. Try using revalidation instead.",
+     "how": "exact",
+     "offset": 1705
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/howto/either-or-validation.md#0",
+   "tags": [
+    "raises-error"
+   ],
+   "then": "an invalid validator error is raised",
+   "when": "the parser is initialized with this schema"
+  },
+  {
+   "app": "app:python:strictyaml",
+   "description": "Keys that contain their default values are excluded from the output YAML to keep the document concise.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "OrderedDict([(\"a\", 1), (\"b\", False)])",
+     "outcome": "a: 1"
+    },
+    {
+     "input": "{\"a\": 1, \"b\": False}",
+     "outcome": "a: 1"
+    }
+   ],
+   "family": "pattern",
+   "given": "a data structure containing a value that matches the defined default for an optional key",
+   "id": "pcap:python:strictyaml:omit-default-values-during-serialisation",
+   "name": "omit default values during serialisation",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/compound/optional-keys-with-defaults.md",
+     "excerpt": "If parsed and then output to YAML again the default data won't be there:",
+     "how": "exact",
+     "offset": 648
+    },
+    {
+     "cache_entry": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/compound/optional-keys-with-defaults.md",
+     "excerpt": "When default data is output to YAML it is removed:",
+     "how": "exact",
+     "offset": 817
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/compound/optional-keys-with-defaults.md#0",
+   "tags": [
+    "writes-output"
+   ],
+   "then": "the key and its default value are not written to the output",
+   "when": "the data is converted back to YAML"
+  },
+  {
+   "app": "app:python:strictyaml",
+   "description": "When a key is absent from the input YAML, it can be populated with a predefined default value in the resulting data structure.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "a: 1",
+     "outcome": "OrderedDict([(\"a\", 1), (\"b\", False)])}"
+    },
+    {
+     "input": "a: 1",
+     "outcome": "OrderedDict([(\"a\", 1), (\"b\", None)])}"
+    }
+   ],
+   "family": "presence",
+   "given": "a schema defining an optional key with a default value",
+   "id": "pcap:python:strictyaml:provide-default-values-for-missing-keys",
+   "name": "provide default values for missing keys",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/compound/optional-keys-with-defaults.md",
+     "excerpt": "When parsed the result will include the optional value:",
+     "how": "exact",
+     "offset": 474
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/compound/optional-keys-with-defaults.md#0",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "the parsed result includes the key with its default value",
+   "when": "the input YAML does not contain that key"
+  },
+  {
+   "app": "app:python:strictyaml",
+   "description": "Ensures that a scalar value in a YAML document is one of a predefined set of allowed items.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input",
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "a: A",
+     "outcome": "{\"a\": \"A\"}"
+    },
+    {
+     "input": "a: B",
+     "outcome": "{\"a\": \"B\"}"
+    }
+   ],
+   "family": "choice",
+   "given": "A schema defining a set of allowed scalar values",
+   "id": "pcap:python:strictyaml:restrict-scalar-values-to-a-set",
+   "name": "Restrict scalar values to a set",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/scalar/enum.md",
+     "excerpt": "StrictYAML allows you to ensure that a scalar\r\nvalue can only be one of a set number of items.",
+     "how": "whitespace",
+     "offset": 48
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/scalar/enum.md#0",
+   "tags": [
+    "reads-input",
+    "writes-output"
+   ],
+   "then": "The value is successfully parsed",
+   "when": "The YAML input contains a value within that set"
+  },
+  {
+   "app": "app:python:strictyaml",
+   "description": "A mapping can be defined where certain key-value pairs are not required for the input to be valid.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "a: 1",
+     "outcome": "{\"a\": 1}"
+    },
+    {
+     "input": "a: 1\nb: yes",
+     "outcome": "{\"a\": 1, \"b\": True}"
+    }
+   ],
+   "family": "presence",
+   "given": "a schema defining a key as optional",
+   "id": "pcap:python:strictyaml:validate-optional-mapping-keys",
+   "name": "validate optional mapping keys",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/compound/optional-keys.md",
+     "excerpt": "If\r\nyou use the \"Optional('key')\" validator with YAML,\r\nyou can signal that a key/value pair is not required.",
+     "how": "whitespace",
+     "offset": 115
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/compound/optional-keys.md#0",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "the input is successfully parsed without the missing key",
+   "when": "the input YAML is missing that optional key"
+  },
+  {
+   "app": "app:python:strictyaml",
+   "description": "Throws an error when a scalar value is not present in the allowed list or is blank.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "a: D",
+     "outcome": "strictyaml.exceptions.YAMLValidationError: when expecting one of: A, B, C found arbitrary text"
+    },
+    {
+     "input": "a:",
+     "outcome": "strictyaml.exceptions.YAMLValidationError: when expecting one of: A, B, C found a blank string"
+    }
+   ],
+   "family": "collection",
+   "given": "A schema defining a set of allowed scalar values",
+   "id": "pcap:python:strictyaml:validate-scalar-values-against-a-set",
+   "name": "Validate scalar values against a set",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/scalar/enum.md",
+     "excerpt": "It will throw an exception if any strings not\r\nin the list are found.",
+     "how": "whitespace",
+     "offset": 146
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/scalar/enum.md#0",
+   "tags": [
+    "raises-error",
+    "reads-input"
+   ],
+   "then": "A validation exception is raised",
+   "when": "The YAML input contains a value not in the set or a blank string"
+  },
+  {
+   "app": "app:python:strictyaml",
+   "description": "Prevents the serialization of a value to YAML if it does not belong to the allowed set.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "yaml['a'] = \"D\"",
+     "outcome": "strictyaml.exceptions.YAMLSerializationError: Got 'D' when  expecting one of: A, B, C"
+    },
+    {
+     "input": "yaml['a'] = \"B\"",
+     "outcome": "a: B"
+    }
+   ],
+   "family": "coercion",
+   "given": "A parsed object with a restricted scalar field",
+   "id": "pcap:python:strictyaml:validate-serialized-scalar-values",
+   "name": "Validate serialized scalar values",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/scalar/enum.md",
+     "excerpt": "Invalid serialization:",
+     "how": "exact",
+     "offset": 1777
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:python:strictyaml@f19d2815bb73/docs/public/using/alpha/scalar/enum.md#0",
+   "tags": [
+    "raises-error",
+    "writes-output"
+   ],
+   "then": "A serialization error is raised",
+   "when": "The field is updated to a value not in the allowed set and then serialized"
+  },
+  {
+   "app": "app:typescript:js-yaml",
+   "description": "Objects that cannot be built incrementally can use a temporary carrier and a finalization step.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "!point [1, 2]",
+     "outcome": "ImmutablePoint(1, 2)"
+    },
+    {
+     "input": "!list [x, y]",
+     "outcome": "ImmutableList(['x', 'y'])}], "
+    },
+    {
+     "input": "!set [a, b]",
+     "outcome": "ImmutableSet(['a', 'b'])"
+    }
+   ],
+   "family": "collection",
+   "given": "a tag is defined with create, addItem, and finalize",
+   "id": "pcap:typescript:js-yaml:deferred-object-finalization",
+   "name": "deferred object finalization",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:typescript:js-yaml@69d0b56e18b9/docs/migrate_v4_to_v5.md",
+     "excerpt": "If the result cannot be populated incrementally, collect its contents in a\r\ntemporary carrier and add `finalize`",
+     "how": "whitespace",
+     "offset": 7290
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:typescript:js-yaml@69d0b56e18b9/docs/migrate_v4_to_v5.md#6108",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "the finalize function is called to produce the final object",
+   "when": "all elements of the collection have been collected in the temporary carrier"
+  },
+  {
+   "app": "app:typescript:js-yaml",
+   "description": "Users can define how specific tags are handled during both loading and dumping of YAML content.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input",
+    "writes-output"
+   ],
+   "examples": [
+    {
+     "input": "!point [1, 2]",
+     "outcome": "Point { x: 1, y: 2 }"
+    },
+    {
+     "input": "new Point(1, 2)",
+     "outcome": "!point [1, 2]"
+    }
+   ],
+   "family": "coercion",
+   "given": "a tag definition is registered via a schema",
+   "id": "pcap:typescript:js-yaml:define-custom-data-types",
+   "name": "define custom data types",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:typescript:js-yaml@69d0b56e18b9/docs/migrate_v4_to_v5.md",
+     "excerpt": "one tag describes\r\nboth loading and dumping, and you register it via `schema.withTags(...)`.",
+     "how": "whitespace",
+     "offset": 6260
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:typescript:js-yaml@69d0b56e18b9/docs/migrate_v4_to_v5.md#6108",
+   "tags": [
+    "reads-input",
+    "writes-output"
+   ],
+   "then": "the specified creation, population, or representation logic is executed",
+   "when": "the parser encounters the tag or the serializer encounters the associated object type"
+  },
+  {
+   "app": "app:typescript:js-yaml",
+   "description": "Collection types can be built step-by-step by creating an instance and adding items or pairs individually.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "!point [10, 20]",
+     "outcome": "Point { x: 10, y: 20 }"
+    },
+    {
+     "input": "!list [a, b]",
+     "outcome": "List { items: ['a', 'b'] }}], "
+    },
+    {
+     "input": "!map {k: v}",
+     "outcome": "Map { k: v }"
+    }
+   ],
+   "family": "coercion",
+   "given": "a sequence or mapping tag is defined with create and addItem/addPair",
+   "id": "pcap:typescript:js-yaml:incremental-collection-construction",
+   "name": "incremental collection construction",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:typescript:js-yaml@69d0b56e18b9/docs/migrate_v4_to_v5.md",
+     "excerpt": "the\r\ncollection tags build incrementally (`create` + `addItem` / `addPair`)",
+     "how": "whitespace",
+     "offset": 6432
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:typescript:js-yaml@69d0b56e18b9/docs/migrate_v4_to_v5.md#6108",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "it calls the creation function once and the addition function for each element",
+   "when": "the parser processes the collection elements"
+  },
+  {
+   "app": "app:typescript:js-yaml",
+   "description": "The YAML 1.1 set tag is parsed into a native Set collection.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "!!set { one, two }",
+     "outcome": "Set { 'one', 'two' }"
+    },
+    {
+     "input": "!!set { a, b, c }",
+     "outcome": "Set { 'a', 'b', 'c' }"
+    }
+   ],
+   "family": "coercion",
+   "given": "a YAML string containing the !!set tag and a schema supporting YAML 1.1",
+   "id": "pcap:typescript:js-yaml:parse-yaml-set-tag",
+   "name": "parse yaml set tag",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:typescript:js-yaml@69d0b56e18b9/docs/migrate_v4_to_v5.md",
+     "excerpt": "The YAML 1.1 `!!set` tag now produces a `Set` instead of an object of `null`s:",
+     "how": "exact",
+     "offset": 4009
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:typescript:js-yaml@69d0b56e18b9/docs/migrate_v4_to_v5.md#3996",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "it produces a Set object containing the specified elements",
+   "when": "the string is loaded"
+  },
+  {
+   "app": "app:typescript:js-yaml",
+   "description": "Unquoted strings starting with 0 containing digits 8 or 9 are parsed as numbers.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "0128",
+     "outcome": "，128"
+    },
+    {
+     "input": "0123456789",
+     "outcome": "，123456789"
+    }
+   ],
+   "family": "coercion",
+   "given": "a YAML document contains an unquoted string starting with 0 that contains the digit 8 or 9",
+   "id": "pcap:typescript:js-yaml:parsing-unquoted-leading-zero-integers",
+   "name": "parsing unquoted leading zero integers",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:typescript:js-yaml@69d0b56e18b9/docs/migrate_v3_to_v4.md",
+     "excerpt": "integers starting with `0` that contain `8` or `9` digits",
+     "how": "exact",
+     "offset": 1787
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": false
+   },
+   "section": "app:typescript:js-yaml@69d0b56e18b9/docs/migrate_v3_to_v4.md#1064",
+   "tags": [
+    "reads-input"
+   ],
+   "then": "the value is converted to a number",
+   "when": "the document is loaded"
+  },
+  {
+   "app": "app:typescript:js-yaml",
+   "description": "Tags using a temporary carrier for finalization cannot be recursively referenced via anchors.",
+   "detail": "",
+   "domain": "dom:yaml-parsing-and-serialisation",
+   "dropped": null,
+   "effects": [
+    "reads-input"
+   ],
+   "examples": [
+    {
+     "input": "&id !point [*id, 1]",
+     "outcome": "Error"
+    },
+    {
+     "input": "&id !list [*id]",
+     "outcome": "Error"
+    }
+   ],
+   "family": "coercion",
+   "given": "a tag uses a temporary carrier and finalize",
+   "id": "pcap:typescript:js-yaml:prevent-recursive-aliasing-of-deferred-types",
+   "name": "prevent recursive aliasing of deferred types",
+   "proposed_by": "local model",
+   "quotes": [
+    {
+     "cache_entry": "app:typescript:js-yaml@69d0b56e18b9/docs/migrate_v4_to_v5.md",
+     "excerpt": "An anchored tag with a temporary carrier cannot recursively alias itself,\r\nbecause its result does not exist until `finalize` returns. Such input throws.",
+     "how": "whitespace",
+     "offset": 7696
+    }
+   ],
+   "second_check": {
+    "by": "local model (separate question)",
+    "supported": true
+   },
+   "section": "app:typescript:js-yaml@69d0b56e18b9/docs/migrate_v4_to_v5.md#6108",
+   "tags": [
+    "raises-error",
+    "reads-input"
+   ],
+   "then": "the parser throws an error",
+   "when": "the input YAML contains an anchor for this tag that is aliased within its own definition"
+  }
+ ],
+ "local_model": "on"
+}

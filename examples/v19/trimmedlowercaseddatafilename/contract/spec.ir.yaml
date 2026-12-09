@@ -1,0 +1,64 @@
+# Set B candidate v19-e5-code-04. Source: world-gap scn:flag-value-file-completion-with-extensions:675750d2. Run: v19-e5-code.
+# Chosen by: heuristic (model: none): the gap, the attach point and the rules, from code-made lists.
+# Names, this specification, tests, wrong solutions and code: produced by code. Do not edit.
+schema_version: repoforge-ir/1
+id: trimmedlowercaseddatafilename
+kind: feature
+title: 'TrimmedLowercasedDataFileName: new parameter type'
+summary: 'New API TrimmedLowercasedDataFileName (a NEW parameter type, used by an argument): remove surrounding
+  whitespace before any check; lower-case the value before any check; accept only file names that end with one of
+  a fixed set of extensions.'
+provenance: world-gap
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}
+api:
+- {kind: new_type, owner: click, name: TrimmedLowercasedDataFileName, signature: click.TrimmedLowercasedDataFileName(),
+  metavar: TRIMMEDLOWERCASEDDATAFILENAME, value_type: trimmedlowercaseddatafilename, doc: 'A parameter type that
+    does the following: remove surrounding whitespace before any check; lower-case the value before any check; accept
+    only file names that end with one of a fixed set of extensions.'}
+command:
+  name: cli
+  params:
+  - {name: text, kind: argument, type: TrimmedLowercasedDataFileName}
+  - name: name
+    decls: [--name]
+ops:
+- {id: text_cli, op: read_source, param: text, source: cli}
+- {id: name_cli, op: read_source, param: name, source: cli}
+- {id: text_con, op: read_source, param: text, source: config}
+- {id: text_def, op: read_source, param: text, source: default}
+- {id: name_con, op: read_source, param: name, source: config}
+- {id: name_def, op: read_source, param: name, source: default}
+- id: text_src
+  op: resolve_precedence
+  param: text
+  order: [cli, config, default]
+  after: [text_cli, text_con, text_def]
+- id: name_src
+  op: resolve_precedence
+  param: name
+  order: [cli, config, default]
+  after: [name_cli, name_con, name_def]
+- id: text_strip
+  op: transform
+  param: text
+  after: [text_src]
+  fn: {kind: strip}
+- id: text_lower
+  op: transform
+  param: text
+  after: [text_strip]
+  fn: {kind: lower}
+- id: text_extensions
+  op: validate
+  param: text
+  after: [text_lower]
+  on_error: text_extensions_msg
+  predicate:
+    kind: suffix
+    values: [.json, .yaml]
+- id: text_extensions_msg
+  op: format_error
+  error_class: bad_parameter
+  template: '{value} does not end with one of {choices}.'
+  fields: {value: raw.repr, choices: choices}
+unexpressed: []

@@ -52,11 +52,15 @@ inductive Pred where
   | range (min max : Option Nat) (minIncl maxIncl : Bool)
   | length (min max : Option Nat) (minIncl maxIncl : Bool) (items : Bool) (skipWhenDefault : Bool)
   | required
+  /-- v1.9 E6: the text ends with one of the suffixes (`anywhere`, `dotlessOk`: wrong-solution readings) -/
+  | suffix (vals : List Txt) (caseSensitive anywhere dotlessOk : Bool)
   deriving DecidableEq, Repr, Inhabited
 
 inductive Grammar where
   | listSep (sep : Txt) (stripItems dropEmpty : Bool) (sources : List Source)
   | keyValue (sep : Txt) (pat : KeyPat) (strip : Bool)
+  /-- v1.9 E5 `value_map`: names to numbers; `missFirst`: a miss is the first number (a wrong solution's reading) -/
+  | valueMap (entries : List (Txt × Int)) (caseSensitive : Bool) (missFirst : Bool)
   deriving DecidableEq, Repr, Inhabited
 
 /-- Field-library keys (`models.FIELD_LIBRARY`) the tasks' templates use. -/
@@ -118,6 +122,12 @@ inductive Op where
   | helpText (ps : List Nat) (dedent : Bool)
   /-- help slot `extra`; `when`: attribute tests (attr, truthy) -/
   | helpExtra (ps : List Nat) (key : HelpKey) (tmpl : Tmpl) (when : List (Txt × Bool))
+  /-- v1.9 E1 `config_lookup`: key paths of the default map read, in order, before the parameter's own entry
+  (`ownFirst`: after it, a wrong solution's reading) -/
+  | configLookup (p : Nat) (paths : List (List Txt)) (ownFirst : Bool)
+  /-- v1.9 E3 `default_rule` extend: the declared default is the starting value of given values (`first`: the
+  default's items first; `fromDefault`: extend a value from the default too, a wrong solution's reading) -/
+  | defaultRule (p : Nat) (first fromDefault : Bool)
   deriving DecidableEq, Repr, Inhabited
 
 structure Node where
@@ -134,7 +144,8 @@ structure Spec where
 /-- The parameter an op is about, if it is a per-parameter op. -/
 def Op.param? : Op → Option Nat
   | .readSource p _ _ | .precedence p _ | .parse p _ _ | .validate p _ _ | .accumulate p _ _ _ _
-  | .recordState p | .activate p _ | .transform p _ => some p
+  | .recordState p | .activate p _ | .transform p _ | .configLookup p _ _
+  | .defaultRule p _ _ => some p
   | _ => none
 
 end RF

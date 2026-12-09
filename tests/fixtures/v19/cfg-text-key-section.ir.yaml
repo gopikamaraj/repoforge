@@ -1,0 +1,107 @@
+# v1.9 unit-test fixture cfg-text-key-section: assembled by scripts/v19/make_fixtures.py. Never a task.
+schema_version: repoforge-ir/1
+id: v19-fixture-cfg-text-key-section
+kind: feature
+title: 'config_key, config_section: new keyword'
+summary: 'New API config_key, config_section (keyword on Option, applied to a text
+  option): read the value from a key path of the configuration file mapping before
+  the option''s own entry; inherit the value from a parent section of the configuration
+  file mapping.'
+provenance: world-gap
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+api:
+- kind: new_parameter
+  owner: Option
+  name: config_key
+  value_type: str
+  signature: click.Option(..., config_key=None)
+  doc: A dotted key path into the configuration file mapping; the option reads its
+    value there before its own entry.
+- kind: new_parameter
+  owner: Option
+  name: config_section
+  value_type: str
+  signature: click.Option(..., config_section=None)
+  doc: A parent section of the configuration file mapping; the option inherits the
+    section's entry for its own name.
+command:
+  name: cli
+  params:
+  - name: region
+    kind: option
+    type: str
+    envvar: APP_REGION
+    decls:
+    - --region
+    api_args:
+      config_key: settings.region
+      config_section: common
+  - name: name
+    decls:
+    - --name
+ops:
+- id: region_cli
+  op: read_source
+  param: region
+  source: cli
+- id: name_cli
+  op: read_source
+  param: name
+  source: cli
+- id: region_env
+  op: read_source
+  param: region
+  source: env
+- id: region_con
+  op: read_source
+  param: region
+  source: config
+- id: region_def
+  op: read_source
+  param: region
+  source: default
+- id: name_con
+  op: read_source
+  param: name
+  source: config
+- id: name_def
+  op: read_source
+  param: name
+  source: default
+- id: region_src
+  op: resolve_precedence
+  param: region
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - region_cli
+  - region_env
+  - region_con
+  - region_def
+- id: name_src
+  op: resolve_precedence
+  param: name
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - name_cli
+  - name_con
+  - name_def
+- id: region_config
+  op: config_lookup
+  param: region
+  path:
+  - settings
+  - region
+  path_keyword: config_key
+  section: common
+  section_keyword: config_section
+unexpressed: []

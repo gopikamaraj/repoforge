@@ -113,7 +113,9 @@ class WorldModel:
 
     def __init__(self, *, mode: str, log_dir: Path, calls_log: Path, env_file: Path | None = None,
                  drafts_root: Path | None = None, lock: Path | None = None, budget: int = DEFAULT_BUDGET,
-                 also_logs: Sequence[Path] = ()) -> None:
+                 also_logs: Sequence[Path] = (), provider: Any = None) -> None:
+        """``provider``: a ``world.providers`` client (anthropic, gemini or vertex). When given, live questions go to
+        it instead of the local model; the decision log is the same, so replay needs no key."""
         if mode not in ("live", "replay"):
             raise ValueError("mode must be live or replay")
         self.mode, self.decisions, self.calls_log, self.budget = mode, DecisionLog(log_dir, also_logs), calls_log, budget
@@ -121,6 +123,9 @@ class WorldModel:
         self._lm: Any = None
         self.model_name = default_model()
         self.host = "-"
+        self.provider = provider
+        if provider is not None:
+            self.model_name, self.host = provider.model, provider.name
 
     @property
     def used_live_log(self) -> bool:
@@ -151,6 +156,8 @@ class WorldModel:
               sha: str) -> tuple[str | None, str | None]:
         if self.used() + 1 > self.budget:
             raise BudgetSpent(f"{self.used()} of {self.budget} model calls used")
+        if self.provider is not None:
+            return self._frontier(stage, purpose, system, prompt, schema, max_tokens, sha)
         from repoforge.drafting.base import DraftingError, DraftRequest, EndpointError
         from repoforge.synth.model import _Lock
 
@@ -185,6 +192,33 @@ class WorldModel:
                     "latency_s": c.get("seconds") or round(time.monotonic() - t0, 3),
                     "result": c.get("status") or ("error" if err else "ok"),
                     "cap_hit": (c.get("tokens_out") or 0) >= max_tokens, "error": err}, sort_keys=True) + "\n")
+        return text, err
+
+    def _frontier(self, stage: str, purpose: str, system: str, prompt: str, schema: Any, max_tokens: int,
+                  sha: str) -> tuple[str | None, str | None]:
+        from repoforge.drafting.base import EndpointError
+        from repoforge.world.providers import ProviderError
+
+        pv = self.provider
+        text, err, rep = None, None, None
+        t0 = time.monotonic()
+        try:
+            rep = pv.complete(system, prompt, schema, max_tokens)
+            text = rep.text
+        except ProviderError as exc:
+            if exc.kind in ("unavailable", "rate-limited"):
+                raise EndpointError(f"{pv.name}: {exc.kind}") from None
+            err = f"{exc.kind}: {exc.detail}"[:300]
+        self.calls_log.parent.mkdir(parents=True, exist_ok=True)
+        with self.calls_log.open("a", encoding="utf-8", newline="\n") as fh:
+            fh.write(json.dumps({
+                "at": datetime.now(UTC).isoformat(timespec="seconds"), "stage": stage, "purpose": purpose,
+                "prompt_sha256": sha, "provider": pv.name, "model": pv.model, "credential": pv.credential,
+                "model_reported": rep.model_reported if rep else None, "temperature": 0.0,
+                "tokens_in": rep.tokens_in if rep else None, "tokens_out": rep.tokens_out if rep else None,
+                "latency_s": rep.seconds if rep else round(time.monotonic() - t0, 3),
+                "result": "error" if err else "ok", "cap_hit": bool(rep and (rep.tokens_out or 0) >= max_tokens),
+                "error": err}, sort_keys=True) + "\n")
         return text, err
 
     def ask(self, *, stage: str, purpose: str, system: str, prompt: str, schema: Any,

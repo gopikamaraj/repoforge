@@ -290,6 +290,12 @@ def site_options(ctx: "Context", f: Any, k: int = SITE_OPTIONS) -> dict[str, lis
     decls = create.declarations(f, A)
     need = {"new-kwarg": len(decls.kwargs), "check-attr": len(decls.checks), "transform-attr": len(decls.transforms),
             "help-append": len(getattr(decls, "helps", []) or [])}
+    from repoforge.adapters.click_bindings import v19  # v1.9: the new ops' hand-written units (DESIGN.md §2)
+
+    v19_sites = v19.predicted_sites(f)
+    if v19_sites and any(a.kind == "new_type" for a in f.api):
+        # a new type's checks and transforms are its own methods (in v19_sites), not keyword checks on the option
+        need = {"new-kwarg": need["new-kwarg"]}
     out: dict[str, list[str]] = {}
     for kind, n in need.items():
         if n == 0:
@@ -308,6 +314,7 @@ def site_options(ctx: "Context", f: Any, k: int = SITE_OPTIONS) -> dict[str, lis
         out[kind] = seen
     if any(o.op == "help_fragment" and o.slot == "extra" for o in f.ops) and not need["help-append"]:
         out["help"] = ["<help: no candidate kind>"]
+    out.update(v19_sites)
     return out
 
 

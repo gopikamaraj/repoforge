@@ -102,8 +102,16 @@ async function openSource(src, opts) {
     const f = await api("p/file", { src });
     if (f.binary) body.replaceChildren(h("p", {}, `Binary file, ${f.bytes} bytes.`));
     else {
-      const pre = /\.diff$|\.patch$/.test(src) ? codeDiff(f.text) : h("pre", { class: "code" }, f.text);
-      body.replaceChildren(opts && opts.note ? h("p", { class: "muted small" }, opts.note) : "", pre, f.cut ? h("p", { class: "muted small" }, "Cut at 400 kB.") : "");
+      const raw = () => (/\.diff$|\.patch$/.test(src) ? codeDiff(f.text) : h("pre", { class: "code" }, f.text));
+      const isMd = /\.md$/i.test(src);
+      let view = isMd ? md(f.text, { base: src }) : raw();
+      const toggle = isMd ? h("button", { class: "btn ghost small", type: "button", onclick: () => {
+        const showRaw = toggle.textContent === "Show raw";
+        const next = showRaw ? raw() : md(f.text, { base: src });
+        view.replaceWith(next); view = next;
+        toggle.textContent = showRaw ? "Show rendered" : "Show raw";
+      } }, "Show raw") : "";
+      body.replaceChildren(opts && opts.note ? h("p", { class: "muted small" }, opts.note) : "", toggle, view, f.cut ? h("p", { class: "muted small" }, "Cut at 400 kB.") : "");
     }
   } catch (e) {
     body.replaceChildren(h("p", { class: "muted" }, "This file is not in this snapshot: " + e.message));
@@ -147,6 +155,21 @@ function tile(id, lbl, opt) {
 }
 
 // ---------- Markdown (subset) to DOM ----------
+// MD_BASE: the source file being rendered (set by md() with opt.base), so a relative link in a repository
+// document opens the file next to it, keeping any "branch:" prefix. Content pages pass no base: their links are
+// repository-root paths.
+let MD_BASE = null;
+function relSource(base, href) {
+  if (!base) return href;
+  const cut = base.indexOf(":");
+  const ref = cut > 0 ? base.slice(0, cut + 1) : "";
+  const dir = base.slice(ref.length).split("/").slice(0, -1);
+  for (const part of href.split("#")[0].split("/")) {
+    if (part === "..") dir.pop();
+    else if (part && part !== ".") dir.push(part);
+  }
+  return ref + dir.join("/");
+}
 function inline(text, into) {
   // tokens: {{metric:id}}, `code`, **bold**, *em*, [text](href)
   const re = /\{\{metric:([a-z0-9_.\-]+)\}\}|`([^`]+)`|\*\*(.+?)\*\*|\*([^*\s][^*]*?)\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
@@ -162,7 +185,8 @@ function inline(text, into) {
       const href = m[6];
       if (/^https?:\/\//.test(href)) into.append(h("a", { href, rel: "noopener noreferrer", target: "_blank" }, m[5]));
       else if (href.startsWith("#/")) into.append(h("a", { href }, m[5]));
-      else into.append(h("a", { href: "#", onclick: (e) => { e.preventDefault(); openSource(href); } }, m[5]));
+      else if (href.startsWith("#")) into.append(m[5]);
+      else { const target = relSource(MD_BASE, href); into.append(h("a", { href: "#", onclick: (e) => { e.preventDefault(); openSource(target); } }, m[5])); }
     }
     last = re.lastIndex;
   }
@@ -170,6 +194,11 @@ function inline(text, into) {
   return into;
 }
 function md(text, opt) {
+  const prevBase = MD_BASE;
+  MD_BASE = (opt && opt.base) || null;
+  try { return mdBlocks(text, opt); } finally { MD_BASE = prevBase; }
+}
+function mdBlocks(text, opt) {
   const root = h("div", { class: "prose" + (opt && opt.cls ? " " + opt.cls : "") });
   const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
   let i = 0;

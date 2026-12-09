@@ -84,6 +84,9 @@ class Deriver:
             cands += [f"{n}{u}" for u, _ in reversed(g.units) for n in (1, 2, 5, 10, 45)]
         elif any(o.op == "parse" and o.param == p.name and o.grammar.kind == "key_value" for o in self.f.ops):
             cands += ["alpha=1", "beta=two", "gamma=3"]
+        elif vm := next((o.grammar for o in self.f.ops if o.op == "parse" and o.param == p.name
+                         and o.grammar.kind == "value_map"), None):  # v1.9 E5: the table's names
+            cands += [k for k, _ in vm.entries]
         else:
             if p.type == "Choice":  # Phase 2: a Choice type's own values come first
                 cands += [str(c) for c in p.type_args.get("choices", [])]
@@ -92,6 +95,8 @@ class Deriver:
             for o in self.f.ops:
                 if o.op == "validate" and o.param == p.name and o.predicate.kind == "one_of":
                     cands += list(o.predicate.values)
+                if o.op == "validate" and o.param == p.name and o.predicate.kind == "suffix":  # v1.9 E6
+                    cands += [f"{stem}{v}" for v in o.predicate.values for stem in ("notes", "report")]
             cands += ["alpha", "beta", "gamma", "delta"]
         out = []
         for c in cands:
@@ -195,6 +200,87 @@ class Deriver:
                     self.add(op_id, "nargs", "env-2-values", Invocation(env={p.envvar: "alpha beta"}))
                     self.add(op_id, "nargs", "env-empty", Invocation(env={p.envvar: ""}))
                     self.add(op_id, "nargs", "cli-and-env", Invocation(argv=("gamma",), env={p.envvar: "alpha beta"}))
+
+    def _d_config_lookup(self, o: Any) -> None:
+        """v1.9 E1 (DESIGN.md §3): each lookup alone; each against the parameter's own key; an intermediate value
+        that is not a mapping; a section without the parameter's key; both lookups (the order decides); the
+        environment, the command line and a default override against a config value; and a config value each later
+        check of the same parameter rejects."""
+        p = self.f.param(o.param)
+        vals = self.samples(p)
+        a, b, c = (vals * 3)[0], (vals * 3)[1], (vals * 3)[2]
+        if len(set(vals)) >= 3:
+            a, b, c = vals[0], vals[1], vals[2]
+        own = {p.key: c}
+        add = lambda kind, label, *parts: self.add(o.id, kind, label, _nest_merge(*parts))  # noqa: E731
+        if o.path:
+            path_a = _nest(o.path, a)
+            add("path", "path-only", Invocation(config=path_a))
+            add("path-vs-own", "path-and-own-key", Invocation(config=path_a), Invocation(config=own))
+            add("path-vs-own", "path-own-and-default", Invocation(config=path_a), Invocation(config=own),
+                Invocation(defaults={p.name: b}))
+            add("path-absent", "own-key-when-path-absent", Invocation(config=own))
+            add("path-blocked", "path-through-a-text", Invocation(config={o.path[0]: "plain-text"}))
+            if len(o.path) > 1:
+                add("path-partial", "path-prefix-without-key", Invocation(config=_nest(o.path[:-1] + ("other",), a)))
+        if o.section is not None:
+            sec_b = {o.section: {p.key: b}}
+            add("section", "section-only", Invocation(config=sec_b))
+            add("section-vs-own", "section-and-own-key", Invocation(config=sec_b), Invocation(config=own))
+            add("section-vs-own", "section-own-and-default", Invocation(config=sec_b), Invocation(config=own),
+                Invocation(defaults={p.name: a}))
+            add("section-absent", "section-without-the-key", Invocation(config={o.section: {"other_key": b}}))
+            add("section-blocked", "section-is-a-text", Invocation(config={o.section: "plain-text"}))
+        if o.path and o.section is not None:
+            add("order", "path-and-section", Invocation(config=_nest(o.path, a)), Invocation(config={o.section: {p.key: b}}))
+            add("order", "path-section-and-own", Invocation(config=_nest(o.path, a)),
+                Invocation(config={o.section: {p.key: b}}), Invocation(config=own))
+        first = _nest(o.path, a) if o.path else {o.section: {p.key: a}}
+        if p.envvar:
+            add("precedence", "env-over-config", Invocation(env={p.envvar: self.env_text(p, b)}), Invocation(config=first))
+        add("precedence", "cli-over-config", Invocation(argv=self.cli(p, [b])), Invocation(config=first))
+        add("precedence", "config-over-default", Invocation(defaults={p.name: b}), Invocation(config=first))
+        bad = next((x for x in ("zz-outsider", "!!", "a" * 40, "-5", "") if self._config_value_fails(p, o, x)), None)
+        if bad is not None:
+            if o.path:
+                add("checked", "path-value-checked", Invocation(config=_nest(o.path, bad)))
+                add("own-checked", "path-accepted-own-rejected", Invocation(config=_nest(o.path, a)),
+                    Invocation(config={p.key: bad}))
+            if o.section is not None:
+                add("checked", "section-value-checked", Invocation(config={o.section: {p.key: bad}}))
+                add("own-checked", "section-accepted-own-rejected", Invocation(config={o.section: {p.key: b}}),
+                    Invocation(config={p.key: bad}))
+            if o.path and o.section is not None:  # the order decides which value is checked
+                add("order-checked", "path-rejected-section-accepted", Invocation(config=_nest(o.path, bad)),
+                    Invocation(config={o.section: {p.key: b}}))
+                add("order-checked", "path-accepted-section-rejected", Invocation(config=_nest(o.path, a)),
+                    Invocation(config={o.section: {p.key: bad}}))
+
+    def _d_default_rule(self, o: Any) -> None:
+        """v1.9 E3 (DESIGN.md §5): nothing given; one and three values given; values from the environment and the
+        configuration; a default override with a given value; a given value equal to a default item."""
+        p = self.f.param(o.param)
+        vals = self.samples(p)
+        v0, v1, v2 = (vals * 3)[0], (vals * 3)[1], (vals * 3)[2]
+        d = tuple(p.default or ())
+        self.add(o.id, "extend-none", "nothing-given", Invocation())
+        self.add(o.id, "extend-one", "one-given", Invocation(argv=self.cli(p, [v0])))
+        self.add(o.id, "extend-many", "three-given", Invocation(argv=self.cli(p, [v0, v1, v2])))
+        if p.envvar:
+            self.add(o.id, "extend-env", "given-from-env", Invocation(env={p.envvar: self.env_text(p, [v1, v0])}))
+        self.add(o.id, "extend-config", "given-from-config", Invocation(config={p.key: [v2]}))
+        self.add(o.id, "extend-override", "default-override-and-given",
+                 Invocation(argv=self.cli(p, [v0]), defaults={p.name: [v1]}))
+        if d:
+            self.add(o.id, "extend-dup", "given-equals-a-default-item", Invocation(argv=self.cli(p, [d[0]])))
+
+    def _config_value_fails(self, p: ParamSpec, o: Any, value: str) -> bool:
+        inv = Invocation(config=_nest(o.path, value) if o.path else {o.section: {p.key: value}})
+        try:
+            res = self.interp.run(inv)
+        except Unsupported:
+            return False
+        return res.error is not None
 
     def _d_extension(self, o: Any) -> None:  # Phase 2 Stage 7: the extension's own boundary cases
         from repoforge.ir import extensions
@@ -459,6 +545,29 @@ class Deriver:
                              Invocation(argv=self.cli(p, items)))
             if pr.skip_when_default:
                 self.add(o.id, "default", "nothing-given", Invocation())
+        elif pr.kind == "suffix":  # v1.9 E6 (DESIGN.md §8)
+            first, last = pr.values[0], pr.values[-1]
+            for v in pr.values:
+                self.add(o.id, "suffix-hit", f"ends-{v.lstrip('.')}", Invocation(argv=self.cli(p, [f"notes{v}"])))
+            self.add(o.id, "suffix-case", "upper-case-extension", Invocation(argv=self.cli(p, [f"NOTES{first.upper()}"])))
+            self.add(o.id, "suffix-case", "mixed-case-extension",
+                     Invocation(argv=self.cli(p, [f"notes{last[:2].upper()}{last[2:]}"])))
+            self.add(o.id, "suffix-bare", "only-the-extension", Invocation(argv=self.cli(p, [first])))
+            self.add(o.id, "suffix-miss", "extension-with-more", Invocation(argv=self.cli(p, [f"notes{first}x"])))
+            self.add(o.id, "suffix-miss", "extension-in-the-middle",
+                     Invocation(argv=self.cli(p, [f"notes{first}.bak"])))
+            self.add(o.id, "suffix-miss", "extension-without-dot", Invocation(argv=self.cli(p, [f"notes{first[1:]}"])))
+            self.add(o.id, "suffix-miss", "no-dot", Invocation(argv=self.cli(p, ["notes"])))
+            self.add(o.id, "suffix-miss", "other-extension", Invocation(argv=self.cli(p, ["notes.exe"])))
+            self.add(o.id, "suffix-miss", "empty", Invocation(argv=self.cli(p, [""])))
+            if p.envvar:
+                self.add(o.id, "suffix-env", "extension-from-env", Invocation(env={p.envvar: f"env{last}"}))
+                self.add(o.id, "suffix-env", "miss-from-env", Invocation(env={p.envvar: "env.exe"}))
+            if p.kind == "option" and not p.multiple:
+                self.add(o.id, "suffix-config", "extension-from-config", Invocation(config={p.key: f"cfg{first}"}))
+                self.add(o.id, "suffix-config", "miss-from-config", Invocation(config={p.key: "cfg.exe"}))
+            if any(x.op == "transform" and x.param == p.name and x.fn.kind == "strip" for x in self.f.ops):
+                self.add(o.id, "suffix-strip", "padded-extension", Invocation(argv=self.cli(p, [f"  notes{first}  "])))
         elif pr.kind == "regex":
             # SG2-D17: the mismatch must fail at this node, not at an earlier validate of the same value (a minimum
             # length of 3 rejects "!!" first and leaves the pattern dead). "!!" stays first, so specs where it
@@ -541,6 +650,25 @@ class Deriver:
                 add("invalid-digits", "non-ascii-digits", f"١٢{syms[-1]}")
             if g.max_total is not None and g.bare_number_unit:
                 add("invalid-overflow", "too-large", str(g.max_total + 1))
+        elif g.kind == "value_map":  # v1.9 E5 (DESIGN.md §7)
+            names = [k for k, _ in g.entries]
+            for k in names:
+                add("map-name", f"name-{k}", k)
+            add("map-case", "upper-case-name", names[0].upper())
+            add("map-case", "mixed-case-name", names[-1][:1].upper() + names[-1][1:])
+            add("map-space", "padded-name", f"  {names[0]} ")
+            add("map-miss", "unknown-name", "zz-unknown")
+            add("map-miss", "name-prefix", names[0][:-1] or "x")
+            add("map-miss", "name-with-suffix", names[0] + "x")
+            add("map-miss", "empty", "")
+            add("map-miss", "number-text", str(g.entries[0][1]))
+            if p.envvar:
+                self.add(o.id, "map-env", "name-from-env", Invocation(env={p.envvar: names[1]}))
+            self.add(o.id, "map-config", "name-from-config", Invocation(config={p.key: names[-1]}))
+            self.add(o.id, "map-config", "number-from-config", Invocation(config={p.key: g.entries[1][1]}))
+            self.add(o.id, "map-config", "unmapped-number-from-config",
+                     Invocation(config={p.key: max(v for _, v in g.entries) + 1}))
+            self.add(o.id, "map-default", "name-as-default", Invocation(defaults={p.name: names[0]}))
         elif g.kind == "key_value":
             add("valid", "pair", "name=value")
             add("valid", "empty-value", "name=")
@@ -565,6 +693,9 @@ class Deriver:
         if not any(a.kind == "new_parameter" for a in self.f.api):
             return
         violating = [c for c in self.cases if not c.plain]
+        cfg_ops = {o.id for o in self.f.ops if o.op in ("config_lookup", "default_rule")}
+        if cfg_ops:  # v1.9 E1, E3: the keywords switch on only the lookup (the extension): only its cases are guarded
+            violating = [c for c in violating if c.op_id in cfg_ops]
         picked = 0
         for c in violating:
             try:
@@ -578,6 +709,43 @@ class Deriver:
             if picked >= 3:
                 break
         self._transform_guards()
+        self._config_guards()
+        self._default_guards()
+
+    def _default_guards(self) -> None:
+        """v1.9 E3: without its keyword a repeatable option's given values replace the default, so each extend case
+        whose outcome differs on the fixture without the keyword is guarded (an implementation that always
+        extends fails it). Two at most."""
+        dops = [o.id for o in self.f.ops if o.op == "default_rule"]
+        if not dops:
+            return
+        plain = Interpreter(self.plain_feature())
+        picked = 0
+        for c in [c for c in self.cases if not c.plain and c.op_id in dops and c.kind in ("extend-one", "extend-env")]:
+            try:
+                full, bare = self.interp.run(c.inv), plain.run(c.inv)
+            except Unsupported:
+                continue
+            if (bare.values, bare.error) != (full.values, full.error) and picked < 2:
+                self.add(c.op_id, "guard", f"without-keyword-{c.label}", c.inv, plain=True)
+                picked += 1
+
+    def _config_guards(self) -> None:
+        """v1.9 E1: without its keywords a parameter reads only its own key, so each lookup's own case, run on the
+        fixture without the keywords, gives the declared default (an implementation that always reads the path or
+        the section fails it)."""
+        cops = [o.id for o in self.f.ops if o.op == "config_lookup"]
+        if not cops:
+            return
+        plain = Interpreter(self.plain_feature())
+        for op_id in cops:
+            for c in [c for c in self.cases if not c.plain and c.op_id == op_id and c.kind in ("path", "section")]:
+                try:
+                    full, bare = self.interp.run(c.inv), plain.run(c.inv)
+                except Unsupported:
+                    continue
+                if (bare.values, bare.error) != (full.values, full.error):
+                    self.add(op_id, "guard", f"without-keyword-{c.label}", c.inv, plain=True)
 
     def _transform_guards(self) -> None:
         """SG2-D19: a transform the new keyword switches on is guarded too: its own case, run without the keyword,
@@ -615,6 +783,13 @@ class Deriver:
         if foreign:
             keyworded |= {p["name"] for p in data["command"]["params"]}
             data["command"]["api_args"] = {k: v for k, v in data["command"]["api_args"].items() if k not in foreign}
+        # v1.9 E1: with a configuration lookup the only keywords are the lookup's; a new type's own behaviour (its
+        # parse, checks and transforms) holds without them, so the fixture without the keywords keeps it
+        typed_v19: set[str] = set()
+        if any(o["op"] in ("config_lookup", "default_rule") for o in data["ops"]):
+            new_types = {a["name"] for a in data.get("api") or [] if a.get("kind") == "new_type"}
+            typed_v19 = {p["name"] for p in data["command"]["params"] if p.get("type") in new_types}
+            keyworded -= typed_v19
         data["ops"] = [o for o in data["ops"] if not (o["op"] == "transform" and o.get("param") in keyworded)]
         data["command"]["params"] = [{**p, "api_args": {}} for p in data["command"]["params"]]
         # Phase 2 Stage 7: an extension op stays (its semantics read the keyword from api_args, cleared above)
@@ -631,7 +806,8 @@ class Deriver:
                 return bool(p.get("attrs", {}).get("required"))
             return pred["kind"] == "one_of" and p.get("type") == "Choice"                 and list((p.get("type_args") or {}).get("choices", [])) == list(pred["values"])                 and pred.get("case_sensitive", True) == (p.get("type_args") or {}).get("case_sensitive", True)
 
-        kept_checks = [o for o in data["ops"] if implied(o)]
+        kept_checks = [o for o in data["ops"] if implied(o)
+                       or (o.get("param") in typed_v19 and o["op"] in ("parse", "validate", "transform"))]
         errors = {o.get("on_error") for o in kept_checks}
         data["ops"] = [o for o in data["ops"] if o["op"] in keep or o in kept_checks
                        or (o["op"] == "format_error" and o["id"] in errors)]
@@ -647,7 +823,7 @@ class Deriver:
             sources = [s for s in ("cli", "env", "config", "default") if s != "env" or first.get("envvar")]
             data["ops"] = [{"id": f"plain_{s}", "op": "read_source", "param": first["name"], "source": s}
                            for s in sources]
-        data["api"] = []
+        data["api"] = [a for a in data.get("api") or [] if typed_v19 and a.get("kind") == "new_type"]
         return Feature.model_validate(data)
 
     def finish(self) -> list[Case]:
@@ -680,6 +856,35 @@ class Deriver:
 
 def derive_cases(feature: Feature) -> list[Case]:
     return Deriver(feature).derive()
+
+
+def _nest(path: tuple[str, ...], value: Any) -> dict[str, Any]:
+    """v1.9 E1: ``{k1: {k2: ... value}}`` for a key path."""
+    node: Any = value
+    for key in reversed(path):
+        node = {key: node}
+    return node
+
+
+def _deep_merge(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
+    out = dict(a)
+    for k, v in b.items():
+        out[k] = _deep_merge(out[k], v) if isinstance(out.get(k), dict) and isinstance(v, dict) else v
+    return out
+
+
+def _nest_merge(*invs: Invocation) -> Invocation:
+    """v1.9 E1: invocations merged, with nested configuration mappings merged key by key."""
+    argv: list[str] = []
+    env: dict[str, str] = {}
+    cfg: dict[str, Any] = {}
+    dfl: dict[str, Any] = {}
+    for i in invs:
+        argv += list(i.argv)
+        env.update(i.env)
+        cfg = _deep_merge(cfg, dict(i.config))
+        dfl.update(i.defaults)
+    return Invocation(argv=tuple(argv), env=env, config=cfg, defaults=dfl)
 
 
 # Phase 2 Stage 2.4: every kind of observation a generated test module checks, and the deriver of its cases. The

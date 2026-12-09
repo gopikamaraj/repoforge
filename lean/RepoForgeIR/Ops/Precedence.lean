@@ -3,7 +3,7 @@
 ir.md "Interpreter semantics" 3: without an order, cli > env > config > default (restricted to the sources the
 parameter reads, LN-D11); `default` is appended when an order leaves it out.
 -/
-import RepoForgeIR.Ops.ReadSource
+import RepoForgeIR.Ops.Config
 
 namespace RF
 
@@ -33,7 +33,7 @@ def orderOf (s : Spec) (i : Nat) : List Source :=
 def rawOf (s : Spec) (i : Nat) (p : Param) (occ : List Occ) (inp : Input) : Source → M (Option Val)
   | .cli => rawCli p occ
   | .env => rawEnv s i p inp.env
-  | .config => rawConfig p i inp.config
+  | .config => rawConfigOf s i p inp  -- v1.9 E1: `rawConfig` unless the spec has a `configLookup` op
   | .dflt => (rawDefault s i p inp.defaults).map some
 
 def firstWith (s : Spec) (i : Nat) (p : Param) (occ : List Occ) (inp : Input) : List Source → M (Source × Val)

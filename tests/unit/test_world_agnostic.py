@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WORLD_SRC = ROOT / "src" / "repoforge" / "world"
 ALWAYS = {"click", "zod", "jsoncpp", "pallets", "colinhacks"}
 # application names that are also ordinary English words the code uses in their ordinary sense ("the validator")
-PLAIN_WORDS = {"validator"}
+PLAIN_WORDS = {"validator", "requests"}  # v2.0: the network module counts HTTP requests
 
 
 def forbidden() -> tuple[set[str], set[str]]:

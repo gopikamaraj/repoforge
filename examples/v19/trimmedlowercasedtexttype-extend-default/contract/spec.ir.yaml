@@ -1,0 +1,64 @@
+# Set B candidate v19-e3-code-04. Source: world-gap scn:setting-default-values-for-processed-options:b56b1ebb. Run: v19-e3-code.
+# Chosen by: heuristic (model: none): the gap, the attach point and the rules, from code-made lists.
+# Names, this specification, tests, wrong solutions and code: produced by code. Do not edit.
+schema_version: repoforge-ir/1
+id: trimmedlowercasedtexttype-extend-default
+kind: feature
+title: 'TrimmedLowercasedTextType, extend_default: new parameter type'
+summary: 'New API TrimmedLowercasedTextType, extend_default (a NEW parameter type, used by a repeatable option):
+  remove surrounding whitespace before any check; lower-case the value before any check; add values given on the
+  command line, in the environment or in the configuration to the option''s default instead of replacing it.'
+provenance: world-gap
+repo: {adapter: click, commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1, tag: 8.5.1}
+api:
+- {kind: new_type, owner: click, name: TrimmedLowercasedTextType, signature: click.TrimmedLowercasedTextType(),
+  metavar: TRIMMEDLOWERCASEDTEXTTYPE, value_type: trimmedlowercasedtexttype, doc: 'A parameter type that does the
+    following: remove surrounding whitespace before any check; lower-case the value before any check; add values
+    given on the command line, in the environment or in the configuration to the option''s default instead of replacing
+    it.'}
+- {kind: new_parameter, owner: Option, name: extend_default, value_type: bool, signature: 'click.Option(..., extend_default=False)',
+  doc: 'When true, values given on the command line, in the environment or in the configuration are added after
+    the items of the default instead of replacing them.'}
+command:
+  name: cli
+  params:
+  - name: text
+    kind: option
+    type: TrimmedLowercasedTextType
+    multiple: true
+    envvar: APP_TEXT
+    decls: [--text]
+    default: [alpha, beta]
+    api_args: {extend_default: true}
+  - name: name
+    decls: [--name]
+ops:
+- {id: text_cli, op: read_source, param: text, source: cli}
+- {id: name_cli, op: read_source, param: name, source: cli}
+- {id: text_env, op: read_source, param: text, source: env}
+- {id: text_con, op: read_source, param: text, source: config}
+- {id: text_def, op: read_source, param: text, source: default}
+- {id: name_con, op: read_source, param: name, source: config}
+- {id: name_def, op: read_source, param: name, source: default}
+- id: text_src
+  op: resolve_precedence
+  param: text
+  order: [cli, env, config, default]
+  after: [text_cli, text_env, text_con, text_def]
+- id: name_src
+  op: resolve_precedence
+  param: name
+  order: [cli, config, default]
+  after: [name_cli, name_con, name_def]
+- id: text_strip
+  op: transform
+  param: text
+  after: [text_src]
+  fn: {kind: strip}
+- id: text_lower
+  op: transform
+  param: text
+  after: [text_strip]
+  fn: {kind: lower}
+- {id: text_default_extend, op: default_rule, param: text, mode: extend, keyword: extend_default}
+unexpressed: []

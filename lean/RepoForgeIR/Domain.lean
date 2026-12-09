@@ -91,6 +91,9 @@ structure Input where
   env : List (Txt × Txt) := []
   config : List (Nat × Val) := []
   defaults : List (Nat × Val) := []
+  /-- v1.9 E1: the default map as nested key paths, one entry per leaf (every key a text; no empty mapping).
+  Only stated for a spec with a `configLookup` op; empty otherwise. -/
+  cfgTree : List (List Txt × Val) := []
   deriving DecidableEq, Repr, Inhabited
 
 /-! Small list helpers with plain structural definitions (the kernel unfolds them directly). -/

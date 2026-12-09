@@ -1,0 +1,87 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..78ca5be 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -64,6 +64,7 @@ from .types import IntRange as IntRange
+ from .types import ParamType as ParamType
+ from .types import Path as Path
+ from .types import STRING as STRING
++from .types import TrimmedLettersTextType as TrimmedLettersTextType
+ from .types import Tuple as Tuple
+ from .types import UNPROCESSED as UNPROCESSED
+ from .types import UUID as UUID
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..8fc425f 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2999,6 +2999,7 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        extend_default: bool = False,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3009,6 +3010,7 @@ class Option(Parameter):
+             help=help,
+             **attrs,
+         )
++        self.extend_default: bool = extend_default
+ 
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+@@ -3681,6 +3683,11 @@ class Option(Parameter):
+         return value, source
+ 
+     def process_value(self, ctx: Context, value: t.Any) -> t.Any:
++        if self.extend_default and self.multiple and value is not UNSET and value is not None and ctx.get_parameter_source(self.name) is not ParameterSource.DEFAULT:
++            declared = self.default() if callable(self.default) else self.default
++
++            if declared is not UNSET and declared is not None:
++                value = (*declared, *value)
+         # process_value has to be overridden on Options in order to capture
+         # `value == UNSET` cases before `type_cast_value()` gets called.
+         if self.is_flag and not self.required and self.is_bool_flag and value is UNSET:
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..960c562 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -11,6 +11,7 @@ import uuid
+ from datetime import datetime
+ from gettext import gettext as _
+ from gettext import ngettext
++import re
+ 
+ from ._compat import _get_argv_encoding
+ from ._compat import open_stream
+@@ -590,6 +591,30 @@ class DateTime(ParamType[datetime]):
+         return "DateTime"
+ 
+ 
++class TrimmedLettersTextType(ParamType[str]):
++    """A parameter type that does the following: remove surrounding whitespace before any check; reject a value that does not fully match a pattern; add values given on the command line, in the environment or in the configuration to the option's default instead of replacing it.
++
++    .. versionadded:: 8.6
++    """
++
++    name = 'trimmedletterstexttype'
++
++    def __init__(self) -> None:
++        pass
++
++    def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
++        return 'TRIMMEDLETTERSTEXTTYPE'
++
++    def convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> str:
++        result = value
++
++        result = result.strip()
++        return result
++
++    def __repr__(self) -> str:
++        return 'TrimmedLettersTextType'
++
++
+ class _NumberParamTypeBase(
+     ParamType[_ValueT_co], t.Generic[_ValueT_contra, _ValueT_co]
+ ):

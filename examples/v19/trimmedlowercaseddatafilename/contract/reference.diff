@@ -1,0 +1,62 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..94eaf56 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -64,6 +64,7 @@ from .types import IntRange as IntRange
+ from .types import ParamType as ParamType
+ from .types import Path as Path
+ from .types import STRING as STRING
++from .types import TrimmedLowercasedDataFileName as TrimmedLowercasedDataFileName
+ from .types import Tuple as Tuple
+ from .types import UNPROCESSED as UNPROCESSED
+ from .types import UUID as UUID
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..6ee6fdf 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -11,6 +11,7 @@ import uuid
+ from datetime import datetime
+ from gettext import gettext as _
+ from gettext import ngettext
++import re
+ 
+ from ._compat import _get_argv_encoding
+ from ._compat import open_stream
+@@ -590,6 +591,37 @@ class DateTime(ParamType[datetime]):
+         return "DateTime"
+ 
+ 
++class TrimmedLowercasedDataFileName(ParamType[str]):
++    """A parameter type that does the following: remove surrounding whitespace before any check; lower-case the value before any check; accept only file names that end with one of a fixed set of extensions.
++
++    .. versionadded:: 8.6
++    """
++
++    name = 'trimmedlowercaseddatafilename'
++
++    def __init__(self) -> None:
++        pass
++
++    def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
++        return 'TRIMMEDLOWERCASEDDATAFILENAME'
++
++    def convert(self, value: t.Any, param: Parameter | None, ctx: Context | None) -> str:
++        result = value
++
++        result = result.strip()
++
++        result = result.lower()
++
++        text = "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in result)
++
++        if not (text.endswith(('.json', '.yaml'))):
++            self.fail(_('{value} does not end with one of {choices}.').format(value=repr(value), choices='.json, .yaml'), param, ctx)
++        return result
++
++    def __repr__(self) -> str:
++        return 'TrimmedLowercasedDataFileName'
++
++
+ class _NumberParamTypeBase(
+     ParamType[_ValueT_co], t.Generic[_ValueT_contra, _ValueT_co]
+ ):

@@ -13,7 +13,16 @@ CHECKS = frozenset({"pattern", "one-of", "key-value", "units"})
 #: which behaviour answers which world-engine gap (matched on the gap's name). A gap not listed here fits no rule
 #: the factory can build, so no set-B task may cite it. Written for this run; see DECISIONS FS-D5.
 GAP_FIT: dict[str, str] = {"restrict values to custom enums": "enum",
-                           "combine multiple argument validation rules": "combine"}
+                           "combine multiple argument validation rules": "combine",
+                           # v1.9 (docs/v19/DESIGN.md §1): one entry per gap a new operation answers
+                           "inheriting arguments from parent parsers": "config",
+                           "support foreign enum values": "map",
+                           "flag value file completion with extensions": "suffix",
+                           "setting default values for processed options": "default"}
+#: v1.9: what each new kind of gap needs among the chosen rules
+GAP_NEEDS: dict[str, frozenset[str]] = {"config": frozenset({"config-key", "config-section"}),
+                                        "map": frozenset({"value-map"}), "suffix": frozenset({"extensions"}),
+                                        "default": frozenset({"default-extend"})}
 
 
 def rule_set(choice: dict[str, Any]) -> frozenset[str]:
@@ -24,11 +33,30 @@ def fit_problem(gap_name: str, rules: frozenset[str]) -> str | None:
     kind = GAP_FIT.get(gap_name.strip().lower())
     if kind is None:
         return "the factory has no rule that answers this gap"
-    if kind == "enum" and "one-of" not in rules:
+    if kind == "enum" and not rules & {"one-of", "value-map"}:  # v1.9 E5: the mapping half of the gap
         return "a custom-enum gap needs the one-of rule"
     if kind == "combine" and not (len(rules) >= 2 and rules & CHECKS):
         return "this gap needs at least two rules, at least one of them a check"
+    if kind in GAP_NEEDS and not rules & GAP_NEEDS[kind]:
+        return f"this gap needs one of {', '.join(sorted(GAP_NEEDS[kind]))}"
+    if "default-extend" in rules and kind != "default":  # v1.9 E3 (V19-D24): a new operation cites its own gap
+        return "default-extend answers only the gap about default values for processed options"
     return None
+
+
+def default_problems(spec: dict[str, Any]) -> list[str]:
+    """v1.9 E3 (V19-D24): with a default_rule, the declared default must pass the option's own rules, else nothing
+    given is an error and the extension states nothing."""
+    if not any(o.get("op") == "default_rule" for o in spec.get("ops") or []):
+        return []
+    from repoforge.ir.interpreter import Interpreter, Invocation, Unsupported
+    from repoforge.ir.models import Feature
+
+    try:
+        out = Interpreter(Feature.model_validate(spec)).run(Invocation())
+    except Unsupported as exc:
+        return [f"the declared default cannot be modelled: {exc}"]
+    return [f"the declared default is rejected by the option's own rules: {out.error.message}"] if out.error else []
 
 
 def open_gaps(model: dict[str, Any]) -> list[dict[str, Any]]:

@@ -20,7 +20,8 @@ def processAll (s : Spec) (inp : Input) (occs : List (List Occ)) (topo : List Na
     match nth? s.params i with
     | none => throw .unsupported
     | some p =>
-      let (src, raw) ← resolve s i p ((nth? occs i).getD []) inp
+      let (src, raw0) ← resolve s i p ((nth? occs i).getD []) inp
+      let raw ← defaultExtend s i p src raw0 inp  -- v1.9 E3: unchanged without a `defaultRule` op
       let v ← process s i p src raw topo
       let tl ← processAll s inp occs topo rest
       pure ((i, v, src) :: tl)

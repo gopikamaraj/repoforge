@@ -1,0 +1,126 @@
+# v1.9 unit-test fixture df-type-oneof: assembled by scripts/v19/make_fixtures.py. Never a task.
+schema_version: repoforge-ir/1
+id: v19-fixture-df-type-oneof
+kind: feature
+title: 'Fixturemode, default_first: new parameter type'
+summary: 'New API Fixturemode, default_first (a NEW parameter type, used by a repeatable
+  option): accept only values from a fixed set; add values given on the command line,
+  in the environment or in the configuration to the option''s default instead of replacing
+  it.'
+provenance: world-gap
+repo:
+  adapter: click
+  commit: cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+  tag: 8.5.1
+api:
+- kind: new_type
+  owner: click
+  name: Fixturemode
+  signature: click.Fixturemode()
+  metavar: FIXTUREMODE
+  value_type: fixturemode
+  doc: 'A parameter type that does the following: accept only values from a fixed
+    set; add values given on the command line, in the environment or in the configuration
+    to the option''s default instead of replacing it.'
+- kind: new_parameter
+  owner: Option
+  name: default_first
+  value_type: bool
+  signature: click.Option(..., default_first=False)
+  doc: When true, values given on the command line, in the environment or in the configuration
+    are added after the items of the default instead of replacing them.
+command:
+  name: cli
+  params:
+  - name: spec
+    kind: option
+    type: Fixturemode
+    multiple: true
+    envvar: APP_SPEC
+    decls:
+    - --spec
+    default:
+    - red
+    - green
+    api_args:
+      default_first: true
+  - name: name
+    decls:
+    - --name
+ops:
+- id: spec_cli
+  op: read_source
+  param: spec
+  source: cli
+- id: name_cli
+  op: read_source
+  param: name
+  source: cli
+- id: spec_env
+  op: read_source
+  param: spec
+  source: env
+- id: spec_con
+  op: read_source
+  param: spec
+  source: config
+- id: spec_def
+  op: read_source
+  param: spec
+  source: default
+- id: name_con
+  op: read_source
+  param: name
+  source: config
+- id: name_def
+  op: read_source
+  param: name
+  source: default
+- id: spec_src
+  op: resolve_precedence
+  param: spec
+  order:
+  - cli
+  - env
+  - config
+  - default
+  after:
+  - spec_cli
+  - spec_env
+  - spec_con
+  - spec_def
+- id: name_src
+  op: resolve_precedence
+  param: name
+  order:
+  - cli
+  - config
+  - default
+  after:
+  - name_cli
+  - name_con
+  - name_def
+- id: spec_one_of
+  op: validate
+  param: spec
+  after:
+  - spec_src
+  on_error: spec_one_of_msg
+  predicate:
+    kind: one_of
+    values:
+    - red
+    - green
+    - blue
+- id: spec_default_extend
+  op: default_rule
+  param: spec
+  mode: extend
+  keyword: default_first
+- id: spec_one_of_msg
+  op: format_error
+  error_class: bad_parameter
+  template: '{value} is not an allowed value.'
+  fields:
+    value: raw.repr
+unexpressed: []

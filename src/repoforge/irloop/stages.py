@@ -185,13 +185,23 @@ def min_free_gb() -> float:
         return 2.0
 
 
+def docker_jobs() -> int:
+    """How many Docker jobs may run at once on this machine: 1, or ``REPOFORGE_DOCKER_JOBS`` (v1.9, V19-D22: the
+    owner allowed 2 while free RAM stays above 3 GB). Each process still runs one job at a time."""
+    try:
+        return max(1, int(os.environ.get("REPOFORGE_DOCKER_JOBS", "1")))
+    except ValueError:
+        return 1
+
+
 def wait_for_docker(log: Path, max_wait_s: int = 6 * 3600) -> None:
     """Before a Docker job: no container running that is not ours (this process runs one job at a time, so any
-    container is foreign), and at least 2 GB free (``REPOFORGE_MIN_FREE_GB`` changes it)."""
+    container is foreign; with ``REPOFORGE_DOCKER_JOBS`` = n, fewer than n), and at least 2 GB free
+    (``REPOFORGE_MIN_FREE_GB`` changes it)."""
     waited = 0
     while True:
         running, free = containers(), free_gb()
-        if not running and free >= min_free_gb():
+        if len(running) < docker_jobs() and free >= min_free_gb():
             return
         line = f"{time.strftime('%d %H:%M')} waiting: {len(running)} container(s) {running[:4]}, {free:.1f} GB free"
         print(line, flush=True)

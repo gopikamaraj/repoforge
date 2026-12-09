@@ -34,6 +34,8 @@ LOCK = RUNS / ".lock"
 MAX_FILE = 2 * 1024 * 1024
 MAX_RUN_SECONDS = 3600
 HARBOR_PREFIX: list[str] | None = None  # tests only: run this instead of the harbor command
+FACTORY_PREFIX: list[str] | None = None  # tests only: run this instead of the repoforge command (v1.9 Stage 8)
+MADE_RUNS = REPO / "docs" / "research" / "factory-set" / "runs"
 _HOME = re.compile(r"(?i)(?:file:///)?[A-Z]:(?:\\\\|\\|/)+Users(?:\\\\|\\|/)+[^\\/\"'\s]+")
 _FILES_OK = ("verifier/", "agent/", "result.json", "config.json", "trial.log", "job.log", "console.txt", "lock.json",
              "harbor-console.txt")
@@ -456,7 +458,84 @@ def _copy_with_patch(row: dict[str, Any], dest: Path, wrong_id: str) -> Path:
     return dest
 
 
+def made_row(ident: str) -> dict[str, Any]:
+    """v1.9 Stage 8: a spec made on the live page (``made:ui-<stamp>``), built and validated from block 2."""
+    run_id = ident.removeprefix("made:")
+    if not re.fullmatch(r"ui-[0-9TZ]{16}", run_id):
+        raise ValueError("bad id")
+    base = MADE_RUNS / run_id
+    try:
+        settings = json.loads((base / "run.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise KeyError("no such page-made run") from exc
+    from repoforge.adapters.page_repos import BUILD_REPO  # noqa: PLC0415
+
+    if settings.get("repo") != BUILD_REPO:
+        raise ValueError(f"build and validation run on {BUILD_REPO} only")
+    for path in sorted((base / "candidates").glob("*.json")):
+        rec = json.loads(path.read_text(encoding="utf-8"))
+        if rec.get("status") == "ready":
+            return {"id": ident, "path": f"made/{rec['task']}", "made": run_id, "repo": settings["repo"], "pid": rec["pid"],
+                    "task": rec["task"]}
+    raise ValueError("this run has no ready spec")
+
+
+def made_view(row: dict[str, Any]) -> dict[str, Any] | None:
+    path = MADE_RUNS / row["made"] / "code" / row["pid"] / "build.json"
+    if not path.is_file():
+        return None
+    b = json.loads(path.read_text(encoding="utf-8"))
+    quick = b.get("validation") == "quick"
+    verdict = ("QUICK_OK" if quick else "ACCEPTED") if b.get("accepted") else (b.get("stop") or "not accepted")
+    return {"made": True, "task": row["task"], "run_id": row["made"], "verdict": verdict, "validation": b.get("validation"),
+            "harbor": b.get("harbor"), "lean": b.get("lean"), "sanity": b.get("sanity"),
+            "wrong_in_package": b.get("wrong_in_package"), "counted": False,
+            "label": "made live on this page: not counted"}
+
+
+def _start_made(body: dict[str, Any]) -> dict[str, Any]:
+    row = made_row(str(body.get("id", "")))
+    mode = str(body.get("kind", "quick"))
+    if mode not in ("quick", "full"):
+        raise ValueError("validation is quick or full")
+    base = MADE_RUNS / row["made"]
+    if (base / "code" / row["pid"] / "build.json").is_file():
+        raise ValueError("this spec has already been built and validated")
+    if FACTORY_PREFIX is None and shutil.which("harbor") is None:
+        raise ValueError("the harbor command is not installed")
+    RUNS.mkdir(parents=True, exist_ok=True)
+    rid = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    with RunStore._lock:
+        why = busy_reason()
+        if why:
+            return {"busy": True, "why": why}
+        try:
+            fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            return {"busy": True, "why": "another run holds the lock"}
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"run": rid, "pid": os.getpid(), "started": rid}, f)
+        run = Run(rid, row, f"factory:{mode}")
+        RunStore._runs[rid] = run
+    run.dir.mkdir(parents=True, exist_ok=True)
+    run.out.mkdir(parents=True, exist_ok=True)
+    try:  # the page's choice of validation mode, recorded in the page-made run's own settings (never a counted run)
+        settings = json.loads((base / "run.json").read_text(encoding="utf-8"))
+        settings["validate"] = mode
+        from repoforge.irloop import common as K  # noqa: PLC0415 - the factory's own record format
+
+        K.write(base / "run.json", K.dumps(settings))
+        run.cmd = ["repoforge", "factory", "run", "--repo", row["repo"], "--run-id", row["made"]]
+    except Exception as exc:  # noqa: BLE001
+        _finish(run, "error", message=str(exc))
+        raise
+    threading.Thread(target=_drive, args=(run,), daemon=True, name=f"run-{rid}").start()
+    return {"run": rid, "command": " ".join(run.cmd)}
+
+
 def start(body: dict[str, Any]) -> dict[str, Any]:
+    if str(body.get("id", "")).startswith("made:"):  # v1.9 Stage 8: block 2 builds a spec made on the page
+        return _start_made(body)
     row = package_api.resolve(str(body.get("id", "")))
     kind = str(body.get("kind", ""))
     if kind not in ("nop", "oracle") and not kind.startswith("wrong:"):
@@ -494,19 +573,33 @@ def start(body: dict[str, Any]) -> dict[str, Any]:
     return {"run": rid, "command": " ".join(run.cmd)}
 
 
+def resolve(name: str) -> str:
+    """A command on PATH; for ``repoforge``, else the one installed beside this Python (a server started without its
+    virtual environment on PATH), as ``ui.create`` does."""
+    found = shutil.which(name)
+    if found:
+        return found
+    if name == "repoforge":
+        beside = Path(sys.executable).with_name("repoforge" + (".exe" if os.name == "nt" else ""))
+        if beside.is_file():
+            return str(beside)
+    return name
+
+
 def _drive(run: Run) -> None:
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "COLUMNS": "160", "NO_COLOR": "1"}
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
     run.emit("start", command=" ".join(run.cmd), kind=run.kind)
     try:
-        argv = ([*HARBOR_PREFIX, *run.cmd[1:]] if HARBOR_PREFIX else [shutil.which(run.cmd[0]) or run.cmd[0], *run.cmd[1:]])
+        prefix = FACTORY_PREFIX if run.kind.startswith("factory:") else HARBOR_PREFIX
+        argv = [*prefix, *run.cmd[1:]] if prefix else [resolve(run.cmd[0]), *run.cmd[1:]]
         run.proc = subprocess.Popen(argv, cwd=REPO, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     creationflags=flags)  # noqa: S603
     except OSError as exc:
         _finish(run, "error", message=str(exc))
         return
     run.status = "running"
-    run.emit("log", line=f"harbor started (pid {run.proc.pid})")
+    run.emit("log", line=f"{'repoforge' if run.kind.startswith('factory:') else 'harbor'} started (pid {run.proc.pid})")
     run.mark("building")
     log = (run.dir / "console.txt").open("wb")
     threading.Thread(target=_watch, args=(run,), daemon=True).start()
@@ -528,6 +621,10 @@ def _drive(run: Run) -> None:
             cancel_run(run, "time limit")
     log.close()
     run.exit = run.proc.wait()
+    if (not run.cancelled and run.kind.startswith("factory:") and run.exit != 0 and run.row
+            and made_view(run.row) is None):  # v1.9: a factory build that crashed is an error, not "done"
+        _finish(run, "error", message=f"repoforge exited with code {run.exit} before a build record; see the output")
+        return
     _finish(run, "cancelled" if run.cancelled else "done")
 
 
@@ -574,7 +671,9 @@ def _watch(run: Run) -> None:
 def _finish(run: Run, status: str, message: str | None = None) -> None:
     run.status = status
     try:
-        trial = run.trial_dir()
+        if run.kind.startswith("factory:"):  # v1.9 Stage 8: the factory's own build record, not one Harbor trial
+            run.view = made_view(run.row) if status == "done" else None
+        trial = None if run.kind.startswith("factory:") else run.trial_dir()
         if trial is not None and (trial / "result.json").is_file() and status in ("done",):
             f = run.files()
             if f is not None:

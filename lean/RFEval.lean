@@ -10,6 +10,7 @@ where a value is `{"one": scalar}` or `{"many": [scalar..]}` and a scalar is `nu
 -/
 import Lean.Data.Json
 import RepoForgeIR.Registry
+import RepoForgeIR.V19Registry
 
 open Lean RF
 
@@ -53,7 +54,10 @@ def inputOf (j : Json) : Except String Input := do
     argv := (← argv.toList.mapM (fun a => a.getStr?)).map txtOf,
     env := ← pairList (field j "env") (fun a => txtOf <$> a.getStr?) (fun a => txtOf <$> a.getStr?),
     config := ← pairList (field j "config") (fun a => a.getNat?) valOf,
-    defaults := ← pairList (field j "defaults") (fun a => a.getNat?) valOf }
+    defaults := ← pairList (field j "defaults") (fun a => a.getNat?) valOf,
+    -- v1.9 E1: the nested default map as leaves `[[key..], val]` (absent: none)
+    cfgTree := ← pairList (field j "cfgTree")
+      (fun a => do let ks ← a.getArr?; return (← ks.toList.mapM (fun k => k.getStr?)).map txtOf) valOf }
 
 def scalarJson : Scalar → Json
   | .none => .null
@@ -91,7 +95,7 @@ def outcomeJson : Outcome → Json
 def main (args : List String) : IO UInt32 := do
   let some task := args.head? | IO.eprintln "usage: rfeval <task> [plain]" *> return 2
   let plain := args.drop 1 == ["plain"]
-  let some (spec, plainSpec) := lookup? task registry | IO.eprintln s!"unknown task {task}" *> return 2
+  let some (spec, plainSpec) := lookup? task (registry ++ v19registry) | IO.eprintln s!"unknown task {task}" *> return 2
   let stdin ← IO.getStdin
   let text ← stdin.readToEnd
   match Json.parse text >>= fun j => j.getArr? >>= fun xs => xs.toList.mapM inputOf with

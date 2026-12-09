@@ -99,6 +99,12 @@ def _rule_lines(f: Feature, style: InstructionStyle, transform_rules: bool = Tru
                                  f"checked {where}.")
             elif pr.kind == "one_of":
                 rules.append(f"**Choice ({o.id}).** The value of {who} must be one of {', '.join(pr.values)}.")
+            elif pr.kind == "suffix":  # v1.9 E6
+                ends = ", ".join(f"`{v}`" for v in pr.values)
+                rules.append(f"**File extension ({o.id}).** The value of {who} must end with one of {ends}"
+                             + (" (exact case)" if pr.case_sensitive else " (ASCII letters compared case-insensitively)")
+                             + ", checked after any transform described above. A value that is only the extension "
+                             "itself (such as `" + pr.values[0] + "`) is accepted.")
             elif pr.kind == "required":  # Phase 3: the renderer had no wording for a required value
                 rules.append(f"**Required ({o.id}).** {who} must be given a value by some source; a missing value "
                              "is an error.")
@@ -113,6 +119,12 @@ def _rule_lines(f: Feature, style: InstructionStyle, transform_rules: bool = Tru
                              f"`{g.separator}`" + (", surrounding whitespace is removed from each item" if g.strip_items
                                                    else "") + (", and empty items are dropped" if g.drop_empty else "")
                              + ". Each item is then one value.")
+            elif g.kind == "value_map":  # v1.9 E5
+                table = ", ".join(f"`{k}` = {v}" for k, v in g.entries)
+                rules.append(f"**Named values ({o.id}).** A text value of {who} must be one of the names {table}"
+                             + (" (exact case)" if g.case_sensitive else " (ASCII letters compared case-insensitively)")
+                             + "; the result is the name's number. A number that is one of these values is accepted "
+                             "as it is. Any other value is an error.")
             elif g.kind == "key_value":
                 rules.append(f"**Pair ({o.id}).** Each value of {who} is `NAME{g.separator}VALUE`"
                              + (" (leading and trailing whitespace is removed first)" if g.strip else "")
@@ -183,7 +195,39 @@ def _rule_lines(f: Feature, style: InstructionStyle, transform_rules: bool = Tru
         elif o.op == "record_state":
             rules.append(f"**Source ({o.id}).** `{style.state_api}` keeps reporting which source "
                          f"supplied `{o.param}` (COMMANDLINE, ENVIRONMENT, DEFAULT_MAP or DEFAULT).")
+        elif o.op == "config_lookup":  # v1.9 E1 (DESIGN.md §3)
+            rules.append(_config_rule(f, o))
+        elif o.op == "default_rule":  # v1.9 E3 (DESIGN.md §5)
+            who = f"`{opts_text(f.param(o.param))}`"
+            rules.append(f"**Default as starting value ({o.id}).** When the option keyword `{o.keyword}` is true, "
+                         f"values of {who} given from the command line, the environment or the configuration are "
+                         "added after the items of the option's default, in order, instead of replacing them; "
+                         "the reported source is the source of the given values. With no value given, the value "
+                         "is the default, unchanged. Without the keyword, behaviour is unchanged.")
     return rules
+
+
+def _config_rule(f: Feature, o: Any) -> str:
+    """v1.9 E1: one rule line for a config_lookup (the keywords, the lookups in order, the fallbacks)."""
+    p = f.param(o.param)
+    who = f"`{opts_text(p)}`"
+    steps = []
+    if o.path:
+        steps.append(("path", f"at the key path {' → '.join(f'`{k}`' for k in o.path)} (`{o.path_keyword}="
+                              f"\"{'.'.join(o.path)}\"`: the dotted keys of nested mappings)"))
+    if o.section is not None:
+        steps.append(("section", f"in the parent section `{o.section}` under the option's own key `{p.key}` "
+                                 f"(`{o.section_keyword}=\"{o.section}\"`)"))
+    if o.order == "section-first":
+        steps.reverse()
+    first = steps[0][1]
+    then = "".join(f"; if that entry is missing, {s[1]}" for s in steps[1:])
+    return (f"**Configuration ({o.id}).** When {who} gets no value from the command line"
+            + (" or its environment variable" if p.envvar else "") + ", it is looked up in the context's default "
+            f"map {first}{then}; if that is missing too, the default map's own `{p.key}` entry is used as before, "
+            "then the declared default. An entry is missing when a key along the way is absent or its value is not "
+            "a mapping (that is never an error). A value found this way counts as coming from the default map "
+            "(`DEFAULT_MAP`) and goes through every check of the option like any other value.")
 
 
 def _errors(f: Feature, style: InstructionStyle) -> list[str]:

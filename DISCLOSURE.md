@@ -152,3 +152,21 @@ The Harbor run archives (`runs/*.tar.gz`), the evidence of earlier branches and 
 - **zod lockfile repair (V-D9):** zod v4.6.7's `pnpm-lock.yaml` lacks the entry for `zod@4.6.7`, so pnpm refuses `--frozen-lockfile`. The adapter adds exactly that entry (registry integrity hash) before the frozen install and restores the file; a non-frozen install was rejected because it changed resolved versions.
 - **Redactions in the variety evidence:** the 70 Harbor run archives of the 11 variety tasks are withheld from the public tree like the others (they contain local machine paths) and are available on request; 596 plain-text files from them (rewards, exit codes, test output, JUnit of the oracle and nop runs, agent logs) sit in a `plain/` folder next to each run folder, unchanged (`docs/release/evidence/v15/archive-extract.json`). The history of `research/variety` has one commit with a home path in three Lean manifests (V-D23); the public snapshot does not contain it.
 - **Third-party:** zod v4.6.7 (MIT) is the second target repository, cloned into the git-ignored `workspace/` and not redistributed; its tests run in a pinned Node image.
+
+## Post-submission preview (branch `preview`, after the 6 Dec 2026 submission)
+The submitted release is tag `submission-v1.8.5-public` and is unchanged. The `preview` branch adds the v1.9 and v2.0
+work listed in `docs/post-submission/CHANGES.md`. What it leaves out, and why:
+- **Raw run folders are withheld; their summaries are included.** `runs/ops/<run>` (operation drafts) and
+  `runs/world/<run>` (world updates) hold prompts, model calls, Lean output and replays. The drafts from before V20-D29
+  (`s35-local-1..3`, `s35-31b-1..3`) are withheld for the same reason as the Harbor archives: one of them
+  (`s35-31b-2`) holds absolute local paths in Lean error text. They were not redacted in place. Included instead:
+  `docs/v20/evidence/drafts-summary.json` (every draft run: model, settings, verdict, the check each attempt stopped
+  at), `docs/v20/PROGRESS.md` and the world versions themselves (`world/versions`, `world/updates/<run>`: each
+  update's steps, queue and report). Raw folders are available on request.
+- **Harbor run archives** (`evidence/**/*.tar.gz`) are left out, as in every public snapshot.
+- **Who decided what in the world engine.** Items recorded as "person" in world versions 6 to 14 were not entered by
+  the owner. A Claude Code session chose them or decided them at the owner's request. Correction C1 (world version 15,
+  `docs/v20/CORRECTIONS.md`) relabels them "Claude Code session (at the owner's request)"; the old versions stay as they were.
+- **Model use after the submission.** The world engine and drafts used local models only (Ollama: 265 calls to `gemma4:31b`, 64 to `gemma4:26b`, counted from the runs' `model-calls.jsonl`). No paid
+  frontier model was called: the house provider is off and hidden, and visitor-key sources are tested with mocked
+  providers only.
