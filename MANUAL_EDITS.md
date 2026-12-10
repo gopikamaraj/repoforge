@@ -97,3 +97,12 @@ Files copied from `research/ir-loop` into `docs/research/ir-loop/` held absolute
   expanded `%TEMP%` path, which names the local account in its short form (found by `identity_scan.py` and
   `secret_scan.py` before the push). Replaced in both files by `%TEMP%/rf-post-shots`; no other field changed.
   `scripts/post/live_check.py` now records the folder as given.
+
+## Post-submission preview (10 Dec 2026)
+
+- **Browser-test fixture** `tests/fixtures/v20ui/made-run/ui-20261210T000001Z/`: a copy of a page-made run's own
+  files (candidate, spec, Lean module and manifest) from a local `factory run --repo click`. Edits: the run id
+  `ui-local-try1` was renamed to `ui-20261210T000001Z` in names and contents (the page accepts only `ui-<stamp>`
+  ids); `run.json` was cut to five keys; the manifest's `spec` field held the spec's absolute path (account name in
+  a home path, found by `identity_scan.py` and `secret_scan.py`) and was set to the repo-relative path that
+  `lean/certify.py` now writes (`portable_path`). The Lean module and every certificate row are unchanged.

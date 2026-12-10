@@ -67,7 +67,7 @@ DESC: dict[str, tuple[str, str, str]] = {
                      "Start an update or an experiment; watch its 10 steps stream.",
                      "live (one job at a time; network on, no paid model)"),
     "world/review": ("Items an update queued for a person.", "Approve, reject, or state a verdict.",
-                     "live (queue is empty at version 16)"),
+                     "live (queue is empty at version 17)"),
     "world/versions": ("Every world version and experiment.", "Revert, go forward, adopt an experiment, reset the demo.",
                        "live"),
     "world/compare": ("Two versions or experiments side by side.", "Compare libraries, capabilities and gaps.", "live"),

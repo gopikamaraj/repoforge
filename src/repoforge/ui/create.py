@@ -130,7 +130,14 @@ class Jobs:
 
 def busy_reason() -> str | None:
     lk = lock_state()
-    return f"a task is being created ({lk.get('job')}, started {lk.get('started')})" if lk else None
+    if lk:
+        return f"a task is being created ({lk.get('job')}, started {lk.get('started')})"
+    from repoforge.ui import runner  # noqa: PLC0415
+
+    rk = runner.lock_state()  # a Lean re-check (V20-D38) uses the same lean/ build folder as the create gates
+    if rk and str(rk.get("run", "")).startswith("lean-recheck"):
+        return f"a Lean re-check is running (started {rk.get('started')})"
+    return None
 
 
 def start(body: dict[str, Any]) -> dict[str, Any]:
@@ -172,6 +179,20 @@ def _argv(job: Job) -> list[str]:
         return [*COMMAND_PREFIX, *job.cmd[1:]]
     exe = shutil.which("repoforge") or str(Path(sys.executable).with_name("repoforge" + (".exe" if os.name == "nt" else "")))
     return [exe, *job.cmd[1:]]
+
+
+# the stop reason of a failed run: its last error line (a Python exception or an ``error:`` line), paths cut to names
+_ERRLINE = re.compile(r"^(?:[A-Za-z_][\w.]*(?:Error|Exception|Exit|Interrupt)|error|Error|fatal)\b\s*:")
+_PATH = re.compile(r"(?:[A-Za-z]:|<HOME>|[\w.~-]+)?(?:[\\/][^\s\\/:'\"()<>]+)+[\\/]([^\s\\/:'\"()<>]+)")
+_FRAME = " \t│┃|╭╮╰╯─━"
+
+
+def stop_reason(lines: list[str]) -> str | None:
+    for line in reversed(lines):
+        s = line.strip(_FRAME)
+        if _ERRLINE.match(s):
+            return _PATH.sub(r"\1", s)[:300]
+    return None
 
 
 _TRIAL = re.compile(r"^\s*(?P<pid>ui-\S+) (?P<who>heuristic|model|cloud)(?: trial)? (?P<n>\d+): (?P<status>\w+)\s*(?P<rules>.*)$")
@@ -222,7 +243,9 @@ def _drive(job: Job) -> None:
         _finish(job, "endpoint-unavailable", "The model endpoint is not available. Nothing was asked of a model; "
                                              "use the code chooser instead.")
     elif job.exit:
-        _finish(job, "error", f"the factory run ended with exit code {job.exit}")
+        why = stop_reason([e["line"] for e in job.events if e["type"] == "log"])
+        _finish(job, "error", (f"stopped: {why} (exit code {job.exit})" if why
+                               else f"the factory run ended with exit code {job.exit}"))
     else:
         _finish(job, "done")
 

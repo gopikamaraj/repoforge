@@ -38,7 +38,7 @@ class WorldRun(Run):
     def shapes(self) -> list[tuple[dict[str, Any], E.Shape]]:
         out = []
         for m in self.mappings["mappings"]:
-            if not m["accepted"]:
+            if not m["accepted"] or not m.get("target"):  # V20-D35: code-computed rows name operations, not shapes
                 continue
             self.funnel["world"]["mapped"] += 1
             t = E.TARGETS[m["target"]]

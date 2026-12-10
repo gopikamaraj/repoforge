@@ -203,3 +203,74 @@
   (`entered_by`); runs recorded before it have none and replay unchanged. The run's `session` could not be used: UI
   update and experiment jobs also record `session: cli` (only the audit log names the UI session). The internal
   `proposed_by: person` marker in the extraction record stays, because review and merge rely on it.
+- **V20-D35 — Gap coverage is computed by code (world version 17).** The Gaps page read `world/mappings/<repo>.json`,
+  written in world v1 by a model mapping each gap onto the set-B shapes, before the v1.9 operations. Every click gap
+  showed "not covered", and "Create a task" quietly fell back to another gap. `repoforge.world.update.coverage` now
+  recomputes the mappings from the factory's own rules (`intent.gates.GAP_FIT`, `GAP_ANSWERS`) and the operations the
+  menu assembles for them, with no model. A gap is covered exactly when `--gap` is honoured: the factory has a rule
+  kind for it and its repo model holds it open with peer evidence. A repository the page cannot create for covers
+  nothing. Version 17 ("coverage recomputed for the v1.9 operations") was made through `world correct` with
+  `recompute_coverage`, so it has a run folder and replays byte for byte. The fits are unchanged: they do not depend
+  on the catalogue. "Use this gap" is offered only on covered gaps.
+- **V20-D36 — The catalogue's effect tags are one source; a failed create run says why.** Operation effect tags were
+  in two hard-coded maps: `irloop/brief.py`, which lacked `config_lookup` and `default_rule` and so crashed every
+  create run with `KeyError`, and `world/guard.py`, which tagged `activate` "reads-env". They now live in one module,
+  `ir/effects.py`, keyed to the IR's `Operation` union (`catalogue_kinds`); a missing entry raises `CatalogueError`
+  naming the operation. They are not in `ir/models.py` because the operations catalogue's version 1 pins that file by
+  hash (the core stays byte-identical), which is also why `OP_KINDS` there still lacks `default_rule`; the union is
+  the authoritative list. `activate` is "pure" (it states what one flag occurrence stands for); the guard's set of
+  catalogue effects is unchanged. When a factory run fails, Create a task shows its last error line with paths cut to
+  file names, not only the exit code.
+- **V20-D37 — Lean on the demo VM (preview only).** elan and `leanprover/lean4:v4.36.0` are installed for the
+  services' account, and `lean/` is built once in `~/repoforge-preview` (git-ignored `.lake` cache), so the create
+  gates and Run it's Lean step run there. The submitted release's UI never calls Lean, so the main site is
+  unaffected; its checkout was not touched.
+  The live proof (10 Dec) found that the preview had never been set up to build a spec made on the page; three
+  more pieces were added for the preview only, all outside git:
+  - `workspace/click-full` (the factory's packaging clone, `docs/research/ir-loop/repos.json`): a local copy of the
+    VM's own full click clone (`git clone --no-hardlinks workspace/click`), detached at
+    `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1` (click 8.5.1, 3388 commits); no network fetch.
+  - The two base images the click adapter pins, pulled by exact digest (pull only, nothing built or retagged):
+    `python:3.12-slim@sha256:37fc60d303cb9294d3718b5b48998a0210bb1c73611c1399ef5eb7964c0536e5` and
+    `ghcr.io/astral-sh/uv:0.13.1@sha256:4a1f3666816dafadd20ceb71eac9a7d56d7ef30279f7d64048519ab901ada336`.
+  - The preview's proxy block lets one more POST route through, `/api/made/lean-recheck` ("Re-check in Lean",
+    V20-D38). The Caddyfile was backed up first, validated, and reloaded gracefully; only that line of the
+    preview block changed, and the main site's block is byte-identical (sha256 of its lines, before and after).
+- **V20-D38 — Lineage of a spec made on the page.** Block 2 shows, for each page-made spec, the gap (with the
+  active world version's mapping row for it), the operations in the spec (the gap's own operations marked), the
+  spec's path and hash, its Lean certificates and the Harbor runs with their rewards. Everything is read from the
+  run's own records (`ui/lineage.py`, `GET made/lineage`); nothing is recomputed. "Re-check in Lean"
+  (`POST made/lean-recheck`) kernel-checks the stored certificate module again with the server's Lean, one at a
+  time, and writes `code/<pid>/lean-recheck.json` beside the build record; the stored manifest is never rewritten.
+  Like `runner/start`, the re-check is not a public-mode route. It is one job on the server: it is refused while
+  a run (Build and validate) holds the runner's job lock, while containers run, or while a create job runs; it
+  holds the runner's job lock while it runs (so Build and validate is refused), and Create a task refuses while
+  it runs, since both use `lean/`'s build folder. A stopped Docker daemon does not block it (it needs no
+  Docker). Per session it is rate-limited like the world engine's jobs (6 a minute); without a session it is
+  refused.
+- **V20-D39 — Two portability fixes found by the VM proof.** The Docker wait read free RAM through PowerShell, so on
+  the Linux VM every build from block 2 stopped with `build_error` (`FileNotFoundError: 'powershell'`); Linux now
+  reads `MemAvailable` from `/proc/meminfo`. The Lean manifest recorded the spec's absolute path; `certify_into`
+  now records it relative to the checkout (`portable_path`), as its other paths already were.
+  A third gap stopped the full build on the VM: its sanity and wrong-solution runs use the research test image
+  `research-click-env:8.5.1` (`adapters/click_bindings/dockerrun.py`), which was never on the VM, so they returned no
+  results and the build stopped at `fewer_than_2_strong_wrong_solutions`. At the owner's request (10 Dec) the VM's
+  existing click environment image was tagged with that name (`docker tag`; no build, no download):
+  - image `sha256:f631bdae416e1659df22e8243a1c876dae76fce8784484365bd02b28d912a1a1`, built by the factory from the
+    click adapter's environment Dockerfile, sha256 `93e59399452dcbb6e789232718f98d199ea295f8cd63ff0c77746689f1be2a92`
+    (the current recipe, since release Stage 3, commit 18e71c59);
+  - the phase 0 notes record `research-click-env` as built from the same file at commit 5c338d72, sha256
+    `ba162a23c69b9a6ccc029c6a9f5ac44d756aa88981fb8113b97be0c9b676f400`. The two differ only in this:
+    ```diff
+    - && apt-get install -y --no-install-recommends git ca-certificates less \
+    + && apt-get install -y --no-install-recommends git=1:2.47.3-0+deb13u1 ca-certificates=20250419+deb13u1 less=668-1 \
+    +RUN useradd --uid 1000 --user-group --create-home --shell /bin/bash agent \
+    + && chown -R agent:agent /app \
+    + && git config --system --add safe.directory /app
+    ```
+    (the same three packages at pinned versions, and an `agent` user owning `/app`; no `USER` line, so tests still
+    run as root; same base image, uv, click commit and locked test dependencies);
+  - check 2, before the tag, on proof B's gated tests (84 tests, hash equal to the gate's) in that image: the pin
+    without a patch fails 84/84 feature tests, the reference passes 84/84, and click's own tests pass both times
+    (2425 passed, 25 skipped, exit 0). Record: `docs/post-submission/live-proof-20261210/check2-research-image.json`.
+  - Undo: `docker rmi research-click-env:8.5.1` (removes the name only; the image stays under its factory tag).

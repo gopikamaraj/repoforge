@@ -279,3 +279,25 @@ def test_cheap_gate_stops_do_not_use_up_the_code_choosers_tries(monkeypatch) -> 
     monkeypatch.setattr(setb, "HEURISTIC_TRIES", 1)
     rec = fac.heuristic_trials("p-02", [], [])
     assert rec is None  # the one expensive stop (lean) used the only try; the cheap ones did not count
+
+
+def test_a_failed_run_shows_its_stop_reason_without_paths(jobs) -> None:
+    _, mode = jobs
+    mode("traceback")
+    job = create.Jobs.get(create.start({"repo": "click", "chooser": "code"})["job"])
+    wait(job)
+    end = [e for e in job.events if e["type"] == "end"][-1]
+    assert job.status == "error"
+    assert end["message"] == "stopped: KeyError: 'config_lookup' (raised in brief.py) (exit code 1)"
+    assert "/home/" not in end["message"] and "Users" not in end["message"]
+    js = (ROOT / "src" / "repoforge" / "ui" / "static" / "create.js").read_text(encoding="utf-8")
+    assert 'id: "create-error" }, `${e.status}: ${e.message || ""}`' in js
+
+
+def test_a_failed_run_with_no_error_line_still_names_its_exit_code(jobs) -> None:
+    _, mode = jobs
+    mode("crash")  # prints a TypeError line: that is the reason
+    job = create.Jobs.get(create.start({"repo": "click", "chooser": "code"})["job"])
+    wait(job)
+    assert [e for e in job.events if e["type"] == "end"][-1]["message"].startswith("stopped: TypeError: run() got")
+    assert create.stop_reason(["  ui-x-01 heuristic 0: ready", "done"]) is None

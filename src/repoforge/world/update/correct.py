@@ -13,11 +13,19 @@ What a spec can do:
 * ``relabel_fit_decisions``: absence rows decided in review (``decided_by: person (...)``) get the label;
 * ``set_verified_by``: ``[{"id", "was", "now"}]``: a capability's ``verified_by`` text is replaced, only if it is
   exactly ``was`` in this version (C2: the two s36-d capabilities that still said "person");
+* ``recompute_coverage``: ``[target, ...]``: rewrite ``mappings/<target>.json`` from the factory's rules and the
+  catalogue's operations (V20-D35, ``repoforge.world.update.coverage``); the spec's ``by`` names the version
+  ("coverage", not "correction");
 * ``remove_applications``: libraries that should not be in the world, each with a reason. Their edges go, and so do
   capabilities left with no library; the removed entries are kept in ``provenance.removed`` with the reason. A removal
   that would touch a target's fit or gaps is refused (that needs a re-fit, not a correction).
 
-``--mode replay`` rebuilds the version from its base and the spec and compares every file with the recorded version.
+``audit_only`` with an ``audit`` block (C3): no new version. Old audit lines are never edited; the spec says which
+lines the Versions page shows with corrected wording (``repoforge.world.audit_view``). The selection must hold exactly
+``expected_entries`` lines, and one audit line records the correction.
+
+``--mode replay`` rebuilds the version from its base and the spec and compares every file with the recorded version
+(an audit-only correction: counts the selected lines again and compares them with the recorded ones).
 """
 
 from __future__ import annotations
@@ -141,6 +149,10 @@ def apply(world: Path, spec: dict[str, Any]) -> dict[str, Any]:
                             "was": prov["capabilities"].pop(i, None)})
         rep["removed"] = {"applications": sorted(rm), "capabilities": orphan, "evidence": len(gone_ev)}
     _w(pp, prov)
+    if spec.get("recompute_coverage"):
+        from repoforge.world.update import coverage as CV
+
+        rep["coverage"] = CV.recompute(world, list(spec["recompute_coverage"]))
     return rep
 
 
@@ -153,17 +165,39 @@ def correct(spec_path: Path, run_id: str, *, runs: Path = RUNS, store: Store | N
         raise CorrectionError(f"run {run_id} exists; replay it with --mode replay or pick a new id")
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     base = st.active()
+    if spec.get("audit_only"):
+        return _audit_correction(st, spec, run_id, d, session)
     d.mkdir(parents=True)
     _w(d / "correction.json", spec)
     _w(d / "run.json", {"run_id": run_id, "kind": "correction", "base": base, "session": session})
     sandbox = d / "world"
     _materialise(st, base, sandbox)
     rep = apply(sandbox, spec)
-    n = st.snapshot_from(sandbox, by="correction", reason=spec["reason"],
+    n = st.snapshot_from(sandbox, by=spec.get("by", "correction"), reason=spec["reason"],
                          source={"run": run_id, "base": base, "correction": spec["id"]}, activate=True, session=session)
     rep.update(version=n, base=base, active=st.active())
     _w(d / "result.json", rep)
     return rep
+
+
+def _audit_correction(st: Store, spec: dict[str, Any], run_id: str, d: Path, session: str) -> dict[str, Any]:
+    from repoforge.world import audit_view as AV
+
+    a = spec.get("audit") or {}
+    if not a.get("select") or not a.get("replace"):
+        raise CorrectionError("an audit-only correction needs audit.select and audit.replace")
+    sel = AV.selected(st.audit_log(), spec)
+    if len(sel) != a.get("expected_entries"):
+        raise CorrectionError(f"the selection holds {len(sel)} audit lines, the spec expects {a.get('expected_entries')}")
+    d.mkdir(parents=True)
+    _w(d / "correction.json", spec)
+    _w(d / "run.json", {"run_id": run_id, "kind": "audit-correction", "base": st.active(), "session": session})
+    rep = {"id": spec["id"], "label": spec["label"], "audit_entries": len(sel), "version": None,
+           "active": st.active(), "selected": [{k: e.get(k) for k in ("time", "run", "target", "reason")} for e in sel]}
+    _w(d / "result.json", rep)
+    st.audit("correction", "audit log", spec["reason"], session=session, run=run_id, correction=spec["id"],
+             entries=len(sel))
+    return {k: v for k, v in rep.items() if k != "selected"}
 
 
 def replay(run_id: str, *, runs: Path = RUNS, store: Store | None = None) -> dict[str, Any]:
@@ -171,6 +205,12 @@ def replay(run_id: str, *, runs: Path = RUNS, store: Store | None = None) -> dic
     d = runs / run_id
     run, res = (json.loads((d / f).read_text(encoding="utf-8")) for f in ("run.json", "result.json"))
     spec = json.loads((d / "correction.json").read_text(encoding="utf-8"))
+    if spec.get("audit_only"):
+        from repoforge.world import audit_view as AV
+
+        now = [{k: e.get(k) for k in ("time", "run", "target", "reason")} for e in AV.selected(st.audit_log(), spec)]
+        return {"run": run_id, "audit_entries": len(now), "identical": now == res["selected"],
+                "differs": [] if now == res["selected"] else ["selected audit lines"]}
     out = d / "replay" / "world"
     if out.exists():
         shutil.rmtree(out)

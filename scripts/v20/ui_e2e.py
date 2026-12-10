@@ -142,6 +142,15 @@ def main() -> int:
             check("versions: audit names an anonymous session, never the raw cookie",
                   any(re.fullmatch(r"s-[0-9a-f]{10}", s) for s in sess) and bool(cookie)
                   and all(cookie[0]["value"] not in s and s not in cookie[0]["value"] for s in sess if s != "cli"), sess[:4])
+            # C3: the session's review decisions of 9 Dec read with its name, on the page and in what it is sent
+            c3 = ("s32-new-yaml-b-r1", "s32-new-yaml-b-r2", "retry-on-v11-b-r1")
+            shown = page.eval_on_selector_all("#audit-log tbody tr", "rs => rs.map(r => [r.dataset.run, r.innerText])")
+            api_rows = [e for e in page.request.get(base + "/api/world/versions").json()["audit"]
+                        if e.get("run") in c3 and e.get("action") == "review"]
+            check("versions: no audit row of the C3 runs reads 'person' (page and API)",
+                  not [t for r, t in shown if r in c3 and "person" in t]
+                  and not [e for e in api_rows if "person" in e["reason"]]
+                  and all(e.get("corrected") == "C3" for e in api_rows), [len(api_rows), sum(r in c3 for r, _ in shown)])
 
             # experiment from the active version, then adopt it
             page.select_option("#exp-domain", "dom:command-line-parsing")
@@ -186,6 +195,9 @@ def main() -> int:
             # gaps → factory with the gap preselected
             page.goto(base + "/#/world/gaps?repo=click")
             page.wait_for_selector("#gaps-table [data-act='use-gap']")
+            n_use, n_none = (page.locator(f"#gaps-table [data-act='{a}']").count() for a in ("use-gap", "no-gap"))
+            check("gaps: Use this gap only on covered gaps (V20-D35)", n_use >= 4 and n_none >= 1
+                  and n_use + n_none == page.locator("#gaps-table tbody tr").count(), [n_use, n_none])
             href = page.get_attribute("#gaps-table [data-act='use-gap'] >> nth=0", "href")
             page.click("#gaps-table [data-act='use-gap'] >> nth=0")
             page.wait_for_selector("#create-command", timeout=60000)
@@ -197,6 +209,23 @@ def main() -> int:
                   page.is_checked('#create-source input[value="code"]') and (page.locator('#create-source input[value="vertex"]').count() == 0
                                                                             or page.locator('#create-source input[value="vertex"]').is_disabled()))
 
+            # lineage of a spec made on the page (V20-D38): gap -> operations -> spec -> Lean -> Harbor; real Lean
+            page.goto(base + "/#/factory/run?id=made:ui-20261210T000001Z")
+            page.wait_for_selector("#lineage-table", timeout=60000)
+            steps = [tr.get_attribute("data-step") for tr in page.query_selector_all("#lineage-table > tbody > tr")]
+            check("lineage: gap, operations, spec, Lean and Harbor rows", steps == ["gap", "operations", "spec", "Lean", "Harbor"], steps)
+            ops = page.inner_text("#lineage-ops")
+            check("lineage: the gap's own operation is marked in the spec", "config_lookup" in ops
+                  and page.inner_text("#lineage-ops .pill.accent") == "config_lookup", ops)
+            check("lineage: certificates and the not-built Harbor row", "78/78" in page.inner_text("#lineage-lean")
+                  and "not built yet" in page.inner_text("#lineage-harbor"), page.inner_text("#lineage-lean"))
+            t_lean = time.monotonic()
+            page.click("#lean-recheck")
+            page.wait_for_selector("#lean-recheck-result[data-status]", timeout=15 * 60 * 1000)
+            check("lineage: Re-check in Lean passes (this machine's Lean kernel)",
+                  page.get_attribute("#lean-recheck-result", "data-status") == "pass",
+                  [page.inner_text("#lean-recheck-result"), round(time.monotonic() - t_lean)])
+            page.screenshot(path=str(OUT / "ui-made-lineage.png"), full_page=True)
             # settings: keys stay on the server; only the last 4 come back
             page.goto(base + "/#/settings")
             page.wait_for_selector("#key-anthropic")

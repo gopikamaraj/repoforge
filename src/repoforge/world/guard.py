@@ -17,28 +17,12 @@ from collections import deque
 from pathlib import Path
 from typing import Any
 
-# (a) effect tags per catalogue operation (and per read_source source)
+from repoforge.ir import effects as _M
+
+# (a) effect tags per catalogue operation (and per read_source source), from the catalogue itself (one source)
 OP_EFFECTS: dict[str, tuple[str, ...]] = {
-    "read_source:cli": ("reads-input",),
-    "read_source:env": ("reads-env",),
-    "read_source:config": ("reads-config",),
-    "read_source:default": ("pure",),
-    "resolve_precedence": ("pure",),
-    "activate": ("reads-env",),
-    "parse": ("pure", "raises-error"),
-    "transform": ("pure",),
-    "validate": ("pure", "raises-error"),
-    "accumulate": ("pure", "raises-error"),
-    "conflict": ("pure", "raises-error"),
-    "require_together": ("pure", "raises-error"),
-    "merge": ("pure", "raises-error"),
-    "record_state": ("pure",),
-    "format_error": ("writes-output", "raises-error"),
-    "declare_check": ("raises-error",),
-    "help_fragment": ("writes-output",),
-    "help_option": ("writes-output",),
-    "prompt": ("reads-input", "writes-output"),
-    "extension": ("pure",),
+    **{f"read_source:{src}": tags for src, tags in _M.READ_SOURCE_EFFECTS.items()},
+    **{k: _M.op_effects(k) for k in _M.catalogue_kinds() if k != "read_source"},
 }
 
 

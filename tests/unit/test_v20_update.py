@@ -534,3 +534,69 @@ def test_a_persons_absence_decision_carries_forward_only_while_the_disagreement_
     assert carried({**row, "decided_by": None}, ["readonly"], "absent", "partial") is None  # nobody decided it
     assert carried(None, ["readonly"], "absent", "partial") is None
     assert PL2.Settings.__dataclass_fields__["refit_v"].default == 1 and PL2.REFIT_V == 2  # old runs replay as v1
+
+
+@pytest.mark.parametrize(("entered_by", "proposed", "reason"), [
+    ("", "person", "named by a person"),  # runs recorded before C3: unchanged
+    (PL.ENTERED_BY_SESSION, PL.ENTERED_BY_SESSION, f"named by {PL.ENTERED_BY_SESSION}"),  # a command-line run
+    ("person", "person", "named by a person"),  # the page passes --entered-by person
+])
+def test_a_named_peer_records_who_named_it(world, entered_by, proposed, reason):
+    s, tmp = world
+    repo = {"full_name": "acme/argkit", "language": "Python", "description": "command line argument parsing options",
+            "topics": [], "stargazers_count": 10, "pushed_at": "2026-11-01T00:00:00Z", "fork": False, "archived": False}
+
+    def op(url, headers):
+        return (200, json.dumps(repo).encode()) if url.endswith("api.github.com/repos/acme/argkit") else opener(url, headers)
+
+    from repoforge.world.update.net import Http as H
+
+    st = PL.Settings(run_id="np", domain="dom:command-line-parsing", targets=[], sources=[], experiment=True, base=1,
+                     inputs="peers", peers=["acme/argkit"], entered_by=entered_by)
+    PL.UpdateRun(st, mode="live", runs=tmp / "runs", store=s, http=H(P.CACHE, opener=op), model=ScriptedModel()).run()
+    disc = json.loads((tmp / "runs" / "np" / "steps" / "02-discovery.json").read_text(encoding="utf-8"))
+    row = next(c for c in disc["candidates"] if c["full_name"] == "acme/argkit")
+    assert row["kept"] and row["reason"] == reason and row["proposed_by"] == "person"  # the marker stays
+    assert row.get("entered_by", "") == entered_by  # absent in old runs: their rows replay byte for byte
+    prov = json.loads((tmp / "runs" / "np" / "world" / "graph" / "provenance.json").read_text(encoding="utf-8"))
+    mine = [e for e in prov["applications"].values() if e.get("run") == "np"]
+    assert [e["proposed_by"] for e in mine] == [proposed]
+    assert mine[0]["found_by"] == [proposed]
+
+
+def test_update_command_records_the_session_unless_told_person(monkeypatch):
+    from typer.testing import CliRunner
+
+    from repoforge.world import cli as WC
+
+    seen = []
+
+    class Stop(Exception):
+        pass
+
+    def fake_run(self):
+        seen.append(self.s.entered_by)
+        raise Stop
+
+    monkeypatch.setattr(PL.UpdateRun, "run", fake_run)
+    runner = CliRunner()
+    args = ["update", "--run-id", "u1", "--domain", "dom:command-line-parsing", "--peers", "acme/argkit"]
+    runner.invoke(WC.world_app, args)
+    runner.invoke(WC.world_app, [*args, "--entered-by", "person"])
+    assert seen == [PL.ENTERED_BY_SESSION, "person"]
+    assert runner.invoke(WC.world_app, [*args, "--entered-by", "someone"]).exit_code == 1 and len(seen) == 2
+
+
+def test_review_command_records_the_session_unless_told_person(monkeypatch):
+    from typer.testing import CliRunner
+
+    from repoforge.world import cli as WC
+    from repoforge.world.update import stage1b
+
+    seen = []
+    monkeypatch.setattr(stage1b, "review", lambda run, **kw: seen.append(kw["by"]) or {"ok": True})
+    runner = CliRunner()
+    runner.invoke(WC.world_app, ["review", "--run", "r1", "--approve", "q:0123456789"])
+    runner.invoke(WC.world_app, ["review", "--run", "r1", "--approve", "q:0123456789", "--by", "person"])
+    assert seen == [PL.ENTERED_BY_SESSION, ""]  # "": recorded as "a person", as the page's reviews always were
+    assert runner.invoke(WC.world_app, ["review", "--run", "r1", "--by", "someone"]).exit_code == 1 and len(seen) == 2

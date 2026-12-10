@@ -203,13 +203,22 @@ def update_cmd(run_id: Annotated[str, typer.Option("--run-id")],
                                                        "visitor's key in memory; never on the command line)")] = "house",
                resume: Annotated[bool, typer.Option("--resume", help="Continue a live run that stopped before its "
                                                     "report, with its saved settings and recorded answers.")] = False,
+               entered_by: Annotated[str, typer.Option("--entered-by", help="Who typed the --peers: 'person' (the UI "
+                                                       "passes this), else recorded as the Claude Code session at "
+                                                       "the owner's request.")] = "",
                mode: _MODE = "live") -> None:
     """Stage 1: domain, discovery, fetch, extraction, merge, review, version n+1, re-fit, operation queue, report.
     ``--mode replay`` re-runs a finished run from the caches and its decision log and compares byte for byte."""
     from repoforge.world.update.pipeline import UpdateError, UpdateRun
 
+    from repoforge.world.update.pipeline import ENTERED_BY_SESSION
+
+    if entered_by not in ("", "person"):
+        typer.echo("error: --entered-by takes only 'person' (leave it out for a command-line run)", err=True)
+        raise typer.Exit(1)
     s = _update_settings(run_id, mode, resume, domain=domain, peers=_csv(peers), sources=_csv(sources), provider=provider,
-                         review=review, targets=_csv(targets), top_n=top_n, k_sections=k_sections, budget=budget)
+                         review=review, targets=_csv(targets), top_n=top_n, k_sections=k_sections, budget=budget,
+                         entered_by="person" if entered_by == "person" else ENTERED_BY_SESSION)
     try:
         with _loud():
             res = UpdateRun(s, mode=mode, resume=resume, frontier=_visitor(credential, provider)).run()
@@ -314,13 +323,19 @@ def review_cmd(run: Annotated[str, typer.Option("--run")],
                reject: Annotated[str, typer.Option("--reject", help="Queue ids (q:...), comma-separated.")] = "",
                verdict: Annotated[str, typer.Option("--verdict", help="Absences only, when both sides are wrong: "
                                                     "q:...=full|partial|absent|undetermined, comma-separated.")] = "",
-               by: Annotated[str, typer.Option("--by", help="Who decided, when it is not the owner (e.g. "
-                                               "\"Claude Code session (at the owner's request)\").")] = "",
+               by: Annotated[str, typer.Option("--by", help="Who decided: 'person' (the UI passes this); left "
+                                               "out, the Claude Code session at the owner's request (C3).")] = "",
                session: Annotated[str, typer.Option("--session", help="Anonymous session id (UI).")] = "cli") -> None:
     """A person's decisions on a run's queue, as a review run <run>-r<k> (recorded answers reused; audited)."""
     from repoforge.world.update.pipeline import UpdateError
     from repoforge.world.update.stage1b import review
 
+    from repoforge.world.update.pipeline import ENTERED_BY_SESSION
+
+    if by not in ("", "person", ENTERED_BY_SESSION):
+        typer.echo("error: --by takes only 'person' (leave it out for a command-line review)", err=True)
+        raise typer.Exit(1)
+    by = "" if by == "person" else ENTERED_BY_SESSION  # "": recorded as a person, as the page's reviews always were
     try:
         pairs = dict(p.split("=", 1) for p in _csv(verdict))
     except ValueError:

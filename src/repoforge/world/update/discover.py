@@ -55,6 +55,9 @@ class Candidate:
     kept: bool = False
     reason: str = ""
     proposed_by: str = "discovery code"
+    # who typed a peer named on the command line or the page (C3: --entered-by); "" for discovered ones and old runs.
+    # proposed_by stays "person" as the marker the ranking relies on; the records and provenance name entered_by.
+    entered_by: str = ""
 
     @property
     def url(self) -> str:
@@ -229,8 +232,9 @@ def lookup(http: Http, full_name: str) -> dict[str, Any] | None:
         return None
 
 
-def manual(http: Http, names: list[str], log: list[dict[str, Any]]) -> list[Candidate]:
-    """``--peers``: ``owner/repo`` or a GitHub URL. Each is looked up; one that does not exist is recorded, not kept."""
+def manual(http: Http, names: list[str], log: list[dict[str, Any]], entered_by: str = "") -> list[Candidate]:
+    """``--peers``: ``owner/repo`` or a GitHub URL. Each is looked up; one that does not exist is recorded, not kept.
+    ``entered_by``: who typed the names (C3); "" in runs recorded before it."""
     out = []
     for raw in names:
         gh = _github_of(raw) or (raw.strip("/") if re.fullmatch(r"[\w.-]+/[\w.-]+", raw.strip("/")) else None)
@@ -241,10 +245,11 @@ def manual(http: Http, names: list[str], log: list[dict[str, Any]]) -> list[Cand
         if not item or "full_name" not in item:
             log.append({"peer": raw, "error": "not found by the GitHub API"})
             out.append(Candidate(full_name=gh, language="", found_by=["person"], proposed_by="person",
-                                 reason="not found by the GitHub API"))
+                                 reason="not found by the GitHub API", entered_by=entered_by))
             continue
         c = _from_repo(item, "person")
         c.confirmed_by, c.proposed_by = "api.github.com repository lookup", "person"
+        c.entered_by = entered_by
         out.append(c)
     return out
 
@@ -260,6 +265,7 @@ def merge_candidates(cands: list[Candidate]) -> list[Candidate]:
         b.found_by = sorted(set(b.found_by) | set(c.found_by))
         if c.proposed_by == "person":
             b.proposed_by = "person"
+            b.entered_by = b.entered_by or c.entered_by
         for f in ("description", "language", "package", "pushed"):
             if not getattr(b, f) and getattr(c, f):
                 setattr(b, f, getattr(c, f))
@@ -400,7 +406,7 @@ def rank(http: Http, cands: list[Candidate], profile: set[str], existing_repos: 
     n = 0
     for c in relevant:
         if c.proposed_by == "person":
-            c.kept, c.reason = True, "named by a person"
+            c.kept, c.reason = True, f"named by {named_by(c.entered_by)}"
             continue
         if n < top_n:
             c.kept, c.reason = True, f"rank {n + 1} of {len(relevant)} relevant"
@@ -410,8 +416,14 @@ def rank(http: Http, cands: list[Candidate], profile: set[str], existing_repos: 
     return cands
 
 
+def named_by(entered_by: str) -> str:
+    """The words for who named a peer: a person (old runs, the page, ``--entered-by person``) or the session."""
+    return "a person" if entered_by in ("", "person") else entered_by
+
+
 def as_rows(cands: list[Candidate]) -> list[dict[str, Any]]:
-    return [asdict(c) | {"url": c.url} for c in cands]
+    # entered_by only when set: runs recorded before C3 keep their exact rows
+    return [{k: v for k, v in asdict(c).items() if k != "entered_by" or v} | {"url": c.url} for c in cands]
 
 
 def host_of(url: str) -> str:

@@ -76,9 +76,9 @@ Main files: `src/repoforge/ir/`, `src/repoforge/catalogue/`, `lean/RepoForgeIR/`
 Main files: `src/repoforge/world/` (update pipeline, versions, providers, `cli.py`), `src/repoforge/catalogue/draft.py`,
 `src/repoforge/ui/world_api.py`, `ui/settings_api.py`, `ui/static/world.js`, and `docs/v20/` (DECISIONS V20-D1 to D34).
 
-## 5. World data added by running the pipeline (9 Dec 2026; versions 2 to 15, 00:39 to 06:56 UTC; correction C2: version 16, 10 Dec)
+## 5. World data added by running the pipeline (9 Dec 2026; versions 2 to 15, 00:39 to 06:56 UTC; version 16 (correction C2) and version 17 (gap coverage), 10 Dec)
 Version 1 is the world as committed before v2.0: 12 domains, 64 libraries, 551 capabilities. **The active version is
-16: 14 domains, 88 libraries, 638 capabilities**, which is +2 domains, +24 libraries and +87 capabilities. Each step
+17: 14 domains, 88 libraries, 638 capabilities**, which is +2 domains, +24 libraries and +87 capabilities. Each step
 of the active line:
 
 | version | run | what it added |
@@ -91,16 +91,18 @@ of the active line:
 | 14 | `retry-on-v11-b` and its review `-r1` | new domain "Retry and backoff policies": +4 libraries, +15 capabilities |
 | 15 | correction C1 | -5 libraries, -7 capabilities (see section 6) |
 | 16 | correction C2 | no count change: the wording of two provenance entries (see section 6) |
+| 17 | coverage recomputed for the v1.9 operations | no count change: which gaps the catalogue covers (see section 7) |
 
 - Versions 3, 7, 8, 9, 10, 12 and 13 are kept for the record. Each was reverted or replaced, and `PROGRESS.md` says
   why. Version 10 is the owner's own UI run, which was not activated.
-- **Gaps at versions 15 and 16:** click 26, jsoncpp 27, zod 25. They rose from 14, 20 and 16 at version 8 when the review
-  decided which disputed absences are real.
+- **Gaps at versions 15 to 17:** click 26, jsoncpp 27, zod 25. They rose from 14, 20 and 16 at version 8 when the review
+  decided which disputed absences are real. Covered by the catalogue at version 17: click 5 of 26 (the four
+  v1.9 gaps and "combine multiple argument validation rules"), zod 0 of 25 and jsoncpp 0 of 27 (not supported yet).
 - **Who decided.** A Claude Code session, at the owner's request, decided the review queues: 113 items for YAML and
   the Retry review. It also chose the manual peers and wrote the two "human-entered" capabilities.
 - Model use: local models only (Ollama: 265 calls to `gemma4:31b`, 64 to `gemma4:26b`). No paid frontier call was made.
 
-## 6. Corrections (C1 before publishing, 9 Dec 2026, 12:42 to 13:06; C2 on 10 Dec 2026)
+## 6. Corrections (C1 before publishing, 9 Dec 2026, 12:42 to 13:06; C2 and C3 on 10 Dec 2026)
 - **Provenance (correction C1, world version 15).** Versions 5 to 14 record some items as decided or entered by a
   "person". The owner entered none of them. They are now labelled "Claude Code session (at the owner's request)":
   - 5 peer libraries;
@@ -123,6 +125,14 @@ of the active line:
   (139 files). The pipeline was fixed at the source too: a command-line run records its human input as entered by
   the Claude Code session unless `--entered-by person` is given, and the UI passes `--entered-by person` (V20-D34).
   Older runs keep their records and replay unchanged.
+- **Correction C3 (audit wording, 10 Dec 2026; no new version).** 233 audit entries of the 9 Dec reviews
+  (s32-new-yaml-b-r1, -r2 and retry-on-v11-b-r1) said "approved/rejected/verdict stated by a person"; the Claude
+  Code session made those decisions at the owner's request. No audit line was edited: the Versions page renders them
+  through the correction with the session's name and marks them "C3", and one appended audit line records C3.
+  `world review` from the command line now records the session unless `--by person` is given (the UI passes it), and
+  peers named on the command line follow the same `--entered-by` rule as human input.
+- **argc reviewed and kept.** The acceptance test asked whether `sigoden/argc` (a Bash CLI framework written in Rust)
+  is a library. The owner kept it: its 7 capabilities quote its own docs. No correction C4.
 - **Labels.**
   - The house frontier source is hidden unless the owner configures it. The code is kept.
   - Visitor keys are labelled "tested with mocked providers only".
@@ -147,6 +157,27 @@ of the active line:
   with the local source but without that input is refused with an explanation. Before, such a run used no model.
   The inputs are explained under their checkboxes. Browser suite `scripts/v20/ui_e2e.py`: 34 of 34
   (`ui-e2e-20261210.json`; two of its checks updated because Vertex is now hidden rather than shown disabled).
+- **Create a task works again (10 Dec, found by the acceptance test).** Every create run had crashed after about
+  13 s with `KeyError: 'config_lookup'`: the brief a model reads listed effect tags for 17 operations, and the v1.9
+  operations were missing. The tags now live in one module keyed to the catalogue's operations (`ir/effects.py`),
+  read by the brief and the guardrails, and a test fails naming any operation without them (V20-D36).
+- **Gap coverage (world version 17).** The Gaps page read a stored mapping made by a model in world v1, before the
+  v1.9 operations, so every click gap said "not covered". Coverage is now computed by code from the factory's own
+  rules and the catalogue's operations, with no model (V20-D35): `config_lookup`, `default_rule`, `parse(value_map)`
+  and `validate(suffix)` cover their four v1.9 gaps. "Use this gap" is offered only on covered gaps, which are
+  exactly the gaps Create a task honours (before, it quietly picked another gap).
+- **A failed create run says why.** The page shows the run's last error line with paths cut to file names, not only
+  "exit code 1".
+- **Build and validate works on the VM (10 Dec, found by the live proof).** The Docker wait read free RAM through
+  PowerShell, so every build of a page-made spec on the Linux VM stopped with `build_error`; it now reads
+  `/proc/meminfo` there (V20-D39). The Lean manifest no longer records the spec's absolute path.
+- **Lineage panel (10 Dec).** Block 2 shows each page-made spec's lineage: gap, operations, spec, Lean certificates
+  with a "Re-check in Lean" button (kernel-checks them again on the server; one job at a time, rate-limited per
+  session) and the Harbor runs (V20-D38).
+- **Block 2 shows the oracle repeat (10 Dec).** Right after a build, the summary read "oracle repeat –" although
+  Harbor had recorded it; it now shows the recorded reward (the lineage panel always listed it).
+- **Live proof on the VM preview (10 Dec):** `docs/post-submission/live-proof-20261210/` holds the screenshots and
+  timings of each run.
 - **Limits seen in the live model runs (10 Dec, `PROGRESS.md`):**
   - Discovery shares GitHub's anonymous limits from the VM (no token is ever sent), so a discovery run can be
     refused; the step says so. Experiments that name their peers do not need GitHub search.
@@ -158,5 +189,19 @@ of the active line:
 - v1.9 and v2.0 were not deployed before this publish.
 - This publish deploys `preview` as a separate service beside the submitted release, at its own address. The main
   site stays on `submission-v1.8.5-public`.
+- 10 Dec: Lean (elan, `leanprover/lean4:v4.36.0`) was installed on the VM and `lean/` built once in the preview's
+  checkout, so the preview's create gates and Run it's Lean step run there (V20-D37). The submitted release never
+  calls Lean; its checkout was not touched.
+- 10 Dec, for building specs made on the preview's page (V20-D37), all outside git and for the preview only:
+  - `workspace/click-full`, the packaging clone, copied locally from the VM's own full click clone at
+    `cf19179e8e2f` (no network fetch);
+  - the click adapter's two pinned base images, pulled by digest:
+    `python:3.12-slim@sha256:37fc60d303cb9294d3718b5b48998a0210bb1c73611c1399ef5eb7964c0536e5` and
+    `ghcr.io/astral-sh/uv:0.13.1@sha256:4a1f3666816dafadd20ceb71eac9a7d56d7ef30279f7d64048519ab901ada336`;
+  - the preview's proxy allows `POST /api/made/lean-recheck` (Re-check in Lean). Only that line of the preview
+    block changed; the main site's block is byte-identical.
+  - The research test image on the VM uses the current environment recipe (pinned apt versions, agent user); the
+    phase 0 image was never rebuilt after release Stage 3. (V20-D39: `research-click-env:8.5.1` is a tag on the
+    VM's click environment image, checked before tagging; undo with `docker rmi research-click-env:8.5.1`.)
 - During the publish (9 Dec), the section 2 fixes were removed from the main site, which again runs exactly
   submission-v1.8.5-public. From 8 Dec to 9 Dec the main site ran the release plus those fixes.

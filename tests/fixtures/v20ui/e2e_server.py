@@ -37,6 +37,16 @@ world_api.COMMAND_PREFIX = [sys.executable, str(Path(__file__).with_name("e2e_ch
                             str(cache)]
 world_api.RATE_PER_MIN = 60
 
+# v2.0 (V20-D38): page-made runs come from a scratch copy of the committed fixture (a real run's candidate, spec and
+# Lean certificates), so the lineage panel and "Re-check in Lean" run against the real Lean kernel
+from repoforge.ui import create, runner  # noqa: E402
+
+made = scratch / "runs-made"
+if not made.exists():
+    shutil.copytree(ROOT / "tests" / "fixtures" / "v20ui" / "made-run", made)
+runner.MADE_RUNS = made
+create.RUNS = made
+
 
 class FakeProvider:
     def __init__(self, key):

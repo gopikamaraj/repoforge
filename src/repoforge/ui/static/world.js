@@ -240,7 +240,7 @@ async function viewWorldVersions(main) {
       onclick: () => act("world/revert", { to: t.version, reason: "from the page" }, (r) => `active: v${r.active} (was v${r.before})`) },
       t.version < v.active ? "Revert to this version" : "Move forward") : "")));
   const audit = h("div", { class: "tablewrap" }, h("table", { class: "t", id: "audit-log" }, h("thead", {}, h("tr", {}, h("th", {}, "When"), h("th", {}, "Who (session)"), h("th", {}, "Action"), h("th", {}, "Target"), h("th", {}, "Why"))),
-    h("tbody", {}, v.audit.slice(0, 60).map((e) => h("tr", {}, h("td", { class: "small" }, txt(e.time)), h("td", { class: "small mono" }, txt(e.session)), h("td", {}, txt(e.action)), h("td", { class: "small" }, txt(e.target)), h("td", { class: "small" }, short(e.reason, 90)))))));
+    h("tbody", {}, v.audit.slice(0, 60).map((e) => h("tr", { "data-run": e.run || "" }, h("td", { class: "small" }, txt(e.time)), h("td", { class: "small mono" }, txt(e.session)), h("td", {}, txt(e.action)), h("td", { class: "small" }, txt(e.target)), h("td", { class: "small" }, short(e.reason, 90), e.corrected ? h("span", { class: "pill small", "data-corrected": e.corrected, title: "wording corrected; the log line itself is unchanged (docs/v20/CORRECTIONS.md)" }, " " + e.corrected) : ""))))));
   // the experiment form
   const dom = await domainPicker("exp-domain");
   const base = h("select", { id: "exp-base", "aria-label": "Base version" }, v.timeline.map((t) => h("option", { value: t.version, selected: t.version === v.active }, "v" + t.version)));
@@ -371,7 +371,8 @@ async function viewWorldGaps(main, q) {
   main.append(h("div", { class: "tablewrap" }, h("table", { class: "t", id: "gaps-table" }, h("thead", {}, h("tr", {}, h("th", {}, "Gap"), h("th", {}, "Peers"), h("th", {}, "Covered by"), h("th", {}, ""))),
     h("tbody", {}, g.gaps.map((r) => h("tr", { "data-cap": r.capability }, h("td", {}, r.name, h("div", { class: "small mono muted" }, r.capability)),
       h("td", { class: "small" }, r.peers.join(", ")), h("td", { class: "small" }, r.covered_by),
-      h("td", {}, h("a", { class: "btn small", "data-act": "use-gap", href: link("factory/run", { repo, gap: r.capability }) }, "Use this gap"))))))));
+      h("td", {}, r.covered ? h("a", { class: "btn small", "data-act": "use-gap", href: link("factory/run", { repo, gap: r.capability }) }, "Use this gap")
+        : h("span", { class: "small muted", "data-act": "no-gap" }, "no operation covers it yet"))))))));
 }
 
 // ---------------------------------------------------------------------------------------------- Settings (4b)

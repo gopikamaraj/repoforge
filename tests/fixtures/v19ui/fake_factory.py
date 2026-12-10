@@ -2,7 +2,7 @@
 
 ``fake_factory.py <runs dir> <mode> factory run --repo R ... --run-id ID ...``: mode ``ready`` writes a run folder with
 one ready candidate (copied from a committed fixture spec), ``hang`` sleeps until killed, ``endpoint`` exits 6, and
-``build`` writes a quick build record, ``crash`` exits 1 with no build record.
+``build`` writes a quick build record, ``crash`` exits 1 with no build record, ``traceback`` prints a framed traceback and exits 1.
 """
 
 import json
@@ -25,6 +25,13 @@ if mode == "endpoint":
     sys.exit(6)
 if mode == "crash":
     print("TypeError: run() got an unexpected keyword argument", flush=True)
+    sys.exit(1)
+if mode == "traceback":  # a crash the way typer prints it: framed lines, paths, then the error
+    print("╭───── Traceback (most recent call last) ─────╮", flush=True)
+    print('│ /home/user/repoforge-preview/src/repoforge/irloop/brief.py:88 in catalogue │', flush=True)
+    print("│ ❱  88 │   │   │   │   │   \"produces\": M.OUTPUT_KIND[kind], \"effects\": EFFECTS[kind]}) │", flush=True)
+    print("╰─────────────────────────────────────────────╯", flush=True)
+    print("KeyError: 'config_lookup' (raised in C:\\Users\\name\\repoforge\\src\\repoforge\\irloop\\brief.py)", flush=True)
     sys.exit(1)
 if mode == "build":
     (base / "code" / f"{rid}-01").mkdir(parents=True, exist_ok=True)

@@ -22,3 +22,13 @@ All four from the preview's Versions page (Playwright), domain command-line-pars
   Probed 3 times right after: live.
 - `ui-x-20261210T065445Z` (the same again, 86 s): all 10 steps; extraction kept 11 (5 supported, 2 dropped
   QUOTE_NOT_FOUND), merge 2 groups + 7 singles, review 5 new and 4 queued. Not adopted.
+
+### 10 Dec 2026 — correction C2, snapshot c66ac30a, tag preview-20261210, live check 4
+- C2 (world version 16): `verified_by` of the two s36-d capabilities now names the Claude Code session. Replay
+  correction-C2: 139 files identical; correction-C1 still identical. V20-D34: human input records who typed it.
+- Unit suite: 929 passed, 3 skipped (2 need an idle Docker; 1 waited for version 16 to be committed and then
+  passed, 7 of 7 in `test_v20_versions.py`).
+- Public `preview` c66ac30a (from 054903f1; the 20 changed files: identity 0, secret 0); new tag `preview-20261210`.
+  The VM preview runs it with its 5 live audit lines merged back in time order (backup in the VM's backup folder).
+- `docs/post-submission/live-check-4.json` (`--no-run`): 88 of 91. Two are github.com answering 429 to the checking
+  machine (both files exist; 200 a minute later); one is Research › Limits and next on the frozen submitted site.

@@ -77,8 +77,8 @@ class Settings:
     refit_v: int = 1  # 1: decisions from this run's human input only (old runs replay unchanged); 2: V20-D32
     discovery_v: int = 1  # the discovery algorithm a run used (recorded, so old runs replay unchanged); new: 2
     session: str = "cli"  # who started it: "cli", or an anonymous UI session id (never personal data)
-    # who typed the human input (C2): "person" (a UI session, or --entered-by person) or ENTERED_BY_SESSION (a command-
-    # line run). "" in runs recorded before C2: their capabilities keep "person", so they replay unchanged.
+    # who typed the human input (C2) and the named peers (C3): "person" (the page, or --entered-by person) or
+    # ENTERED_BY_SESSION (a command-line run). "" in runs recorded before: they keep "person" and replay unchanged.
     entered_by: str = ""
 
     @property
@@ -287,7 +287,7 @@ class UpdateRun:
         cands: list[D.Candidate] = []
         people = list(self.s.peers) + list(self.human.get("peers", []))
         if people:
-            cands += D.manual(self.http, people, log)
+            cands += D.manual(self.http, people, log, entered_by=self.s.entered_by)
         if self.model_on:
             cands += self.model_peers(dom, g, log)
         if self.s.discovery_on:
@@ -370,7 +370,8 @@ class UpdateRun:
             row = asdict(a) | {"app_id": app_id, "proposed_by": c.proposed_by, "found_by": c.found_by,
                                "documents_reused_from_cache": reused if prev is None else
                                next(x for x in prev["apps"] if x["github"] == c.full_name)["documents_reused_from_cache"],
-                               "confirmed_by": c.confirmed_by, "package": c.package}
+                               "confirmed_by": c.confirmed_by, "package": c.package,
+                               **({"entered_by": c.entered_by} if c.entered_by else {})}
             if a.kept:
                 picked, record = SC.pick(index, app_id, self.s.k_sections)
                 sections[app_id] = record
@@ -698,7 +699,9 @@ class UpdateRun:
                                               docs_urls=[raw_url(url, r["sha"], p) for p in r["docs"][:5]],
                                               licence=r["licence"], version=f"{r['ref']}@{r['sha']}",
                                               package=r.get("package")))
-            prov["applications"][aid] = {"proposed_by": r["proposed_by"], "found_by": r["found_by"],
+            who = r.get("entered_by") if r["proposed_by"] == "person" else None  # C3: who named it
+            prov["applications"][aid] = {"proposed_by": who or r["proposed_by"],
+                                         "found_by": [who if (who and f == "person") else f for f in r["found_by"]],
                                          "verified_by": f"code ({r['confirmed_by']}; git ls-remote; licence file)",
                                          "source_url": url, "licence": r["licence"], **run}
         g.capabilities = sorted(caps.values(), key=lambda c: c.id)

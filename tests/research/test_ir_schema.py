@@ -51,7 +51,17 @@ def test_catalogue_is_phase0_ten_plus_logged_phase1_additions():
         encoding="utf-8")
     for op in PHASE2_OP_KINDS:
         assert f"`{op}`" in log2, f"Phase 2 operation {op} is not logged in phase2/catalogue-changes.md"
-    assert OP_KINDS == PHASE0_OP_KINDS + PHASE1_OP_KINDS + PHASE2_OP_KINDS
+    from repoforge.ir.effects import catalogue_kinds
+    from repoforge.ir.models import V19_OP_KINDS
+
+    design = (Path(__file__).resolve().parents[2] / "docs" / "v19" / "DESIGN.md").read_text(encoding="utf-8")
+    for op in V19_OP_KINDS:
+        assert f"`{op}`" in design, f"v1.9 operation {op} is not designed in docs/v19/DESIGN.md"
+    assert OP_KINDS == PHASE0_OP_KINDS + PHASE1_OP_KINDS + PHASE2_OP_KINDS + V19_OP_KINDS
+    # the core's OP_KINDS is pinned by the operations catalogue's hash (models.py must stay byte-identical), so it
+    # lacks v1.9's default_rule; the catalogue's authoritative list is the Operation union
+    assert catalogue_kinds() == OP_KINDS + ("default_rule",)
+    assert "`default_rule`" in design  # designed in DESIGN.md §5 (E3)
 
 
 def test_minimal_feature_is_valid():

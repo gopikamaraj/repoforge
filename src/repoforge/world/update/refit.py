@@ -149,6 +149,10 @@ def catalogue_status(mappings: dict[str, Any] | None, cap: str) -> str:
     m = next((x for x in mappings.get("mappings", []) if x.get("capability") == cap), None)
     if m is None:
         return "not mapped"
+    if m.get("by") == "code":  # V20-D35: recomputed from the factory's rules and the catalogue's operations
+        if m.get("accepted"):
+            return f"fits the catalogue: {', '.join(m['operations'])} (rules: {' or '.join(m['rules'])})"
+        return f"not covered: {m.get('missing')}"
     if m.get("accepted"):
         return f"fits the catalogue: {m.get('target')} {'+'.join(m.get('rules', []))}"
     return f"blocked: needs catalogue operation {m.get('missing') or '(unnamed)'}"

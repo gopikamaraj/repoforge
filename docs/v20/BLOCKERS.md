@@ -41,3 +41,10 @@
   counted draft attempts stopped there. Fix (not applied, so the counted runs stand as measured): say in the
   contract that the binding is Python source with comments allowed, under a new contract version.
   - **Status (V20-D30): fixed** under `retry_v` 4 at your request; re-measured as `s35-b8-1..3` (see PROGRESS).
+- **B9 — Full validation needs a research test image that nothing builds (follow-up, 10 Dec).** Full builds of a
+  page-made spec run their sanity and wrong-solution tests in `research-click-env:8.5.1`, which was built by hand in
+  phase 0 and is not made by any deploy step; on the VM it is a manual tag (V20-D39). Follow-ups, not done:
+  - full validation should build `research-click-env` itself when it is missing, so a fresh deploy needs no manual
+    step;
+  - rename the research image, or rebuild it from the current recipe in code, so the name no longer points at an
+    outdated recipe (phase 0's Dockerfile, sha256 `ba162a23…`, against today's `93e59399…`).

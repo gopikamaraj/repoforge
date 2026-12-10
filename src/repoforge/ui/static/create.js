@@ -89,7 +89,7 @@ async function CREATE_BLOCK_IMPL(statik) {
         const use = h("button", { type: "button", class: "btn ghost", id: "create-use-code" }, "Use the code chooser");
         use.addEventListener("click", () => { const r = document.querySelector('#create-source input[value="code"]'); if (r) { r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); } showCmd(); });
         out.replaceChildren(h("p", { class: "err", id: "create-endpoint" }, e.message), use);
-      } else if (e.status !== "done") out.replaceChildren(h("p", { class: "err" }, `${e.status}: ${e.message || ""}`));
+      } else if (e.status !== "done") out.replaceChildren(h("p", { class: "err", id: "create-error" }, `${e.status}: ${e.message || ""}`));
     });
   };
   go.addEventListener("click", async () => {
@@ -111,15 +111,65 @@ async function CREATE_BLOCK_IMPL(statik) {
   return box;
 }
 
+// v2.0 (V20-D38): the lineage of a spec made on the page: gap -> operations -> spec -> Lean certificates -> Harbor runs
+function recheckView(r) {
+  if (!r) return h("span", { class: "small muted", id: "lean-recheck-result" }, "not re-checked on this server yet");
+  return h("span", { id: "lean-recheck-result", "data-status": r.status }, h("span", { class: "pill " + (r.status === "pass" ? "pass" : "fail") }, r.status === "pass" ? "re-check passed" : "re-check failed"),
+    h("span", { class: "small" }, ` ${r.checked}/${r.certificates} certificates kernel-checked in ${r.seconds} s, ${r.agrees_with_record ? "same as the record" : "DIFFERENT from the record"}; ${r.lean || "Lean"}; ${r.time}`),
+    r.error ? h("div", { class: "err small" }, r.error) : "", (r.failed || []).length ? h("div", { class: "err small" }, "failed: " + r.failed.join(", ")) : "");
+}
+
+async function lineagePanel(box, id) {
+  let v;
+  try { v = await api("made/lineage", { id }); } catch (e) { box.replaceChildren(h("p", { class: "err" }, "Lineage: " + e.message)); return; }
+  const g = v.gap || {}, m = g.mapping || {}, ops = v.operations || {}, ln = v.lean || {}, hb = v.harbor;
+  const fromGap = new Set((ops.mapping_ops_in_spec || []).map((k) => k.split("(")[0]));
+  const recheckOut = h("span", {}, recheckView(ln.recheck));
+  const btn = h("button", { type: "button", class: "btn ghost", id: "lean-recheck", disabled: !ln.present || !!ln.uncertified }, "Re-check in Lean");
+  btn.addEventListener("click", async () => {
+    btn.disabled = true; recheckOut.replaceChildren(h("span", { class: "small muted", id: "lean-recheck-busy" }, "kernel-checking the certificates with this server's Lean (about a minute)…"));
+    try { const r = await post("made/lean-recheck", { id }); recheckOut.replaceChildren(r.busy ? h("span", { class: "err small", id: "lean-recheck-result", "data-status": "busy" }, "busy: " + r.why) : recheckView(r)); }
+    catch (e) { recheckOut.replaceChildren(h("span", { class: "err small", id: "lean-recheck-result", "data-status": "error" }, e.message)); }
+    btn.disabled = false;
+  });
+  const harbor = !hb ? h("span", { class: "muted", id: "lineage-harbor" }, "not built yet: use Build and validate above")
+    : h("div", { id: "lineage-harbor" }, h("p", {}, h("span", { class: "pill " + (hb.accepted ? "pass" : "fail") }, hb.verdict || hb.stop || "?"), ` ${hb.validation || ""} validation`,
+        hb.error ? h("div", { class: "err small" }, hb.error) : ""),
+      (hb.runs || []).length ? h("table", { class: "t" }, h("thead", {}, h("tr", {}, h("th", {}, "Harbor run"), h("th", {}, "Reward"))),
+        h("tbody", {}, hb.runs.map((r) => h("tr", { "data-run": r.label }, h("td", {}, r.label), h("td", { class: "mono" }, r.reward === null || r.reward === undefined ? "–" : Number(r.reward).toFixed(1)))))) : "",
+      (hb.reasons || []).length ? h("div", { class: "small muted" }, hb.reasons.join("; ")) : "");
+  const row = (k, ...cells) => h("tr", { "data-step": k }, h("td", {}, h("b", {}, k)), h("td", {}, ...cells));
+  box.replaceChildren(h("h3", { class: "sub" }, "Lineage"),
+    h("p", { class: "small muted" }, "Read from this run's own records and the active world version; not counted."),
+    h("div", { class: "tablewrap" }, h("table", { class: "t", id: "lineage-table" }, h("tbody", {},
+      row("gap", `${g.name || "–"} `, h("code", {}, g.gap_id || ""), h("div", { class: "small" }, `peers: ${(g.peers || []).join(", ")} · evidence: ${(g.evidence || []).join(", ")}`),
+        h("div", { class: "small" }, m.capability ? [`world version ${m.world_version}: `, m.accepted ? `fits the catalogue through ${(m.operations || []).join(", ")} (rules: ${(m.rules || []).join(" or ")}) · ` : `not covered (${m.missing || "?"}) · `,
+          h("a", { href: link("world/gaps", { repo: v.repo }) }, "World engine gaps")] : "not in the active world mapping")),
+      row("operations", h("span", { id: "lineage-ops" }, (ops.answering || []).map((k) => h("span", { class: "pill " + (fromGap.has(k) ? "accent" : ""), title: fromGap.has(k) ? "answers the gap" : "from the chosen rules" }, k))),
+        h("div", { class: "small muted" }, `chosen by ${(v.choice || {}).chooser || "?"} (model ${(v.choice || {}).model || "none"}): attach point ${(v.choice || {}).attach_point || "–"}, rules ${((v.choice || {}).rules || []).join(", ")}`),
+        h("details", { class: "small" }, h("summary", {}, `All ${(ops.in_spec || []).length} operations in the spec`), h("table", { class: "t" }, h("tbody", {},
+          (ops.in_spec || []).map((o) => h("tr", {}, h("td", { class: "mono" }, o.id), h("td", {}, o.op + (o.plumbing ? " (plumbing)" : "")), h("td", {}, o.param || ""), h("td", { class: "mono small" }, o.detail))))))),
+      row("spec", h("code", { id: "lineage-spec" }, (v.spec || {}).path || "–"), h("div", { class: "small muted mono" }, "sha256 " + ((v.spec || {}).sha256 || "–")),
+        h("details", { class: "small" }, h("summary", {}, "Spec (IR)"), h("pre", { class: "code" }, (v.spec || {}).text || ""))),
+      row("Lean", h("span", { id: "lineage-lean" }, ln.present ? (ln.uncertified ? "uncertified: " + ln.uncertified : `${ln.checked}/${ln.count} certificates checked (${Object.entries(ln.by_kind || {}).map(([k, n]) => `${n} ${k}`).join(", ")})`) : "no certificates"),
+        h("div", { class: "small muted" }, `${ln.stage || ""} · module ${ln.module || "–"}`),
+        h("div", { class: "filterbar" }, btn, recheckOut),
+        (ln.rows || []).length ? h("details", { class: "small" }, h("summary", {}, `Certificates (${ln.rows.length})`), h("table", { class: "t" }, h("tbody", {},
+          ln.rows.map((c) => h("tr", {}, h("td", { class: "mono" }, c.id), h("td", {}, c.kind), h("td", { class: "mono" }, c.test || c.source || ""), h("td", {}, c.checked ? "checked" : "NOT checked")))))) : ""),
+      row("Harbor", harbor)))));
+}
+
 // block 2: build and validate a spec made on this page (runner/start with a made: id)
 function MADE_BLOCK_IMPL(out, entry) {
   const m = entry.made || {};
   const mode = h("select", { id: "made-validation", "aria-label": "Validation" }, h("option", { value: "quick" }, "quick (default)"), h("option", { value: "full" }, "full"));
   const go = h("button", { type: "button", class: "btn", id: "made-start", disabled: !!m.built }, "Build and validate");
   const panel = h("div", { id: "made-out" });
+  const lin = h("div", { class: "card flat", id: "made-lineage" }, h("p", { class: "small muted" }, "Loading the lineage…"));
+  lineagePanel(lin, entry.id);
   const shown = (v) => h("div", { id: "made-result" }, h("p", {}, h("b", {}, "Verdict: "), h("span", { class: "pill " + (v.verdict === "QUICK_OK" || v.verdict === "ACCEPTED" ? "pass" : "fail"), id: "made-verdict" }, v.verdict),
     " ", h("span", { class: "pill" }, "not counted")), harborSummary(v.harbor ? { verdict: v.harbor.verdict, oracle: (v.harbor.runs || []).find((r) => r.label === "oracle")?.reward,
-      nop: (v.harbor.runs || []).find((r) => r.label === "nop")?.reward, wrong: (v.harbor.runs || []).filter((r) => r.label.startsWith("wrong-")).map((r) => r.reward),
+      nop: (v.harbor.runs || []).find((r) => r.label === "nop")?.reward, repeat: (v.harbor.runs || []).find((r) => r.label === "oracle-repeat")?.reward, wrong: (v.harbor.runs || []).filter((r) => r.label.startsWith("wrong-")).map((r) => r.reward),
       wrong_ids: (v.harbor.runs || []).filter((r) => r.label.startsWith("wrong-")).map((r) => r.label.slice(6)) } : null),
     v.lean ? h("p", { class: "small" }, `Lean: ${v.lean.checked}/${v.lean.certificates} certificates checked`) : "");
   go.addEventListener("click", async () => {
@@ -132,12 +182,12 @@ function MADE_BLOCK_IMPL(out, entry) {
       panel.replaceChildren(h("p", { class: "small" }, "$ " + r.command), log);
       const es = new EventSource("/api/runner/stream?run=" + encodeURIComponent(r.run));
       es.addEventListener("log", (ev) => { lines.push(JSON.parse(ev.data).line); log.textContent = lines.slice(-60).join("\n"); });
-      es.addEventListener("end", async () => { es.close(); try { const res = await api("runner/result", { run: r.run }); panel.append(res.view ? shown(res.view) : h("p", { class: "err" }, "No result: " + res.status)); } catch (e) { panel.append(h("p", { class: "err" }, e.message)); } });
+      es.addEventListener("end", async () => { es.close(); try { const res = await api("runner/result", { run: r.run }); panel.append(res.view ? shown(res.view) : h("p", { class: "err" }, "No result: " + res.status)); } catch (e) { panel.append(h("p", { class: "err" }, e.message)); } lineagePanel(lin, entry.id); });
     } catch (e) { flash(e.message, true); go.disabled = false; }
   });
   out.replaceChildren(h("div", { class: "card flat" },
     h("p", { class: "small" }, `Spec made on this page (${m.chooser || "?"} chooser, rules ${(m.rules || []).join(", ")}). Quick validation runs the sanity and wrong-solution tests with local pytest and Harbor once (nop, oracle); its result is QUICK_OK, never ACCEPTED. Full runs Harbor's whole matrix.`),
-    m.built ? h("p", {}, "Already built: ", h("span", { class: "pill" }, m.built)) : h("div", { class: "filterbar" }, h("label", {}, "Validation ", mode), go)), panel);
+    m.built ? h("p", {}, "Already built: ", h("span", { class: "pill" }, m.built)) : h("div", { class: "filterbar" }, h("label", {}, "Validation ", mode), go)), panel, lin);
 }
 
 window.CREATE_BLOCK = CREATE_BLOCK_IMPL;

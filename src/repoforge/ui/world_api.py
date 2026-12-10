@@ -226,7 +226,9 @@ def browse(q: dict[str, str]) -> dict[str, Any]:
 
 def versions(q: dict[str, str]) -> dict[str, Any]:  # noqa: ARG001
     st = _store()
-    log = st.audit_log()[-200:]
+    from repoforge.world import audit_view as AV
+
+    log = AV.render(st.audit_log()[-200:])  # C3: old lines shown through the recorded audit corrections, never edited
     return {"active": st.active(), "timeline": timeline(), "audit": list(reversed(log))}
 
 
@@ -291,7 +293,8 @@ def gaps(q: dict[str, str]) -> dict[str, Any]:
         return {"repo": repo, "targets": list(TARGETS), "fitted": False, "gaps": [], "why": "no world fit for this repo yet"}
     gp = RF.gap_rows(_graph(), fit, study, RF.policy(WORLD))
     rows = [{"capability": r["capability"], "name": r["name"], "rank": r.get("rank"), "peers": r.get("peers", []),
-             "peer_languages": r.get("peer_languages", []), "covered_by": RF.catalogue_status(maps, r["capability"])}
+             "peer_languages": r.get("peer_languages", []), "covered_by": RF.catalogue_status(maps, r["capability"]),
+             "covered": RF.catalogue_status(maps, r["capability"]).startswith("fits")}
             for r in gp]
     return {"repo": repo, "targets": list(TARGETS), "fitted": True, "pin": fit.get("pin"), "gaps": rows,
             "version": _store().active(), "source": f"world/fits/{repo}.json (active version), ranked as in step 8",
@@ -621,7 +624,7 @@ def update_start(body: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("pick at least one input: discovery, a model, or manual peers")
     rid = _new_run_id("ui-u")
     cmd = ["repoforge", "world", "update", "--run-id", rid, "--domain", dom, "--sources", ",".join(srcs) or "none",
-           "--review", review, *(["--peers", ",".join(peers)] if peers else []), *extra]
+           "--review", review, *(["--peers", ",".join(peers)] if peers else []), "--entered-by", "person", *extra]
     if not srcs:
         cmd[cmd.index("--sources") + 1] = ""
     return _start("update", cmd, rid, WRUNS / rid, sid, frontier_house=house, env_extra=env)
@@ -685,7 +688,7 @@ def experiment_start(body: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("the human input needs a peer or a capability")
     cmd = ["repoforge", "world", "experiment", "--run-id", rid, "--domain", dom, "--inputs", ",".join(tog),
            *(["--base", str(int(base))] if base is not None else []), *(["--peers", ",".join(peers)] if peers else []),
-           *(["--human", str(hfile), "--entered-by", "person"] if hfile else []), *extra]
+           *(["--human", str(hfile)] if hfile else []), "--entered-by", "person", *extra]
     return _start("experiment", cmd, rid, WRUNS / rid, sid, frontier_house=house, env_extra=env)
 
 
@@ -702,7 +705,7 @@ def review_post(body: dict[str, Any]) -> dict[str, Any]:
         k += 1
     new = f"{rid}-r{k}"
     cmd = ["repoforge", "world", "review", "--run", rid, *(["--approve", ",".join(ap)] if ap else []),
-           *(["--reject", ",".join(rj)] if rj else []), "--session", anon(sid)]
+           *(["--reject", ",".join(rj)] if rj else []), "--by", "person", "--session", anon(sid)]
     return _start("review", cmd, new, WRUNS / new, sid)
 
 
@@ -795,4 +798,4 @@ POST_ROUTES = {"world/update/start": lambda b, ctx: update_start(b),
                "world/reset": lambda b, ctx: reset(b)}
 
 #: POST routes that receive the anonymous session id (injected by the server from the session cookie)
-SESSION_PREFIXES = ("world/", "ops/", "settings/")
+SESSION_PREFIXES = ("world/", "ops/", "settings/", "made/")  # made/: the Lean re-check's rate limit

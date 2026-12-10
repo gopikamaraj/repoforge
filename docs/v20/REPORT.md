@@ -3,13 +3,15 @@
 > **Updated after this report (9 Dec 2026).** This report was written at tag `v2.0-preview`, before the review
 > decisions, the Retry domain and the publish corrections. Statements marked **[superseded]** below are history; the
 > current facts are:
-> - **World:** versions 1 to 16, ACTIVE = 16 (14 domains, 88 libraries, 638 capabilities; C2 changed wording only). Gaps:
->   click 26, jsoncpp 27, zod 25 (they rose when the review decided which disputed absences are real;
->   `PROGRESS.md`).
+> - **World:** versions 1 to 17, ACTIVE = 17 (14 domains, 88 libraries, 638 capabilities; C2 changed wording only;
+>   version 17 recomputed gap coverage by code, V20-D35). Gaps: click 26, jsoncpp 27, zod 25 (they rose when the
+>   review decided which disputed absences are real; `PROGRESS.md`); covered by the catalogue: click 5, zod 0,
+>   jsoncpp 0.
 > - **"person" was wrong.** The owner entered none of the items recorded as "person": the Claude Code session chose
 >   the peers (CLI11, cxxopts, jackson-databind, jsoncons, yyjson), wrote the two "human" capabilities of s36-d, and
 >   decided the review queues, at the owner's request. Correction C1 (version 15) relabels them "Claude Code session
->   (at the owner's request)" (`CORRECTIONS.md`, V20-D33).
+>   (at the owner's request)" (`CORRECTIONS.md`, V20-D33). C3 does the same for the 233 audit lines of those reviews,
+>   which the Versions page now shows with the session's name (no line edited).
 > - **Wrong discovery finds (B7)** bat, fd, ui-ux-pro-max-skill, redisson and nestedtext were removed by C1;
 >   flatbuffers was kept.
 > - **Review queues** are decided (113 YAML items, the Retry review; V20-D31, D32). **B8** was fixed and re-measured:

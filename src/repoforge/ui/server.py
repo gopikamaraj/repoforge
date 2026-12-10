@@ -26,7 +26,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 from repoforge.trace import index as tindex
 from repoforge.trace.store import trace_root
-from repoforge.ui import (api, create, debug_api, interp_api, package_api, product_api, runner, settings_api,
+from repoforge.ui import (api, create, debug_api, interp_api, lineage, package_api, product_api, runner, settings_api,
                           world_api)
 
 
@@ -112,7 +112,7 @@ class App:
                 query["_session"] = session
             dfn = (debug_api.GET_ROUTES.get(name) or product_api.GET_ROUTES.get(name)
                    or package_api.GET_ROUTES.get(name) or runner.GET_ROUTES.get(name)
-                   or create.GET_ROUTES.get(name) or interp_api.GET_ROUTES.get(name)
+                   or create.GET_ROUTES.get(name) or lineage.GET_ROUTES.get(name) or interp_api.GET_ROUTES.get(name)
                    or world_api.GET_ROUTES.get(name) or settings_api.GET_ROUTES.get(name))
             fn = api.ROUTES.get(name)
             if dfn is None and fn is None:
@@ -141,6 +141,7 @@ class App:
         if public_mode() and name not in PUBLIC_POST:
             return 403, b'{"error": "not available on the public server"}'
         fn = (debug_api.POST_ROUTES.get(name) or runner.POST_ROUTES.get(name) or create.POST_ROUTES.get(name)
+              or lineage.POST_ROUTES.get(name)
               or world_api.POST_ROUTES.get(name) or settings_api.POST_ROUTES.get(name))
         if fn is None:
             return 404, b'{"error": "no such endpoint"}'

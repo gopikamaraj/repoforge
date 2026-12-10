@@ -238,7 +238,7 @@ def certify_into(task: str, spec_path: Path, test_src: str, wrong: list[str], ki
         (out_dir / "manifest.json").write_text(S.dumps(man), encoding="utf-8", newline=NL)
         return {"status": "uncertified", "why": str(exc), "manifest": portable_path(out_dir / "manifest.json")}
     (out_dir / f"{g.module}.lean").write_text(g.lean, encoding="utf-8", newline=NL)
-    man = S.manifest(g, spec_path.as_posix(), None)
+    man = S.manifest(g, portable_path(spec_path), None)  # relative inside the checkout: never a home path
     res = kernel_check(g.lean, g.module, man)
     (out_dir / "manifest.json").write_text(S.dumps(man), encoding="utf-8", newline=NL)
     status = "error" if "error" in res else ("certified" if not res["failed"] and not g.unmodelled and not g.partial

@@ -23,6 +23,8 @@ GAP_FIT: dict[str, str] = {"restrict values to custom enums": "enum",
 GAP_NEEDS: dict[str, frozenset[str]] = {"config": frozenset({"config-key", "config-section"}),
                                         "map": frozenset({"value-map"}), "suffix": frozenset({"extensions"}),
                                         "default": frozenset({"default-extend"})}
+#: every kind of gap and the rules that can answer it (the gap coverage on the World engine's Gaps page reads this)
+GAP_ANSWERS: dict[str, frozenset[str]] = {"enum": frozenset({"one-of", "value-map"}), "combine": CHECKS, **GAP_NEEDS}
 
 
 def rule_set(choice: dict[str, Any]) -> frozenset[str]:
@@ -33,7 +35,7 @@ def fit_problem(gap_name: str, rules: frozenset[str]) -> str | None:
     kind = GAP_FIT.get(gap_name.strip().lower())
     if kind is None:
         return "the factory has no rule that answers this gap"
-    if kind == "enum" and not rules & {"one-of", "value-map"}:  # v1.9 E5: the mapping half of the gap
+    if kind == "enum" and not rules & GAP_ANSWERS["enum"]:  # v1.9 E5: the mapping half of the gap
         return "a custom-enum gap needs the one-of rule"
     if kind == "combine" and not (len(rules) >= 2 and rules & CHECKS):
         return "this gap needs at least two rules, at least one of them a check"

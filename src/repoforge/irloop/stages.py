@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -167,9 +168,20 @@ def code(repo: str, source: str, use_model: bool, minutes: float = 600.0, limit:
 
 
 def free_gb() -> float:
+    """Free RAM in GB. Windows: the OS's free physical memory; Linux: ``MemAvailable`` (the demo VM; PowerShell is
+    not there, which broke every page-made build on the VM until 10 Dec 2026)."""
+    if sys.platform != "win32":
+        return _meminfo_available_gb(Path("/proc/meminfo"))
     out = subprocess.run(["powershell", "-NoProfile", "-Command",
                           "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory"], capture_output=True, text=True)
     return int(out.stdout.strip()) / 1024 / 1024
+
+
+def _meminfo_available_gb(meminfo: Path) -> float:
+    for line in meminfo.read_text(encoding="ascii").splitlines():
+        if line.startswith("MemAvailable:"):
+            return int(line.split()[1]) / 1024 / 1024  # kB
+    return float(os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")) / 2**30
 
 
 def containers() -> list[str]:

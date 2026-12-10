@@ -12,21 +12,13 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from repoforge.ir import effects as EF
 from repoforge.ir import models as M
 from repoforge.irloop import common as K
 
 TOKEN_BUDGET = 24_000
 CHARS_PER_TOKEN = 3.0  # conservative: the model's own count is recorded at the first live call
 VERSION = "irloop-brief/1"
-
-EFFECTS = {  # effect tags per operation, from the world engine's tag vocabulary
-    "read_source": ["reads-input", "reads-env", "reads-config"], "resolve_precedence": ["pure"],
-    "parse": ["pure", "raises-error"], "validate": ["pure", "raises-error"], "conflict": ["pure", "raises-error"],
-    "require_together": ["pure", "raises-error"], "accumulate": ["pure", "raises-error"], "transform": ["pure"],
-    "format_error": ["raises-error", "writes-output"], "record_state": ["pure"], "activate": ["pure"],
-    "merge": ["pure", "raises-error"], "declare_check": ["raises-error"], "help_fragment": ["writes-output"],
-    "help_option": ["writes-output"], "prompt": ["reads-input", "writes-output"], "extension": ["pure"],
-}
 
 CHECKER_RULES = """Rules the checker enforces (a spec that breaks one is rejected):
 - ids are lower_snake_case; the feature id is lower-case-with-dashes; every op id is unique.
@@ -85,7 +77,7 @@ def catalogue() -> list[dict[str, Any]]:
         params = {n: _type(p) + ("" if n in req else "?") for n, p in s["properties"].items()
                   if n not in ("op", "id", "after", "on_error", "note")}
         out.append({"op": kind, "params": params, "consumes": sorted(M.INPUT_KINDS[kind]),
-                    "produces": M.OUTPUT_KIND[kind], "can_fail": kind in M.CAN_FAIL, "effects": EFFECTS[kind]})
+                    "produces": M.OUTPUT_KIND[kind], "can_fail": kind in M.CAN_FAIL, "effects": list(EF.op_effects(kind))})
     ext = sorted(getattr(extensions, "REGISTRY", {}) or {})
     if ext:
         out[-1]["extensions"] = ext
