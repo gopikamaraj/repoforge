@@ -178,8 +178,10 @@ def main() -> int:
             page.goto(base + "/#/world/spec")
             page.wait_for_selector("#catalogue-ops tr")
             check("spec: catalogue listed", page.locator("#catalogue-ops tr").count() >= 1)
+            # Vertex is hidden unless the owner configures it (post-submission), else shown disabled: never offered
+            vx = page.locator('#draft-source input[value="vertex"]')
             check("spec: drafting offers the local model only",
-                  page.locator('#draft-source input[value="vertex"]').is_disabled() if page.locator("#draft-source").count() else True)
+                  vx.count() == 0 or vx.is_disabled() if page.locator("#draft-source").count() else True)
 
             # gaps → factory with the gap preselected
             page.goto(base + "/#/world/gaps?repo=click")
@@ -192,7 +194,8 @@ def main() -> int:
             check("gaps: Use this gap preselects repo and gap in the factory", page.locator("#create-gap").count() == 1
                   and f"--gap {gap.replace('%3A', ':')}" in cmd, [href, cmd])
             check("factory: shared selector, code first, frontier disabled",
-                  page.is_checked('#create-source input[value="code"]') and page.locator('#create-source input[value="vertex"]').is_disabled())
+                  page.is_checked('#create-source input[value="code"]') and (page.locator('#create-source input[value="vertex"]').count() == 0
+                                                                            or page.locator('#create-source input[value="vertex"]').is_disabled()))
 
             # settings: keys stay on the server; only the last 4 come back
             page.goto(base + "/#/settings")

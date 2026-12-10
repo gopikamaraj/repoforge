@@ -255,10 +255,19 @@ async function viewWorldVersions(main) {
   };
   const addBtn = h("button", { type: "button", class: "btn ghost small", onclick: addHuman }, "+ capability");
   const src = await SOURCE_SELECT_IMPL({ id: "exp-source", allowed: ["code", "local", "vertex", "anthropic-key", "gemini-key"] });
+  // the model runs only for the local input (and frontier); choosing the local model as the source ticks that input
+  const localBox = toggles[2].querySelector("input");
+  const syncLocal = () => { if (src.value() === "local" && !localBox.checked) localBox.checked = true; };
+  src.el.addEventListener("change", syncLocal);
+  syncLocal();
   const panel = jobPanel("exp-job");
   const go = h("button", { type: "button", class: "btn", id: "exp-start" }, "Start the experiment");
   go.addEventListener("click", async () => {
     const inputs = toggles.map((l) => l.querySelector("input")).filter((i) => i.checked).map((i) => i.value);
+    if (src.value() === "local" && !inputs.includes("local")) {
+      flash("The local model is the source, but the \"local\" input is not ticked: the model would not run. Tick \"local\", or choose \"code\" as the source.", true);
+      return;
+    }
     const caps = [...humans.querySelectorAll(".human-cap")].map((row) => Object.fromEntries([...row.querySelectorAll("input")].map((i) => [i.dataset.k, i.value])));
     try { await jobStart("world/experiment/start", { domain: dom.value(), base: Number(base.value), inputs, peers: peers.value, human_capabilities: caps, model_source: src.value() }, panel, () => fillExps()); }
     catch (e) { flash(e.message, true); }
@@ -286,6 +295,7 @@ async function viewWorldVersions(main) {
     h("div", { class: "cols2" }, h("div", {}, h("h3", { class: "sub" }, "Version timeline"), tl), h("div", {}, h("h3", { class: "sub" }, "Audit log"), audit)),
     h("h3", { class: "sub" }, "New experiment"),
     h("div", { class: "card" }, h("div", { class: "filterbar" }, h("label", {}, "Domain ", dom.el), h("label", {}, "Base ", base)), h("div", { class: "filterbar", id: "exp-inputs" }, toggles),
+      h("p", { class: "small muted", id: "exp-inputs-note" }, "peers: the libraries you name · discovery: GitHub and registry search (shared anonymous rate limits; a refusal is shown under its step) · local: the local model extracts capabilities · frontier: a paid model · human: capabilities you enter"),
       h("label", { class: "block" }, "Peers ", peers), h("div", {}, h("b", { class: "small" }, "Human capabilities (verified by code before they count) "), addBtn, humans), src.el, go),
     panel.el, h("h3", { class: "sub" }, "Finished experiments"), expTable,
     h("h3", { class: "sub" }, "Demo"), h("div", { class: "filterbar" }, h("label", {}, "Domain ", resetDom.el), reset));

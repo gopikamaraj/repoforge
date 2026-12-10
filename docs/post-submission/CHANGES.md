@@ -136,6 +136,15 @@ of the active line:
 - **Rate limits are shown.** When GitHub or a registry refuses requests during an update (HTTP 403/429), the step
   now says which site refused and that its results are missing. Before, it showed only smaller counts.
 - **The v2.0 report** marks its superseded statements and lists the current facts at the top.
+- **Experiment form (10 Dec).** Choosing the local model as the source now ticks the `local` input, and starting
+  with the local source but without that input is refused with an explanation. Before, such a run used no model.
+  The inputs are explained under their checkboxes. Browser suite `scripts/v20/ui_e2e.py`: 34 of 34
+  (`ui-e2e-20261210.json`; two of its checks updated because Vertex is now hidden rather than shown disabled).
+- **Limits seen in the live model runs (10 Dec, `PROGRESS.md`):**
+  - Discovery shares GitHub's anonymous limits from the VM (no token is ever sent), so a discovery run can be
+    refused; the step says so. Experiments that name their peers do not need GitHub search.
+  - The local model server is shared. One run stopped when it did not answer a call; there is no automatic
+    retry, and the same run succeeded when started again.
 
 ## 8. Deployment
 - 8 Dec: the section 2 UI fixes were deployed to the demo VM's main site.
