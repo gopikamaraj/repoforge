@@ -294,6 +294,66 @@ def test_human_capability_is_verified_by_code_like_model_output(world, tmp_path)
     assert any(d.get("dropped") == "QUOTE_NOT_FOUND" for d in ext["dropped"])
 
 
+@pytest.mark.parametrize(("entered_by", "proposed", "verified"), [
+    ("", "person", "code (verbatim quote) + person (entered with its source)"),  # runs recorded before C2: unchanged
+    (PL.ENTERED_BY_SESSION, PL.ENTERED_BY_SESSION,
+     "code (verbatim quote); entered by Claude Code session (at the owner's request)"),  # a command-line run
+    ("person", "person", "code (verbatim quote); entered by person"),  # a UI session (it passes --entered-by person)
+])
+def test_human_capability_records_who_entered_it(world, tmp_path, entered_by, proposed, verified):
+    s, tmp = world
+    page = "https://raw.githubusercontent.com/acme/argkit/HEAD/docs/flags.md"
+    q = "A flag given twice counts twice: -vv sets verbosity to 2."
+
+    def op(url, headers):
+        return (200, ("# Flags\n\n" + q + "\n").encode()) if url == page else opener(url, headers)
+
+    human = tmp_path / "human.json"
+    human.write_text(json.dumps({"capabilities": [
+        {"library": "acme/argkit", "name": "count repeated flags", "description": "Repeating a flag counts it.",
+         "given": "a counting flag", "when": "it is given twice", "then": "its value is 2",
+         "examples": [{"input": "`-vv`", "outcome": "verbosity = 2"}, {"input": "`-v`", "outcome": "verbosity = 1"}],
+         "source_url": page, "quote": q}]}), encoding="utf-8")
+    from repoforge.world.update.net import Http as H
+
+    st = PL.Settings(run_id="ew", domain="dom:command-line-parsing", targets=[], sources=["auto"], experiment=True,
+                     base=1, inputs="discovery,human", human=str(human), entered_by=entered_by)
+    PL.UpdateRun(st, mode="live", runs=tmp / "runs", store=s, http=H(P.CACHE, opener=op), model=ScriptedModel()).run()
+    prov = json.loads((tmp / "runs" / "ew" / "world" / "graph" / "provenance.json").read_text(encoding="utf-8"))
+    mine = [e for e in prov["capabilities"].values() if e.get("run") == "ew"]
+    assert len(mine) == 1
+    assert (mine[0]["proposed_by"], mine[0]["verified_by"]) == (proposed, verified)
+    run = json.loads((tmp / "runs" / "ew" / "run.json").read_text(encoding="utf-8"))
+    assert run.get("entered_by", "") == entered_by  # recorded, so a replay makes the same provenance
+
+
+def test_experiment_command_records_the_session_unless_told_person(monkeypatch, tmp_path):
+    from typer.testing import CliRunner
+
+    from repoforge.world import cli as WC
+
+    seen = []
+
+    class Stop(Exception):
+        pass
+
+    def fake_run(self):
+        seen.append(self.s.entered_by)
+        raise Stop
+
+    monkeypatch.setattr(PL.UpdateRun, "run", fake_run)
+    human = tmp_path / "h.json"
+    human.write_text('{"capabilities": []}', encoding="utf-8")
+    runner = CliRunner()
+    args = ["experiment", "--run-id", "x1", "--domain", "dom:command-line-parsing", "--inputs", "human",
+            "--human", str(human)]
+    runner.invoke(WC.world_app, args)
+    runner.invoke(WC.world_app, [*args, "--entered-by", "person"])
+    assert seen == [PL.ENTERED_BY_SESSION, "person"]
+    bad = runner.invoke(WC.world_app, [*args, "--entered-by", "someone"])
+    assert bad.exit_code == 1 and len(seen) == 2
+
+
 def test_readme_profiles_put_a_candidate_in_the_closest_domain(tmp_path):
     docs = {"a1": ["option", "flag", "argument", "parse"] * 20, "a2": ["argument", "subcommand", "flag"] * 20,
             "b1": ["regex", "pattern", "match"] * 20, "b2": ["pattern", "engine", "match"] * 20}

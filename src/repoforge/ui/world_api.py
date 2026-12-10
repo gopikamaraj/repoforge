@@ -685,7 +685,7 @@ def experiment_start(body: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("the human input needs a peer or a capability")
     cmd = ["repoforge", "world", "experiment", "--run-id", rid, "--domain", dom, "--inputs", ",".join(tog),
            *(["--base", str(int(base))] if base is not None else []), *(["--peers", ",".join(peers)] if peers else []),
-           *(["--human", str(hfile)] if hfile else []), *extra]
+           *(["--human", str(hfile), "--entered-by", "person"] if hfile else []), *extra]
     return _start("experiment", cmd, rid, WRUNS / rid, sid, frontier_house=house, env_extra=env)
 
 

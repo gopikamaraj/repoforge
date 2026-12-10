@@ -28,3 +28,19 @@ Spec: `docs/v20/evidence/correction-C1.json`. Decided by the owner on 9 Dec 2026
   `provenance.removed` with its reason. `google/flatbuffers` was kept at the owner's choice.
 - **Unchanged:** the gaps (click 26, jsoncpp 27, zod 25) and every original run record. The runs replay identically
   (s33-peers, s36-a..d, the three review runs, correction-C1).
+
+## C2: the verified_by wording C1 left (world version 16, parent 15)
+Spec: `docs/v20/evidence/correction-C2.json`. Asked for by the owner on 10 Dec 2026.
+
+- **What was wrong.** C1 changed `proposed_by` on the two capabilities of s36-d's human input, "Accept a trailing comma
+  when reading JSON" (yyjson) and "Ignore unknown properties when deserializing" (jackson-databind), but left their
+  `verified_by` as "code (verbatim quote) + person (entered with its source)". The owner entered neither: the Claude
+  Code session wrote both from the libraries' docs (C1 above, V20-D33). C1's test checked only for values that begin
+  with "person", so it missed this one.
+- **Now:** "code (verbatim quote); entered by Claude Code session (at the owner's request)". The code check of the
+  verbatim quote stands. A new spec operation, `set_verified_by`, replaces the text only if it is exactly the old text.
+- **Changed:** `graph/provenance.json` only; nothing else differs between versions 15 and 16. No capability now
+  mentions a person.
+- **Replay:** `repoforge world correct --run-id correction-C2 --mode replay`: 139 files identical. `correction-C1`
+  still replays identically with the new code.
+- **The source of the wording is fixed (V20-D34):** new runs record who typed their human input.

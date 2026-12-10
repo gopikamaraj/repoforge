@@ -170,7 +170,8 @@ work listed in `docs/post-submission/CHANGES.md`. What it leaves out, and why:
   0 identity and 0 secret hits.
 - **Who decided what in the world engine.** Items recorded as "person" in world versions 6 to 14 were not entered by
   the owner. A Claude Code session chose them or decided them at the owner's request. Correction C1 (world version 15,
-  `docs/v20/CORRECTIONS.md`) relabels them "Claude Code session (at the owner's request)"; the old versions stay as they were.
+  `docs/v20/CORRECTIONS.md`) relabels them "Claude Code session (at the owner's request)"; the old versions stay as they were. Correction C2
+  (world version 16) fixes the `verified_by` wording C1 left on the two s36-d capabilities.
 - **Model use after the submission.** The world engine and drafts used local models only (Ollama: 265 calls to `gemma4:31b`, 64 to `gemma4:26b`, counted from the runs' `model-calls.jsonl`). No paid
   frontier model was called: the house provider is off and hidden, and visitor-key sources are tested with mocked
   providers only.

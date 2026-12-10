@@ -11,6 +11,8 @@ What a spec can do:
 * ``approved_in_review``: capabilities a review approved get ``decided_by: <label>: approved in review`` and an
   honest ``verified_by`` (the model's separate check did not support them);
 * ``relabel_fit_decisions``: absence rows decided in review (``decided_by: person (...)``) get the label;
+* ``set_verified_by``: ``[{"id", "was", "now"}]``: a capability's ``verified_by`` text is replaced, only if it is
+  exactly ``was`` in this version (C2: the two s36-d capabilities that still said "person");
 * ``remove_applications``: libraries that should not be in the world, each with a reason. Their edges go, and so do
   capabilities left with no library; the removed entries are kept in ``provenance.removed`` with the reason. A removal
   that would touch a target's fit or gaps is refused (that needs a re-fit, not a correction).
@@ -80,6 +82,17 @@ def apply(world: Path, spec: dict[str, Any]) -> dict[str, Any]:
         e["correction"] = cid
         approved.append(i)
     rep["approved_in_review"] = approved
+
+    reworded = []
+    for r in spec.get("set_verified_by", []):
+        e = prov["capabilities"].get(r["id"])
+        if e is None or e.get("verified_by") != r["was"]:
+            raise CorrectionError(f"{r['id']}: verified_by is not {r['was']!r} in this version")
+        e["verified_by"] = r["now"]
+        e["correction"] = cid
+        reworded.append(r["id"])
+    if reworded:  # only when the spec asks: older corrections' results keep their recorded keys
+        rep["set_verified_by"] = reworded
 
     fits: dict[str, int] = {}
     if spec.get("relabel_fit_decisions"):

@@ -45,3 +45,20 @@ def test_a_removal_that_would_change_a_fit_is_refused(v14):
     spec = {"id": "Cx", "label": AGENT, "remove_applications": [{"id": "app:python:click", "reason": "test"}]}
     with pytest.raises(CorrectionError, match="re-fit"):
         apply(v14, spec)
+
+
+def test_c2_rewords_the_verified_by_c1_left_and_only_when_it_is_what_it_expects(v14):
+    apply(v14, json.loads(SPEC.read_text(encoding="utf-8")))  # version 15 = C1 on 14
+    c2 = json.loads(SPEC.with_name("correction-C2.json").read_text(encoding="utf-8"))
+    rep = apply(v14, c2)
+    prov = json.loads((v14 / "graph" / "provenance.json").read_text(encoding="utf-8"))
+    ids = [r["id"] for r in c2["set_verified_by"]]
+    assert rep["set_verified_by"] == ids
+    for i in ids:
+        assert prov["capabilities"][i]["verified_by"] == ("code (verbatim quote); entered by Claude Code session "
+                                                          "(at the owner's request)")
+        assert prov["capabilities"][i]["correction"] == "C2"
+    # the substring check C1's test missed: no capability provenance mentions a person any more
+    assert "person" not in json.dumps(prov["capabilities"])
+    with pytest.raises(CorrectionError, match="verified_by is not"):  # applies once
+        apply(v14, c2)

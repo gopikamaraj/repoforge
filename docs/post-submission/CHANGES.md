@@ -74,11 +74,11 @@ Main files: `src/repoforge/ir/`, `src/repoforge/catalogue/`, `lean/RepoForgeIR/`
   unchanged.
 
 Main files: `src/repoforge/world/` (update pipeline, versions, providers, `cli.py`), `src/repoforge/catalogue/draft.py`,
-`src/repoforge/ui/world_api.py`, `ui/settings_api.py`, `ui/static/world.js`, and `docs/v20/` (DECISIONS V20-D1 to D33).
+`src/repoforge/ui/world_api.py`, `ui/settings_api.py`, `ui/static/world.js`, and `docs/v20/` (DECISIONS V20-D1 to D34).
 
-## 5. World data added by running the pipeline (9 Dec 2026; versions 2 to 15, 00:39 to 06:56 UTC)
+## 5. World data added by running the pipeline (9 Dec 2026; versions 2 to 15, 00:39 to 06:56 UTC; correction C2: version 16, 10 Dec)
 Version 1 is the world as committed before v2.0: 12 domains, 64 libraries, 551 capabilities. **The active version is
-15: 14 domains, 88 libraries, 638 capabilities**, which is +2 domains, +24 libraries and +87 capabilities. Each step
+16: 14 domains, 88 libraries, 638 capabilities**, which is +2 domains, +24 libraries and +87 capabilities. Each step
 of the active line:
 
 | version | run | what it added |
@@ -90,16 +90,17 @@ of the active line:
 | 11 | `s32-new-yaml-b` and its review `-r2` | new domain "YAML parsing and serialisation": +4 libraries, +29 capabilities |
 | 14 | `retry-on-v11-b` and its review `-r1` | new domain "Retry and backoff policies": +4 libraries, +15 capabilities |
 | 15 | correction C1 | -5 libraries, -7 capabilities (see section 6) |
+| 16 | correction C2 | no count change: the wording of two provenance entries (see section 6) |
 
 - Versions 3, 7, 8, 9, 10, 12 and 13 are kept for the record. Each was reverted or replaced, and `PROGRESS.md` says
   why. Version 10 is the owner's own UI run, which was not activated.
-- **Gaps at version 15:** click 26, jsoncpp 27, zod 25. They rose from 14, 20 and 16 at version 8 when the review
+- **Gaps at versions 15 and 16:** click 26, jsoncpp 27, zod 25. They rose from 14, 20 and 16 at version 8 when the review
   decided which disputed absences are real.
 - **Who decided.** A Claude Code session, at the owner's request, decided the review queues: 113 items for YAML and
   the Retry review. It also chose the manual peers and wrote the two "human-entered" capabilities.
 - Model use: local models only (Ollama: 265 calls to `gemma4:31b`, 64 to `gemma4:26b`). No paid frontier call was made.
 
-## 6. Corrections made before publishing (9 Dec 2026, 12:42 to 13:06)
+## 6. Corrections (C1 before publishing, 9 Dec 2026, 12:42 to 13:06; C2 on 10 Dec 2026)
 - **Provenance (correction C1, world version 15).** Versions 5 to 14 record some items as decided or entered by a
   "person". The owner entered none of them. They are now labelled "Claude Code session (at the owner's request)":
   - 5 peer libraries;
@@ -116,6 +117,12 @@ of the active line:
   | redisson, nestedtext | wrong domain (discovery limit) |
 
   The limit is now in `LIMITATIONS.md`, and `docs/v20/CORRECTIONS.md` records the correction.
+- **Correction C2 (world version 16, 10 Dec 2026).** C1 relabelled who proposed the two s36-d capabilities but left
+  their `verified_by` saying "person (entered with its source)". It now says "code (verbatim quote); entered by Claude
+  Code session (at the owner's request)". Only `graph/provenance.json` changed, and the correction replays identically
+  (139 files). The pipeline was fixed at the source too: a command-line run records its human input as entered by
+  the Claude Code session unless `--entered-by person` is given, and the UI passes `--entered-by person` (V20-D34).
+  Older runs keep their records and replay unchanged.
 - **Labels.**
   - The house frontier source is hidden unless the owner configures it. The code is kept.
   - Visitor keys are labelled "tested with mocked providers only".
@@ -127,7 +134,7 @@ of the active line:
 - **Withheld from this snapshot.** The raw run folders are withheld; the drafts from before V20-D29 held absolute
   local paths. Their summaries are included (`docs/v20/evidence/drafts-summary.json`), and `DISCLOSURE.md` says so.
 
-## 7. Fixes found by the live checks (9 Dec 2026)
+## 7. Fixes found by the live checks (9 to 10 Dec 2026)
 - **Research pages on a public clone.** These pages read 4 files from research branches that a public clone does not
   have: Results lost its Phase 5 and Wave 1 rows, 5 headline numbers showed "–", and Limits and next failed with
   HTTP 400. The submitted release has the same gap.
@@ -151,3 +158,5 @@ of the active line:
 - v1.9 and v2.0 were not deployed before this publish.
 - This publish deploys `preview` as a separate service beside the submitted release, at its own address. The main
   site stays on `submission-v1.8.5-public`.
+- During the publish (9 Dec), the section 2 fixes were removed from the main site, which again runs exactly
+  submission-v1.8.5-public. From 8 Dec to 9 Dec the main site ran the release plus those fixes.

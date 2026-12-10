@@ -130,6 +130,13 @@ def test_update_job_streams_steps_and_ends_with_its_result(wapi):
     assert SID not in (st.root / "AUDIT.jsonl").read_text(encoding="utf-8")  # only the anonymous label
 
 
+def test_human_input_from_the_page_is_recorded_as_entered_by_a_person(wapi):
+    out = world_api.experiment_start(body(domain="dom:command-line-parsing", inputs=["human"], human_capabilities=[
+        {"library": "a/b", "name": "n", "source_url": "https://example.org/x", "quote": "q"}]))
+    assert "--entered-by person" in out["command"]
+    wait(out["job"])
+
+
 def test_a_rate_limited_step_is_shown_with_the_host_that_refused(wapi):
     _, _, mode = wapi
     mode("ratelimit")

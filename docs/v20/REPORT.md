@@ -3,7 +3,7 @@
 > **Updated after this report (9 Dec 2026).** This report was written at tag `v2.0-preview`, before the review
 > decisions, the Retry domain and the publish corrections. Statements marked **[superseded]** below are history; the
 > current facts are:
-> - **World:** versions 1 to 15, ACTIVE = 15 (14 domains, 88 libraries, 638 capabilities). Gaps at version 15:
+> - **World:** versions 1 to 16, ACTIVE = 16 (14 domains, 88 libraries, 638 capabilities; C2 changed wording only). Gaps:
 >   click 26, jsoncpp 27, zod 25 (they rose when the review decided which disputed absences are real;
 >   `PROGRESS.md`).
 > - **"person" was wrong.** The owner entered none of the items recorded as "person": the Claude Code session chose

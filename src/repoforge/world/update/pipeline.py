@@ -48,6 +48,9 @@ class UpdateError(RuntimeError):
     pass
 
 
+ENTERED_BY_SESSION = "Claude Code session (at the owner's request)"  # C2: human input typed on the command line
+
+
 @dataclass
 class Settings:
     run_id: str
@@ -74,6 +77,9 @@ class Settings:
     refit_v: int = 1  # 1: decisions from this run's human input only (old runs replay unchanged); 2: V20-D32
     discovery_v: int = 1  # the discovery algorithm a run used (recorded, so old runs replay unchanged); new: 2
     session: str = "cli"  # who started it: "cli", or an anonymous UI session id (never personal data)
+    # who typed the human input (C2): "person" (a UI session, or --entered-by person) or ENTERED_BY_SESSION (a command-
+    # line run). "" in runs recorded before C2: their capabilities keep "person", so they replay unchanged.
+    entered_by: str = ""
 
     @property
     def discovery_on(self) -> bool:
@@ -499,7 +505,9 @@ class UpdateRun:
                 dropped.append({**d, "proposed_by": "person"})
                 continue
             d["second_check"] = {"by": "person (entered with its source)", "supported": True}
-            d["proposed_by"] = "person"
+            d["proposed_by"] = "person"  # the human-input marker review and merge rely on; provenance uses entered_by
+            if self.s.entered_by:
+                d["entered_by"] = self.s.entered_by
             kept.append(d)
         return kept, dropped
 
@@ -664,8 +672,10 @@ class UpdateRun:
             added.append(cid)
             first = rep["quotes"][0]
             entry = self_index(self.world).get(first["cache_entry"], {})
-            prov["capabilities"][cid] = {"proposed_by": rep.get("proposed_by", self.model_label),
-                                         "verified_by": "code (verbatim quote) + " + rep["second_check"]["by"],
+            who = rep.get("entered_by")  # human input: who actually typed it (C2); absent in older runs
+            prov["capabilities"][cid] = {"proposed_by": who or rep.get("proposed_by", self.model_label),
+                                         "verified_by": f"code (verbatim quote); entered by {who}" if who else
+                                         "code (verbatim quote) + " + rep["second_check"]["by"],
                                          "source_url": entry.get("url"),
                                          "document_sha256": entry.get("sha256"), "quote": first["excerpt"][:300],
                                          "section": rep["section"], "members": [e["id"] for e in mem], **run}

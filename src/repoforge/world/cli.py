@@ -242,10 +242,18 @@ def experiment_cmd(run_id: Annotated[str, typer.Option("--run-id")],
                    refetch: Annotated[bool, typer.Option("--refetch")] = False,
                    credential: Annotated[str, typer.Option("--credential", help="house, or visitor (the UI passes a "
                                                        "visitor's key in memory; never on the command line)")] = "house",
+                   entered_by: Annotated[str, typer.Option("--entered-by", help="Who typed the human input: 'person' "
+                                                       "(the UI passes this), else recorded as the Claude Code "
+                                                       "session at the owner's request.")] = "",
                    mode: _MODE = "live") -> None:
     """Stage 1b: steps 1-8 in a sandbox from version --base; never moves ACTIVE. Adopt it with `world adopt`."""
     from repoforge.world.update.pipeline import UpdateError, UpdateRun
 
+    from repoforge.world.update.pipeline import ENTERED_BY_SESSION
+
+    if entered_by not in ("", "person"):
+        typer.echo("error: --entered-by takes only 'person' (leave it out for a command-line run)", err=True)
+        raise typer.Exit(1)
     tog = _csv(inputs)
     bad = [t for t in tog if t not in INPUTS]
     if bad and mode == "live":
@@ -262,7 +270,8 @@ def experiment_cmd(run_id: Annotated[str, typer.Option("--run-id")],
     s = _update_settings(run_id, mode, domain=domain, peers=_csv(peers) if "peers" in tog else [], sources=sources,
                          provider=provider, review="auto", targets=_csv(targets), top_n=top_n, k_sections=k_sections,
                          budget=budget, base=base, experiment=True, inputs=",".join(tog),
-                         human=str(human) if human else None, refetch=refetch)
+                         human=str(human) if human else None, refetch=refetch,
+                         entered_by="person" if entered_by == "person" else ENTERED_BY_SESSION)
     try:
         with _loud():
             res = UpdateRun(s, mode=mode, frontier=_visitor(credential, provider)).run()

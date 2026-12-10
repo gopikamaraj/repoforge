@@ -196,3 +196,10 @@
   The original run records stay as they were. The UI shows the label and a "decided:" badge. `world review --by`
   records who decided, from now on. Replay of an adopted experiment now repeats the adoption's step 9: s36-d had
   failed replay on that one step since it was adopted.
+- **V20-D34 — Human input records who typed it (C2).** `world experiment` takes `--entered-by person`; without it, a
+  command-line run records its human-input capabilities as `proposed_by` "Claude Code session (at the owner's
+  request)" and `verified_by` "code (verbatim quote); entered by Claude Code session (at the owner's request)". The UI
+  passes `--entered-by person`, so a visitor's capabilities say "person". The setting is kept in `run.json`
+  (`entered_by`); runs recorded before it have none and replay unchanged. The run's `session` could not be used: UI
+  update and experiment jobs also record `session: cli` (only the audit log names the UI session). The internal
+  `proposed_by: person` marker in the extraction record stays, because review and merge rely on it.
